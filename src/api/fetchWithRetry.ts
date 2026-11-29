@@ -3,8 +3,8 @@
  * Use for APIs without their own retry logic.
  *
  * @example
- * const data = await fetchWithRetry('/ihm-api/tides', {
- *   label: 'ENAIRE',
+ * const data = await fetchWithRetry('/api/v1/health', {
+ *   label: 'API',
  *   timeout: 15000,
  *   maxRetries: 2,
  * });

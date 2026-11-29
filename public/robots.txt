@@ -6,11 +6,8 @@ User-agent: *
 # API proxy routes (not crawlable content)
 Disallow: /meteogalicia-api/
 Disallow: /meteoclimatic-api/
-Disallow: /netatmo-api/
-Disallow: /netatmo-auth/
 Disallow: /ihm-api/
 Disallow: /skyx-api/
-Disallow: /noaa-api/
 Disallow: /swan-api/
 Disallow: /api/
 Disallow: /equipo
