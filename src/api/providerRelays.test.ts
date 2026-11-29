@@ -84,6 +84,15 @@ describe('provider relay allowlists', () => {
     expect('/meteoclimatic-api/feed/xml/ESGAL36/x').not.toMatch(await allowedPattern('meteoclimatic'));
   });
 
+  it('every deploy compares the installed site with the repo, changed or not', async () => {
+    const script: string = (await fs.readFile(path.join(ROOT, 'tools', 'meteomap-update.sh'), 'utf8')).replace(/\r\n/g, '\n');
+    expect(script).toContain('SITE_CONF=/etc/nginx/sites-available/meteomapgal');
+    expect(script).toContain(`! cmp -s <(tr -d '\\r' < "$REPO/nginx.conf") <(tr -d '\\r' < "$SITE_CONF")`);
+    // Outside the "nginx.conf changed" reminder: drift without a repo change is the case it is for.
+    const changedBlock = script.slice(script.indexOf('if [ "$NGINX_CHANGED" = true ]'));
+    expect(changedBlock.slice(0, changedBlock.indexOf('\nfi\n'))).not.toContain('SITE_CONF');
+  });
+
   it('the prefix only answers 404 and no prefix location relays', async () => {
     const text = await conf();
     for (const name of RELAYS) {

@@ -300,6 +300,18 @@ if [ "$NGINX_CHANGED" = true ]; then
     echo
 fi
 
+# ── Installed web server config vs the repo ───────────
+# Checked on EVERY deploy, not only when nginx.conf changed: the installed file
+# drifted from the repo for a month (two removed relays still live) and nothing
+# said so (external review, 27-nov). Line endings are ignored.
+SITE_CONF=/etc/nginx/sites-available/meteomapgal
+if [ -f "$SITE_CONF" ] && ! cmp -s <(tr -d '\r' < "$REPO/nginx.conf") <(tr -d '\r' < "$SITE_CONF"); then
+    echo "AVISO: $SITE_CONF no es el nginx.conf del repositorio ($(diff <(tr -d '\r' < "$REPO/nginx.conf") <(tr -d '\r' < "$SITE_CONF") | grep -c '^[<>]') lineas distintas)."
+    echo "   Ver: diff $REPO/nginx.conf $SITE_CONF"
+    echo "   Si lo que sobra solo esta instalado, pasarlo antes al repo. Instalar: copia, nginx -t y restart."
+    echo
+fi
+
 # ── Service hardening (ingestor/*.endurecido.conf) ────
 # The installed drop-in must be the one in the repo, and the shared .env, once
 # both services read their own file from /etc/meteomapgal, only serves the way
