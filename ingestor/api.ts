@@ -1857,12 +1857,9 @@ const server = http.createServer(async (req, res) => {
     const handler = routes[pathname];
 
     if (!handler) {
-      error(
-        res,
-        `Not found. Available endpoints: ${Object.keys(routes).join(', ')}`,
-        404,
-        origin
-      );
+      // Plain answer on purpose: listing the routes here handed the whole API map to anyone
+      // probing a wrong path (external review, 27-nov).
+      error(res, 'Not found', 404, origin);
       return;
     }
 
