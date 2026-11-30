@@ -69,9 +69,6 @@ export interface StationStats {
 export interface HealthInfo {
   status: 'ok' | 'error';
   db_connected: boolean;
-  total_readings: number;
-  sources: Record<string, number>;
-  time_range: { first: string | null; last: string | null };
 }
 
 // ── Helpers ────────────────────────────────────────────
@@ -122,7 +119,7 @@ async function fetchJson<T>(path: string, params?: Record<string, string>): Prom
 
 // ── API Functions ──────────────────────────────────────
 
-/** Health check — DB status and row counts */
+/** Health check: whether the API reaches the database */
 export async function fetchHealth(): Promise<HealthInfo> {
   return fetchJson<HealthInfo>(`${BASE}/health`);
 }

@@ -85,6 +85,7 @@ import { METEO_POINTS, pointRainGauge, pointRainWitness } from '../src/config/us
 import { getVapidPublicKey, sendTestPush, logPushStartup, makeRoomForNewSubscription } from './pushDispatcher.js';
 import { EFFIS_ATTRIBUTION, isGalicianProvince, normalizeProvince } from './effisFetcher.js';
 import { corsHeaders, json, error, dbError, parseSearchParams, parseLimit, ALLOWED_ORIGINS } from './httpHelpers.js';
+import { unknownParam } from './routeParams.js';
 import { queryMgAuxLatest, parseMgAuxStationId } from './mgAuxLatest.js';
 import { queryRecentReadings } from './recentReadings.js';
 import { queryTeleconnections } from './teleconnections.js';
@@ -1860,6 +1861,13 @@ const server = http.createServer(async (req, res) => {
       // Plain answer on purpose: listing the routes here handed the whole API map to anyone
       // probing a wrong path (external review, 27-nov).
       error(res, 'Not found', 404, origin);
+      return;
+    }
+
+    // A parameter the route does not read is a way around the cache in front, never a real
+    // request: the page sends only what routeParams.ts lists.
+    if (unknownParam(pathname, url.searchParams) !== null) {
+      error(res, 'Unknown parameter', 400, origin);
       return;
     }
 

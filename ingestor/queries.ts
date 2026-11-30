@@ -73,9 +73,6 @@ export interface StationStats {
 export interface HealthInfo {
   status: 'ok' | 'error';
   db_connected: boolean;
-  total_readings: number;
-  sources: Record<string, number>;
-  time_range: { first: string | null; last: string | null };
 }
 
 /** A station as the discovery cycle keeps it, for clients that need the list and not its
@@ -342,48 +339,17 @@ export async function queryStats(
   return result.rows[0] ?? null;
 }
 
-/** Health check: DB status + basic counts */
+/**
+ * Health check: can the API reach the database, and nothing else. It is public, so it no longer
+ * gives the size of the archive, the readings per source or the first and last timestamps: a
+ * monitor needs yes or no, and those figures described the system to anyone who asked.
+ */
 export async function queryHealth(): Promise<HealthInfo> {
-  const db = getPool();
   try {
-    // A health check must be CHEAP: it is public, and it used
-    // to run COUNT(*) and GROUP BY source over the whole hypertable on every
-    // hit. The total is now the planner's estimate (exact to within a few
-    // hundred rows on a table this size) and the per-source figure is the
-    // last two hours, which is also the number that actually says whether a
-    // source is alive. Only MIN/MAX are index lookups and stay as they were.
-    const [countRes, sourceRes, rangeRes] = await Promise.all([
-      db.query<{ count: number }>("SELECT approximate_row_count('readings')::int AS count"),
-      db.query<{ source: string; count: number }>(
-        `SELECT source, COUNT(*)::int AS count FROM readings
-         WHERE time > NOW() - INTERVAL '2 hours'
-         GROUP BY source ORDER BY source`
-      ),
-      db.query<{ first: string | null; last: string | null }>(
-        'SELECT MIN(time)::text AS first, MAX(time)::text AS last FROM readings'
-      ),
-    ]);
-
-    const sources: Record<string, number> = {};
-    for (const row of sourceRes.rows) {
-      sources[row.source] = row.count;
-    }
-
-    return {
-      status: 'ok',
-      db_connected: true,
-      total_readings: countRes.rows[0]?.count ?? 0,
-      sources,
-      time_range: rangeRes.rows[0] ?? { first: null, last: null },
-    };
+    await getPool().query('SELECT 1');
+    return { status: 'ok', db_connected: true };
   } catch {
-    return {
-      status: 'error',
-      db_connected: false,
-      total_readings: 0,
-      sources: {},
-      time_range: { first: null, last: null },
-    };
+    return { status: 'error', db_connected: false };
   }
 }
 
