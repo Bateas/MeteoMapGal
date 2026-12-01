@@ -152,6 +152,18 @@ describe('FieldDrawer', () => {
     expect(tab.defaultPrevented).toBe(false);
   });
 
+  it('on a desktop it starts under the warnings strip, so the strip cannot cover its title and close button', () => {
+    // The strip floats over the top of the map on a higher layer (.gc-mapticker). With a warning
+    // showing, a panel that started at the top of the map had its head under it and could not be closed.
+    render(<FieldDrawer onClose={() => {}} />);
+    const panel = screen.getByRole('region', { name: 'Condiciones' });
+    expect(panel.style.top).toBe('calc(var(--map-top, 0px) + var(--ticker-h, 0px))');
+    expect(panel.style.height).toBe('calc(100dvh - calc(var(--map-top, 0px) + var(--ticker-h, 0px)))');
+    const chrome = readFileSync('src/styles/chrome.css', 'utf8') as string;
+    expect(chrome).toMatch(/\.gc-mapticker \{[^}]*position: absolute; top: 0;/);
+    expect(chrome).toContain('--ticker-h');
+  });
+
   it('on a phone it is a dialog that keeps the focus', () => {
     useUIStore.setState({ isMobile: true });
     try {

@@ -35,6 +35,9 @@ interface FieldDrawerProps {
   onClose: () => void;
 }
 
+/** Where the desktop panel starts: below the header and below the warnings strip over the map. */
+export const DESKTOP_TOP = 'calc(var(--map-top, 0px) + var(--ticker-h, 0px))';
+
 export function FieldDrawer({ onClose }: FieldDrawerProps) {
   const isMobile = useUIStore((s) => s.isMobile);
   // A sheet over the map on a phone: a dialog that keeps the focus. On a desktop it is a panel beside the map,
@@ -94,8 +97,10 @@ export function FieldDrawer({ onClose }: FieldDrawerProps) {
       style={isMobile
         ? { bottom: 'calc(48px + env(safe-area-inset-bottom, 0px))', maxHeight: '60dvh' }
         // Under the header (--map-top is measured by AppShell): at the top of the screen it covered
-        // Guía, Opinión, the theme button and the refresh button.
-        : { top: 'var(--map-top, 0px)', height: 'calc(100dvh - var(--map-top, 0px))' }}
+        // Guía, Opinión, the theme button and the refresh button. And under the warnings strip, which
+        // floats over the top of the map (--ticker-h, 0 when it shows nothing): the strip sits on a
+        // higher layer, so with a warning showing it covered this panel's title and its close button.
+        : { top: DESKTOP_TOP, height: `calc(100dvh - ${DESKTOP_TOP})` }}
     >
       {isMobile && <div className="gc-handle"><i /></div>}
 
