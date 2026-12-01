@@ -1259,6 +1259,15 @@ async function handleStormPredictionPost(
 
 const REPORT_MAX_PER_HOUR = 10;
 const REPORT_SPOT_GAP_MS = 10 * 60_000;             // one report per IP and spot every 10 min
+// All anonymous reports of one spot, whatever address they come from. The limits above are per
+// address, so many addresses could still fill one spot with made-up labels. Two numbers, on purpose:
+// from WARN on they are still stored and the log says so once (a burst like that is seen and set
+// aside when the labels are analysed); refusing there would let two addresses use up the hour and
+// shut out the people really at the water. MAX only keeps a flood from filling the table. Real use
+// is a handful on a busy afternoon. Observers with a personal code are not counted.
+const REPORT_ANON_SPOT_WARN_PER_HOUR = 12;
+const REPORT_ANON_SPOT_MAX_PER_HOUR = 60;
+const reportAnonBySpot = new Map<string, { count: number; resetAt: number }>();
 const REPORT_MAX_BODY = 2 * 1024;
 const reportCounts = new Map<string, { count: number; resetAt: number }>();
 const reportLastBySpot = new Map<string, number>();
@@ -1350,6 +1359,8 @@ async function handleFieldReportPost(
     return;
   }
   const r = parsed.report;
+  // Undoes the two marks taken below when the row does not get stored.
+  let giveBack = (): void => {};
   try {
     const pool = getPool();
     let observer: string | null = null;
@@ -1365,6 +1376,21 @@ async function handleFieldReportPost(
       res.end(JSON.stringify({ error: 'Too soon for this spot' }));
       return;
     }
+    // Both marks are taken HERE, before the first wait below, and given back if the row is not
+    // stored. Checked now and written after the INSERT, several requests arriving together all
+    // passed the check before any of them counted.
+    if (!observer && !hitBucket(reportAnonBySpot, r.spotId, now, REPORT_ANON_SPOT_MAX_PER_HOUR, 60 * 60_000)) {
+      res.writeHead(429, corsHeaders(origin));
+      res.end(JSON.stringify({ error: 'Too many reports for this spot' }));
+      return;
+    }
+    const lastBefore = reportLastBySpot.get(spotKey);
+    reportLastBySpot.set(spotKey, now);
+    giveBack = (): void => {
+      if (lastBefore === undefined) reportLastBySpot.delete(spotKey); else reportLastBySpot.set(spotKey, lastBefore);
+      const used = reportAnonBySpot.get(r.spotId);
+      if (!observer && used && used.count > 0) used.count--;
+    };
     const base = [r.spotId, REPORT_SPOT_SECTOR.get(r.spotId) ?? null, observer, r.windVsApp, r.waterState, r.dirSeen, r.appVerdict, r.appWindKt, r.appVersion];
     const kt = observer && r.ktRange != null ? KT_RANGES[r.ktRange] : null;   // knots only from observers
     // Observers only: what their BETA of this spot said, and whether they opened it before reporting.
@@ -1389,12 +1415,17 @@ async function handleFieldReportPost(
         base,
       );
     }
-    reportLastBySpot.set(spotKey, now);
+    if (!observer) {
+      if (reportAnonBySpot.get(r.spotId)?.count === REPORT_ANON_SPOT_WARN_PER_HOUR) {
+        log.warn(`reports: ${REPORT_ANON_SPOT_WARN_PER_HOUR} reportes anonimos de ${r.spotId} en una hora; se siguen guardando hasta ${REPORT_ANON_SPOT_MAX_PER_HOUR}`);
+      }
+    }
     recentReportsCache.delete(r.spotId);
     if (reportLastBySpot.size > 5000) reportLastBySpot.clear();
     res.writeHead(201, corsHeaders(origin));
     res.end(JSON.stringify({ ok: true }));
   } catch (err) {
+    giveBack();
     log.error('Field report insert error:', (err as Error).message);
     error(res, 'DB error', 500, origin);
   }
