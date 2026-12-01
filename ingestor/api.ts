@@ -85,7 +85,7 @@ import { METEO_POINTS, pointRainGauge, pointRainWitness } from '../src/config/us
 import { getVapidPublicKey, sendTestPush, logPushStartup, makeRoomForNewSubscription } from './pushDispatcher.js';
 import { EFFIS_ATTRIBUTION, isGalicianProvince, normalizeProvince } from './effisFetcher.js';
 import { corsHeaders, json, error, dbError, parseSearchParams, parseLimit, ALLOWED_ORIGINS } from './httpHelpers.js';
-import { unknownParam } from './routeParams.js';
+import { unknownParam, unknownRelayParam } from './routeParams.js';
 import { queryMgAuxLatest, parseMgAuxStationId } from './mgAuxLatest.js';
 import { queryRecentReadings } from './recentReadings.js';
 import { queryTeleconnections } from './teleconnections.js';
@@ -1823,6 +1823,13 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const pathname = stripTrailingSlashes(url.pathname);
+
+    // A relay answers 400 to a parameter it does not read, like the routes below: a made-up
+    // one is a way around the cache in front, never a request from the page.
+    if (unknownRelayParam(pathname, url.searchParams) !== null) {
+      error(res, 'Unknown parameter', 400, origin);
+      return;
+    }
 
     // ── API key proxy routes (keys stay server-side) ──
     if (pathname.startsWith('/api/v1/aemet/')) {

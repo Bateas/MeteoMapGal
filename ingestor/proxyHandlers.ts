@@ -726,6 +726,11 @@ export async function handleObsCosteiroProxy(
 const METAR_URL = 'https://aviationweather.gov/api/data/metar?ids=LEVX,LEST,LECO&format=json';
 const METAR_CACHE_TTL = 5 * 60_000; // 5 minutes
 const METAR_MAX_BYTES = 1024 * 1024; // three airports: ~1 KB
+/**
+ * How long the cache in front may keep a good answer. Without it every request reached us: the
+ * airports report every 30 minutes and our own copy lasts five, so a minute costs nothing.
+ */
+export const METAR_EDGE_CACHE = 'public, max-age=60';
 let metarCache: { data: Buffer; contentType: string; ts: number } | null = null;
 
 export async function handleMetarProxy(
@@ -733,7 +738,7 @@ export async function handleMetarProxy(
   origin?: string,
 ): Promise<void> {
   if (metarCache && Date.now() - metarCache.ts < METAR_CACHE_TTL) {
-    res.writeHead(200, { ...corsHeaders(origin), 'Content-Type': metarCache.contentType, 'X-Cache': 'HIT' });
+    res.writeHead(200, { ...corsHeaders(origin), 'Content-Type': metarCache.contentType, 'Cache-Control': METAR_EDGE_CACHE, 'X-Cache': 'HIT' });
     res.end(metarCache.data);
     return;
   }
@@ -754,12 +759,19 @@ export async function handleMetarProxy(
       return { status: upstream.status, contentType, buf };
     });
 
-    res.writeHead(gatewayStatus(value.status), { ...corsHeaders(origin), 'Content-Type': value.contentType, 'X-Cache': joined ? 'JOINED' : 'MISS' });
+    const status = gatewayStatus(value.status);
+    res.writeHead(status, {
+      ...corsHeaders(origin),
+      'Content-Type': value.contentType,
+      // Only a good answer may be kept in front; a provider error must not be served to everyone.
+      'Cache-Control': status === 200 ? METAR_EDGE_CACHE : 'no-store',
+      'X-Cache': joined ? 'JOINED' : 'MISS',
+    });
     res.end(value.buf);
   } catch (err) {
     log.error('[METAR Proxy]', (err as Error).message);
     if (metarCache) {
-      res.writeHead(200, { ...corsHeaders(origin), 'Content-Type': metarCache.contentType, 'X-Cache': 'STALE' });
+      res.writeHead(200, { ...corsHeaders(origin), 'Content-Type': metarCache.contentType, 'Cache-Control': 'no-store', 'X-Cache': 'STALE' });
       res.end(metarCache.data);
       return;
     }

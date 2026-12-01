@@ -80,3 +80,30 @@ export function unknownParam(pathname: string, query: Iterable<[string, string]>
   }
   return null;
 }
+
+/**
+ * The relays that are answered before the route table (they pass a provider's answer through),
+ * with the parameters each one reads. `prefix` entries cover every path under them.
+ *
+ * Not listed on purpose:
+ *  - /api/v1/meteosix/*: it rebuilds its own query from validated parts and refuses the rest.
+ *  - /api/v1/aemet-data/*: the page forwards whatever query string the provider's own data link
+ *    carries. Today that is none, but refusing one here would break the map the day it appears.
+ */
+export const RELAY_PARAMS: readonly { path: string; prefix: boolean; params: readonly string[] }[] = [
+  { path: '/api/v1/aemet/', prefix: true, params: [] },
+  { path: '/api/v1/obscosteiro/', prefix: true, params: [] },
+  { path: '/api/v1/firms', prefix: false, params: ['days'] },
+  { path: '/api/v1/metar', prefix: false, params: [] },
+];
+
+/**
+ * The first parameter a checked relay does not read, or null when all are known or the path is
+ * not one of the checked relays.
+ */
+export function unknownRelayParam(pathname: string, query: Iterable<[string, string]>): string | null {
+  const relay = RELAY_PARAMS.find((r) => (r.prefix ? pathname.startsWith(r.path) : pathname === r.path));
+  if (!relay) return null;
+  for (const [name] of query) if (!relay.params.includes(name)) return name;
+  return null;
+}

@@ -13,7 +13,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROUTE_PARAMS, ACCEPTED_AND_IGNORED, unknownParam } from './routeParams.js';
+import { ROUTE_PARAMS, ACCEPTED_AND_IGNORED, RELAY_PARAMS, unknownParam, unknownRelayParam } from './routeParams.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const API = readFileSync(path.join(HERE, 'api.ts'), 'utf8').replace(/\r\n/g, '\n');
@@ -191,5 +191,63 @@ describe('health answers yes or no, and nothing about the archive', () => {
       expect(body).not.toContain(gone);
     }
     expect(body).toContain("status: 'ok', db_connected: true");
+  });
+});
+
+describe('relays answered before the route table', () => {
+  const PROXIES = readFileSync(path.join(HERE, 'proxyHandlers.ts'), 'utf8').replace(/\r\n/g, '\n');
+
+  it('every checked relay is one api.ts really answers, matched the same way', () => {
+    for (const r of RELAY_PARAMS) {
+      const how = r.prefix ? `pathname.startsWith('${r.path}')` : `pathname === '${r.path}'`;
+      expect(API, r.path).toContain(how);
+    }
+  });
+
+  it('the only relays left unchecked are the two with a written reason', () => {
+    const answered = [...API.matchAll(/if \(pathname(?:\.startsWith\(| === )'(\/api\/v1\/[^']+)'\)?\) \{\n\s+(?:const [^\n]+\n\s+)*await handle\w+Proxy\(/g)].map((m) => m[1]);
+    expect(answered.length).toBeGreaterThanOrEqual(6);
+    const checked = RELAY_PARAMS.map((r) => r.path);
+    expect(answered.filter((p) => !checked.includes(p)).sort()).toEqual(['/api/v1/aemet-data/', '/api/v1/meteosix/']);
+  });
+
+  it('the refusal comes before any relay runs and goes out through error()', () => {
+    const ask = API.indexOf('unknownRelayParam(pathname, url.searchParams)');
+    const firstRelay = API.indexOf("if (pathname.startsWith('/api/v1/aemet/'))");
+    expect(ask).toBeGreaterThan(-1);
+    expect(firstRelay).toBeGreaterThan(ask);
+    expect(API.slice(ask, firstRelay)).toContain("error(res, 'Unknown parameter', 400, origin);");
+  });
+
+  it('firms still reads days, and only days', () => {
+    expect(API).toContain("handleFirmsProxy(url.searchParams.get('days'), res, origin)");
+    expect(unknownRelayParam('/api/v1/firms', q('days=3'))).toBeNull();
+    expect(unknownRelayParam('/api/v1/firms', q('days=3&x=1'))).toBe('x');
+  });
+
+  it('refuses a made-up parameter on the relays that read none', () => {
+    expect(unknownRelayParam('/api/v1/metar', q(''))).toBeNull();
+    expect(unknownRelayParam('/api/v1/metar', q('cb=1'))).toBe('cb');
+    expect(unknownRelayParam('/api/v1/aemet/api/observacion/convencional/todas', q(''))).toBeNull();
+    expect(unknownRelayParam('/api/v1/aemet/api/observacion/convencional/todas', q('cb=1'))).toBe('cb');
+    expect(unknownRelayParam('/api/v1/obscosteiro/ultimo/recente/15009', q('cb=1'))).toBe('cb');
+  });
+
+  it('leaves alone what it does not check', () => {
+    expect(unknownRelayParam('/api/v1/aemet-data/opendata/sh/abc', q('x=1'))).toBeNull();
+    expect(unknownRelayParam('/api/v1/meteosix/getTidesInfo', q('x=1'))).toBeNull();
+    expect(unknownRelayParam('/api/v1/metar/latest', q('x=1'))).toBeNull(); // a table route: unknownParam's job
+    expect(unknownRelayParam('/api/v1/readings/recent', q('x=1'))).toBeNull();
+    expect(unknownParam('/api/v1/metar/latest', q('x=1'))).toBe('x');
+  });
+
+  it('a good METAR answer may be kept in front; an error or a stale copy may not', () => {
+    const start = PROXIES.indexOf('export async function handleMetarProxy');
+    const body = PROXIES.slice(start);
+    expect(start).toBeGreaterThan(-1);
+    expect(PROXIES).toContain("export const METAR_EDGE_CACHE = 'public, max-age=60';");
+    expect(body).toMatch(/'Cache-Control': METAR_EDGE_CACHE, 'X-Cache': 'HIT'/);
+    expect(body).toMatch(/'Cache-Control': status === 200 \? METAR_EDGE_CACHE : 'no-store'/);
+    expect(body).toMatch(/'Cache-Control': 'no-store', 'X-Cache': 'STALE'/);
   });
 });
