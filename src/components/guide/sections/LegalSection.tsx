@@ -106,8 +106,8 @@ export function LegalSection() {
       <section className="gg-section">
         <H3 id="eye" tone="air">Privacidad</H3>
         <p>
-          MeteoMapGal <strong>no tiene registro de usuarios</strong>:
-          no se pide nombre, ni correo, ni ubicación, y no hay cuentas ni inicio de sesión.
+          MeteoMapGal <strong>no tiene registro de usuarios</strong>: para usar el mapa no se pide
+          nombre, ni correo, ni ubicación, y no hay cuentas ni inicio de sesión.
         </p>
         <p>
           Responsable de los pocos datos que se guardan, que se explican a continuación: {HOLDER_NAME}, el titular.
@@ -125,6 +125,12 @@ export function LegalSection() {
           nosotros. Con él, sus reportes del agua se guardan con el nombre que nos dieron, para saber
           cuánto fiarnos de cada uno, y solo esa persona ve su lista. Si quieres que lo borremos,
           díselo a quien te dio el enlace.
+        </p>
+        <p id="encuesta">
+          Y la encuesta «¿Nos ayudas a decidir?», también voluntaria: guardamos las respuestas sin
+          nombre, sin tu IP y con la hora redondeada. Solo si tú lo escribes, guardamos además un
+          correo o un teléfono, únicamente para escribirte sobre esa encuesta; no se comparte con nadie
+          y se borra el 31 de marzo de 2027. Para verlo o borrarlo antes, escribe a info@svh.forxaxr.com.
         </p>
         <ul className="gg-bullets">
           <li>Sin cookies de seguimiento. Analítica anónima y agregada (Cloudflare Web Analytics)</li>

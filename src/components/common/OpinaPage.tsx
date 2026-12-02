@@ -245,9 +245,14 @@ export function OpinaPage() {
                       aria-describedby="opina-contact-note"
                     />
                     <p id="opina-contact-note" className="gc-small">
-                      {contactCheck.ok
-                        ? 'Responsable: Vortal XR, S.L. Solo para escribirte sobre esta encuesta, porque tú nos lo das. No se comparte con nadie y se borra el 31 de marzo de 2027. Para verlo o borrarlo antes, escribe a info@svh.forxaxr.com.'
-                        : 'Eso no parece un correo ni un teléfono. Puedes dejarlo en blanco.'}
+                      {contactCheck.ok ? (
+                        <>
+                          Responsable: Vortal XR, S.L. Solo para escribirte sobre esta encuesta, porque tú nos lo das.
+                          No se comparte con nadie y se borra el 31 de marzo de 2027. Para verlo o borrarlo antes, escribe
+                          a info@svh.forxaxr.com. Más en la{' '}
+                          <a href="/guia/legal" target="_blank" rel="noopener noreferrer">privacidad del aviso legal</a>.
+                        </>
+                      ) : 'Eso no parece un correo ni un teléfono. Puedes dejarlo en blanco.'}
                     </p>
                   </div>
                 </>
