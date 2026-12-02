@@ -19,6 +19,7 @@
 | Quiero ver | Enlace |
 |---|---|
 | El mapa de las Rías Baixas | [meteomapgal.com/?sector=rias](https://meteomapgal.com/?sector=rias) |
+| El interior: embalse de Castrelo | [meteomapgal.com/?sector=embalse](https://meteomapgal.com/?sector=embalse) |
 | Un spot concreto, ya abierto (Cesantes) | [meteomapgal.com/?spot=cesantes](https://meteomapgal.com/?spot=cesantes) |
 | Cómo se lee el mapa | [meteomapgal.com/guia](https://meteomapgal.com/guia) |
 | Decirnos qué te serviría (3 minutos, anónimo) | [meteomapgal.com/?opina=web](https://meteomapgal.com/?opina=web) |
@@ -29,7 +30,7 @@ Un enlace con `?spot=` se puede compartir: quien lo abre cae en ese spot.
 
 ## Qué resuelve
 
-Los modelos globales no ven los microclimas de las rías ni del interior: la brisa térmica de un valle, el viento que entra por la bocana a primera hora, la ensenada que canaliza. MeteoMapGal cruza más de **400 estaciones**, **13 boyas**, **21 webcams** y los modelos de MeteoGalicia, y lo resume **spot a spot** en un veredicto que se entiende de un vistazo.
+Los modelos globales no ven los microclimas de las rías ni del interior: la brisa térmica de un valle, el viento que entra por la bocana a primera hora, la ensenada que canaliza. MeteoMapGal cruza más de **300 estaciones**, **11 boyas y mareógrafos**, **21 webcams** y los modelos de MeteoGalicia, y lo resume **spot a spot** en un veredicto que se entiende de un vistazo.
 
 | Zona | Dónde | Para qué |
 |---|---|---|
@@ -44,7 +45,7 @@ Los modelos globales no ven los microclimas de las rías ni del interior: la bri
 
 **Lluvia ahora.** Cuando llueve, el mapa pinta dónde, con qué intensidad y hacia dónde va. El radar dibuja la zona; los pluviómetros confirman que llega al suelo, y el eco débil que desmienten no se pinta. Con tiempo seco no aparece.
 
-**Tormentas y rayos.** Rayos en tiempo real, núcleos con su rumbo y su velocidad, y un aviso de seguridad específico para tu spot cuando caen rayos cerca. Desde la ficha puedes pedir una notificación si se acerca una tormenta.
+**Tormentas y rayos.** Rayos en tiempo real, núcleos con su rumbo y su velocidad, y un aviso de seguridad específico para tu spot cuando caen rayos cerca: mientras dura dice «espera hasta las HH:MM», nunca «ya puedes». Desde la ficha puedes pedir una notificación si se acerca una tormenta.
 
 **Avisos que importan.** Avisos oficiales de MeteoGalicia en el mapa, con lo que significa un aviso naranja para el deporte (los umbrales de ola y viento de la Xunta), niebla localizada, calidad del aire, UV alto, aguas vivas y focos de incendio. Solo aparecen cuando cambian lo que vas a hacer.
 
