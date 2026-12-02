@@ -9,8 +9,21 @@
 **[meteomapgal.com](https://meteomapgal.com)** · Gratis, sin registro, en el móvil y en el ordenador.
 
 <p align="center">
-  <img src="assets/screenshots/hero-map.png" alt="Mapa de MeteoMapGal con los spots y el viento en tiempo real" width="100%">
+  <img src="assets/screenshots/hero-map.png" alt="Mapa de las Rías Baixas con los spots y la ficha de Castiñeiras: Navegable, 8 nudos del sureste" width="100%">
 </p>
+
+<p align="center"><sub>Rías Baixas, 2 de diciembre de 2026, de noche y con poco viento: lo que había. Cada hexágono es un spot con su viento en nudos; los pentágonos son playas de surf con la ola en metros.</sub></p>
+
+**Pruébalo sin instalar nada**
+
+| Quiero ver | Enlace |
+|---|---|
+| El mapa de las Rías Baixas | [meteomapgal.com/?sector=rias](https://meteomapgal.com/?sector=rias) |
+| Un spot concreto, ya abierto (Cesantes) | [meteomapgal.com/?spot=cesantes](https://meteomapgal.com/?spot=cesantes) |
+| Cómo se lee el mapa | [meteomapgal.com/guia](https://meteomapgal.com/guia) |
+| Decirnos qué te serviría (3 minutos, anónimo) | [meteomapgal.com/?opina=web](https://meteomapgal.com/?opina=web) |
+
+Un enlace con `?spot=` se puede compartir: quien lo abre cae en ese spot.
 
 ---
 
@@ -41,11 +54,14 @@ Los modelos globales no ven los microclimas de las rías ni del interior: la bri
 
 **Tu propio spot.** Pon una chincheta donde quieras y la app la puntúa con las estaciones del entorno, marcada «sin calibrar» hasta que se valide.
 
-**Modo simple.** Un botón deja solo lo esencial: spots, previsión y avisos.
+**La ficha de cada spot.** El veredicto y la cifra arriba; debajo, «Lo que viene» (la línea continua es lo medido en las últimas horas y la de puntos lo que da el modelo), el aire, el agua y la próxima marea, las cámaras de la zona y el botón para avisarte de una tormenta.
+
+**Simple por defecto.** La web abre con lo esencial: spots, previsión y avisos. El botón «Avanzado» añade capas, gráficas y rankings. En el móvil se puede instalar como aplicación.
 
 <p align="center">
-  <img src="assets/screenshots/spot-popup.jpg" alt="Ficha de un spot de vela" width="45%">
-  <img src="assets/screenshots/storm-clusters.jpg" alt="Seguimiento de tormentas" width="45%">
+  <img src="assets/screenshots/spot-movil.png" alt="Ficha de un spot de vela en el móvil" width="30%">
+  &nbsp;&nbsp;
+  <img src="assets/screenshots/surf-movil.png" alt="Ficha de una playa de surf en el móvil, con la ola de las próximas 24 horas" width="30%">
 </p>
 
 ---
@@ -95,7 +111,7 @@ git config core.hooksPath .githooks      # obligatorio: los tests fallan sin los
 npm install
 npm rebuild esbuild --foreground-scripts --ignore-scripts=false
 npm run dev                               # http://localhost:5173
-npx vitest run                            # tests
+npx vitest run                            # tests (más de 4.600)
 npm run build                             # producción en dist/
 ```
 
