@@ -172,8 +172,8 @@ export function OpinaPage() {
   if (profile) {
     const t = titlesFor(profile);
     if (isBusiness(profile)) rest.push(<Single key="team" title={`${num()}¿Cuántos sois?`} options={TEAM_SIZE} value={teamSize} onChange={setTeamSize} />);
-    rest.push(<Multi key="sources" title={`${num()}¿Qué miras hoy para decidir?`} hint="Puedes marcar varias." options={SOURCES_USED} value={sources} onChange={setSources} />);
-    rest.push(<Single key="fails" title={`${num()}¿Qué te falla?`} options={WHAT_FAILS} value={fails} onChange={setFails} />);
+    rest.push(<Multi key="sources" title={`${num()}${t.sources}`} hint="Puedes marcar varias." options={SOURCES_USED} value={sources} onChange={setSources} />);
+    rest.push(<Single key="fails" title={`${num()}${t.fails}`} options={WHAT_FAILS} value={fails} onChange={setFails} />);
     if (asksWhoDecides(profile)) rest.push(<Single key="who" title={`${num()}¿Quién decide parar por el tiempo?`} options={WHO_DECIDES} value={whoDecides} onChange={setWhoDecides} />);
     rest.push(<Single key="days" title={`${num()}${t.days}`} options={DAYS_LOST} value={days} onChange={setDays} />);
     if (t.dayCost) rest.push(<Single key="cost" title={`${num()}${t.dayCost}`} options={DAY_COST} value={dayCost} onChange={setDayCost} />);

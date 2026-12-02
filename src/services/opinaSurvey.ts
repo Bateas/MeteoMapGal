@@ -182,9 +182,11 @@ export function titlesFor(profile: Profile) {
   const biz = isBusiness(profile);
   const price = offerPrice(profile);
   return {
+    sources: biz ? '¿Qué miráis hoy para decidir?' : '¿Qué miras hoy para decidir?',
+    fails: biz ? '¿Qué os falla?' : '¿Qué te falla?',
     days: biz
       ? '¿Cuántos días al año paráis o cambiáis el trabajo por el tiempo?'
-      : '¿Cuántos días al año te hace perder el tiempo?',
+      : '¿Cuántos días al año el tiempo te estropea una salida o un plan?',
     paysToday: biz
       ? '¿Pagáis hoy por algo del tiempo (app, servicio, aparato)?'
       : '¿Pagas hoy por algo del tiempo (app, servicio, aparato)?',

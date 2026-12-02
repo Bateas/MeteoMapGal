@@ -26,7 +26,7 @@ describe('OpinaPage', () => {
     const sendBtn = screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement;
     expect(sendBtn.disabled).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: /escuela o un negocio/i }));
-    expect(screen.getByText(/qué miras hoy/i)).toBeTruthy();
+    expect(screen.getByText(/¿Qué miráis hoy para decidir\?/)).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /en directo, en mi web/i })).toBeTruthy();
     expect(sendBtn.disabled).toBe(false);
   });
@@ -43,6 +43,17 @@ describe('OpinaPage', () => {
     fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));
     expect(screen.getByText(/Si costara 1 € al mes, ¿te apuntarías\?/)).toBeTruthy();
     expect(screen.queryByText(/¿Cuántos sois\?/)).toBeNull();
+  });
+
+  it('a business is asked in plural all the way; a person in singular', () => {
+    render(<OpinaPage />);
+    fireEvent.click(screen.getByRole('radio', { name: /empresa con trabajo al aire libre/i }));
+    expect(screen.getByText(/¿Qué miráis hoy para decidir\?/)).toBeTruthy();
+    expect(screen.getByText(/¿Qué os falla\?/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));
+    expect(screen.getByText(/¿Qué miras hoy para decidir\?/)).toBeTruthy();
+    expect(screen.getByText(/¿Qué te falla\?/)).toBeTruthy();
+    expect(screen.getByText(/el tiempo te estropea una salida o un plan/)).toBeTruthy();
   });
 
   it('asks no contact, shows no address and links the privacy policy', () => {
