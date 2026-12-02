@@ -78,6 +78,7 @@ import { getPool } from './db.js';
 import { clientKeyOf, clampInt, isSpotIdShape, hitBucket, isAllowedPushEndpoint, isValidPushSpotList, parseTimeRange, pruneCache, memoAsync, stripTrailingSlashes, MAX_API_PATH } from './requestGuards.js';
 import { feedFreshness } from './feedFreshness.js';
 import { parseFieldReport, summarizeRecentReports, RECENT_REPORT_WINDOW_MIN, KT_RANGES, OBSERVER_CODE_RE, type RecentReportSummary, type ObserverReport, type ObserverBeta, type ObserverLabRow } from '../src/services/fieldReport.js';
+import { parseOpinaAnswer } from '../src/services/opinaSurvey.js';
 import { getForecast, getMarineForecast } from './forecastFetcher.js';
 import { stopForecastArchive } from './forecastArchive.js';
 import { getSpotsForSector } from '../src/config/spots.js';
@@ -1431,6 +1432,98 @@ async function handleFieldReportPost(
   }
 }
 
+// ── Survey «Opina» (?opina): would anyone pay, and for what ──
+// Same gates as the field reports: same origin, per-address limit held only in memory, tiny body,
+// strict parse (src/services/opinaSurvey.ts). Nothing about the sender is stored except a contact
+// they typed on purpose, and the time only to the hour. A filled honeypot gets a 201, is not stored
+// and is logged as a count. Security review of 2-dec:
+// - the per-address limit is checked first (it only hurts that address); the limit for everybody is
+//   spent only by answers that passed the parse, so junk cannot use up the hour for real people;
+// - 10 a day per address: a school or a club shares one Wi-Fi (the browser already asks once).
+const OPINA_MAX_PER_ADDRESS_DAY = 10;
+const OPINA_MAX_PER_HOUR = 120;               // all addresses: keeps a flood from filling the table
+const OPINA_MAX_BODY = 4 * 1024;
+const opinaByAddress = new Map<string, { count: number; resetAt: number }>();
+const opinaAll = new Map<string, { count: number; resetAt: number }>();
+let opinaFullLoggedAt = 0;
+
+async function handleOpinaPost(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  origin?: string,
+): Promise<void> {
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) {
+    json(res, { error: 'Forbidden' }, 403, origin, 'no-store');
+    return;
+  }
+  const now = Date.now();
+  const ip = clientKeyOf(req.headers, req.socket.remoteAddress);
+  if (!hitBucket(opinaByAddress, ip, now, OPINA_MAX_PER_ADDRESS_DAY, 24 * 60 * 60_000)) {
+    error(res, 'Rate limit exceeded', 429, origin);
+    return;
+  }
+  if (parseInt(req.headers['content-length'] || '0', 10) > OPINA_MAX_BODY) {
+    error(res, 'Payload too large', 413, origin);
+    return;
+  }
+  const chunks: Buffer[] = [];
+  let received = 0;
+  for await (const chunk of req) {
+    received += (chunk as Buffer).length;
+    if (received > OPINA_MAX_BODY) { error(res, 'Payload too large', 413, origin); return; }
+    chunks.push(chunk as Buffer);
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString());
+  } catch {
+    error(res, 'Invalid JSON', 400, origin);
+    return;
+  }
+  if (body && typeof body === 'object' && typeof (body as Record<string, unknown>).website === 'string'
+    && (body as Record<string, string>).website !== '') {
+    log.info('opina: respuesta descartada por el campo oculto');
+    json(res, { ok: true }, 201, origin, 'no-store');
+    return;
+  }
+  const parsed = parseOpinaAnswer(body);
+  if (!parsed.ok) {
+    error(res, 'Invalid payload', 400, origin);
+    return;
+  }
+  if (!hitBucket(opinaAll, 'all', now, OPINA_MAX_PER_HOUR, 60 * 60_000)) {
+    if (now - opinaFullLoggedAt > 60 * 60_000) {
+      opinaFullLoggedAt = now;
+      log.warn(`opina: ${OPINA_MAX_PER_HOUR} respuestas validas en una hora; se rechazan hasta la hora siguiente`);
+    }
+    const used = opinaByAddress.get(ip);
+    if (used && used.count > 0) used.count--;          // a refusal for everybody does not use up this person's turn
+    error(res, 'Rate limit exceeded', 429, origin);
+    return;
+  }
+  const a = parsed.answer;
+  const answers = {
+    sources: a.sources, fails: a.fails, days: a.days, paysToday: a.paysToday,
+    useful: a.useful, wouldPay: a.wouldPay, station: a.station, tryMonth: a.tryMonth,
+  };
+  try {
+    // The hour, not the instant: an exact time could be matched against the web server's access log
+    await getPool().query(
+      `INSERT INTO opina_answers (time, version, profile, channel, answers, comment, contact, app_version)
+       VALUES (date_trunc('hour', NOW()), $1, $2, $3, $4, $5, $6, $7)`,
+      [a.version, a.profile, a.channel, JSON.stringify(answers), a.comment, a.contact, a.appVersion],
+    );
+    json(res, { ok: true }, 201, origin, 'no-store');
+  } catch (err) {
+    const used = opinaByAddress.get(ip);
+    if (used && used.count > 0) used.count--;          // a failed store does not use up the person's turn
+    const all = opinaAll.get('all');
+    if (all && all.count > 0) all.count--;
+    log.error('Opina insert error:', (err as Error).message);
+    error(res, 'DB error', 500, origin);
+  }
+}
+
 // ── Observers with a personal link: who the code is and their last reports ──
 // POST, never GET: the edge caches GETs under /api/v1 and would serve one observer's name to the
 // next visitor. Same-origin gate, per-IP limit, tiny body, no-store. A code is ~70 random bits, so
@@ -1819,6 +1912,8 @@ const server = http.createServer(async (req, res) => {
         await handleStormPredictionPost(req, res, origin);
       } else if (url.pathname === '/api/v1/reports') {
         await handleFieldReportPost(req, res, origin);
+      } else if (url.pathname === '/api/v1/opina') {
+        await handleOpinaPost(req, res, origin);
       } else if (url.pathname === '/api/v1/observers/me') {
         await handleObserverMe(req, res, origin);
       } else if (url.pathname === '/api/v1/push/subscribe') {

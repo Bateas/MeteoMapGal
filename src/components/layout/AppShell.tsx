@@ -21,6 +21,8 @@ const FeedbackModal = lazy(() => import('../common/FeedbackModal').then(m => ({ 
 import { ToastContainer } from '../common/ToastContainer';
 // The first visit asks two or three questions instead of the old four-step tour (18-nov)
 const WelcomeAssistant = lazy(() => import('../common/WelcomeAssistant').then(m => ({ default: m.WelcomeAssistant })));
+// Only loaded when someone opens ?opina: nobody else downloads the survey
+const OpinaPage = lazy(() => import('../common/OpinaPage').then(m => ({ default: m.OpinaPage })));
 // Daily summary handled by ingestor 24/7 (dailySummary.ts) — frontend service removed
 // Geolocation disabled — browser permission popup scares first-visit users
 const ConditionsTicker = lazy(() => import('../common/ConditionsTicker').then(m => ({ default: m.ConditionsTicker })));
@@ -134,6 +136,7 @@ export function AppShell() {
 
   // ── Responsive state ──────────────────────────────────
   const isMobile = useUIStore((s) => s.isMobile);
+  const opinaOpen = useUIStore((s) => s.opinaChannel !== null);
   const simpleMode = useUIStore((s) => s.simpleMode);
   const sidebarCollapsed = useUIStore((s) => s.sidebarCollapsed);
   const toggleSidebarCollapsed = useUIStore((s) => s.toggleSidebarCollapsed);
@@ -431,6 +434,7 @@ export function AppShell() {
       <Suspense fallback={null}><FeedbackModal /></Suspense>
       {!isMobile && <KeyboardShortcutHelp />}
       <Suspense fallback={null}><WelcomeAssistant /></Suspense>
+      {opinaOpen && <Suspense fallback={null}><OpinaPage /></Suspense>}
       <ToastContainer />
       {/* Bottom notices share one slot and stack instead of covering each other. On a phone they
           live in the map's bottom column instead (WeatherMap), above the toolbar. */}

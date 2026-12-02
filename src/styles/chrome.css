@@ -274,6 +274,10 @@ button.gc-pill { cursor: pointer; }
 .gc-field::placeholder { color: var(--g-muted); }
 .gc-field:focus-visible { outline: 2px solid var(--g-ink); outline-offset: 1px; }
 .gc-small { font: 400 13px/1.35 var(--g-font); color: var(--g-muted); margin: 0; }
+/* «Opina» survey (?opina): a long dialog, the body scrolls between head and foot */
+.opina .gc-dialog-body { min-height: 0; gap: 18px; }
+.opina-q { display: flex; flex-direction: column; gap: 4px; }
+.opina-title { font: 700 15px/1.3 var(--g-font); margin: 0; }
 .gc-kbdlist { display: flex; flex-direction: column; gap: 8px; list-style: none; padding: 0; margin: 0; font: 400 14px/1.3 var(--g-font); }
 .gc-kbdlist li { display: flex; align-items: center; gap: 10px; }
 .gc-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 6px; border: 1px solid var(--g-rule); border-radius: 3px; font: 700 13px var(--g-font); flex-shrink: 0; }

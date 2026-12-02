@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { FeedbackType } from '../services/feedbackSanitize';
+import type { Channel } from '../services/opinaSurvey';
 
 interface FlyToTarget {
   lon: number;
@@ -75,6 +76,9 @@ interface UIState {
   /** «En el campo» in Condiciones starts open: asked for in the welcome assistant, or left open last time. Persisted. */
   campoOpen: boolean;
   setCampoOpen: (v: boolean) => void;
+  /** The «Opina» survey is open, and where its link came from (`?opina=<channel>`). Not persisted. */
+  opinaChannel: Channel | null;
+  setOpinaChannel: (channel: Channel | null) => void;
 }
 
 export const useUIStore = create<UIState>()(
@@ -139,6 +143,8 @@ export const useUIStore = create<UIState>()(
       setSimpleMode: (v) => set({ simpleMode: v }),
       campoOpen: false,
       setCampoOpen: (v) => set({ campoOpen: v }),
+      opinaChannel: null,
+      setOpinaChannel: (channel) => set({ opinaChannel: channel }),
     }),
     {
       name: 'meteomap-ui',

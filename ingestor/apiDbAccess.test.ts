@@ -24,6 +24,7 @@ type Op = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 const GRANTS: Record<string, Op[]> = {
   // What visitors send
   field_reports: ['SELECT', 'INSERT'],
+  opina_answers: ['INSERT'],               // the API never reads the answers (contacts inside)
   storm_predictions: ['INSERT', 'SELECT'], // SELECT only on (time, sector): what its ON CONFLICT reads
   push_subscriptions: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   // Read only

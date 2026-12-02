@@ -15,6 +15,7 @@ import { useUIStore } from '../store/uiStore';
 import { SECTORS } from '../config/sectors';
 import { getSpotsForSector } from '../config/spots';
 import { parseGuideTarget } from '../config/guideRoute';
+import { channelFromParam } from '../services/opinaSurvey';
 
 /** Open the favourite spot in its own zone; nothing if there is none or it no longer exists. */
 function openFavorite(): void {
@@ -43,6 +44,16 @@ export function useDeepLink(): void {
 
     // `?bienvenida` asks the welcome questions again, for whoever already answered (or did the old tour):
     // to try it, or to set the app again. No favourite opens under it: the questions go first.
+    // `?opina` (or `?opina=wa|correo|qr|app`) opens the survey over the map. Like the welcome questions,
+    // nothing else opens under it; the welcome assistant waits while a dialog is open.
+    if (params.has('opina')) {
+      useUIStore.getState().setOpinaChannel(channelFromParam(params.get('opina')));
+      const url = new URL(window.location.href);
+      url.searchParams.delete('opina');
+      window.history.replaceState({}, '', url.toString());
+      return;
+    }
+
     if (params.has('bienvenida')) {
       useUIStore.setState({ onboardingCompleted: false, onboardingStep: null });
       const url = new URL(window.location.href);

@@ -1133,6 +1133,32 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+-- ── Survey «Opina» (?opina) ───────────────────────────
+-- Would anyone pay, and for what. Every answer is a key from a closed list
+-- (src/services/opinaSurvey.ts); only the comment (sanitized, 300 characters)
+-- and an optional contact the person typed on purpose are free text. No IP,
+-- no device id, and the time only to the HOUR (an exact time could be matched
+-- against the web server's access log, which does keep the address). The app
+-- user can only INSERT: it never reads the contacts. Contacts are deleted on
+-- 31-mar-2027, the date the page promises (also in the project's pending list).
+CREATE TABLE IF NOT EXISTS opina_answers (
+  time         TIMESTAMPTZ NOT NULL DEFAULT date_trunc('hour', NOW()),
+  version      SMALLINT    NOT NULL,
+  profile      TEXT        NOT NULL,
+  channel      TEXT        NOT NULL,
+  answers      JSONB       NOT NULL,
+  comment      TEXT        CHECK (char_length(comment) <= 300),
+  contact      TEXT        CHECK (char_length(contact) <= 120),
+  app_version  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_opina_answers_time ON opina_answers (time DESC);
+GRANT INSERT ON opina_answers TO meteomap_app;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'meteomap_api') THEN
+    GRANT INSERT ON opina_answers TO meteomap_api;
+  END IF;
+END $$;
+
 -- ── BETAs for observers ────────────────────────────────
 -- The latest state of each hypothesis in its exam (one row per kind and spot, overwritten every
 -- cycle by the ingestor). The API shows it only to observers with a personal code and stamps it on
