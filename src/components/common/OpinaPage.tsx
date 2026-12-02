@@ -2,7 +2,7 @@
  * «Opina» (`?opina`): a short survey over the map. Only the first question is needed; every other
  * one can stay blank. The questions and what the server accepts live in services/opinaSurvey.ts.
  */
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState, type ReactElement } from 'react';
 import { useUIStore } from '../../store/uiStore';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useBackCloses } from '../../hooks/useBackCloses';
@@ -10,8 +10,9 @@ import { postOpina } from '../../api/opinaClient';
 import { APP_VERSION } from '../../config/version';
 import { MAX_CHARS } from '../../services/feedbackSanitize';
 import {
-  OPINA_VERSION, PROFILES, SOURCES_USED, WHAT_FAILS, DAYS_LOST, PAYS_TODAY, USEFUL, WOULD_PAY,
-  STATION_SHARE, YES_NO, asksStation,
+  OPINA_VERSION, PROFILES, SOURCES_USED, WHAT_FAILS, DAYS_LOST, PAYS_TODAY, USEFUL, TEAM_SIZE,
+  WHO_DECIDES, DAY_COST, OFFER, STATION_SHARE, YES_NO,
+  asksStation, asksWhoDecides, isBusiness, offerPrice, titlesFor,
   type Choice, type Profile, type OpinaAnswer,
 } from '../../services/opinaSurvey';
 import { WeatherIcon } from '../icons/WeatherIcons';
@@ -105,7 +106,10 @@ export function OpinaPage() {
   const [days, setDays] = useState<string | null>(null);
   const [paysToday, setPaysToday] = useState<string | null>(null);
   const [useful, setUseful] = useState<string[]>([]);
-  const [wouldPay, setWouldPay] = useState<string | null>(null);
+  const [teamSize, setTeamSize] = useState<string | null>(null);
+  const [whoDecides, setWhoDecides] = useState<string | null>(null);
+  const [dayCost, setDayCost] = useState<string | null>(null);
+  const [offer, setOffer] = useState<string | null>(null);
   const [station, setStation] = useState<string | null>(null);
   const [tryMonth, setTryMonth] = useState<string | null>(null);
   const [comment, setComment] = useState('');
@@ -119,20 +123,29 @@ export function OpinaPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, close]);
 
-  // A different profile has different «what would help» answers: the old ones no longer apply
+  // A different profile asks different things: the answers that only belonged to the old one go
   const pickProfile = (v: string | null) => {
     setProfile(v as Profile | null);
     setUseful([]);
+    setTeamSize(null);
+    setWhoDecides(null);
+    setDayCost(null);
+    setOffer(null);
     setStation(null);
   };
 
   const send = useCallback(async () => {
     if (!profile) return;
+    const biz = isBusiness(profile);
     const answer: OpinaAnswer = {
       version: OPINA_VERSION,
       profile,
       channel: channel ?? 'web',
-      sources, fails, days, paysToday, useful, wouldPay,
+      sources, fails, days, paysToday, useful,
+      teamSize: biz ? teamSize : null,
+      whoDecides: asksWhoDecides(profile) ? whoDecides : null,
+      dayCost: biz ? dayCost : null,
+      offer: offerPrice(profile) ? offer : null,
       station: asksStation(profile) ? station : null,
       tryMonth,
       comment: comment.trim() || null,
@@ -142,7 +155,7 @@ export function OpinaPage() {
     const result = await postOpina(answer, honeypot);
     if (result === 'ok') setState('done');
     else setState(result);
-  }, [profile, channel, sources, fails, days, paysToday, useful, wouldPay, station, tryMonth, comment, honeypot]);
+  }, [profile, channel, sources, fails, days, paysToday, useful, teamSize, whoDecides, dayCost, offer, station, tryMonth, comment, honeypot]);
 
   // More to say, or wants to try it: the app's own «Opinión» form, never an address to fill with mail
   const openFeedback = useCallback(() => {
@@ -151,7 +164,25 @@ export function OpinaPage() {
   }, [close]);
 
   if (!open) return null;
-  const tryNumber = profile && asksStation(profile) ? 9 : 8;
+
+  // The questions after the first, in order, for the chosen profile; numbered as they come
+  let n = 1;
+  const num = () => `${++n}. `;
+  const rest: ReactElement[] = [];
+  if (profile) {
+    const t = titlesFor(profile);
+    if (isBusiness(profile)) rest.push(<Single key="team" title={`${num()}¿Cuántos sois?`} options={TEAM_SIZE} value={teamSize} onChange={setTeamSize} />);
+    rest.push(<Multi key="sources" title={`${num()}¿Qué miras hoy para decidir?`} hint="Puedes marcar varias." options={SOURCES_USED} value={sources} onChange={setSources} />);
+    rest.push(<Single key="fails" title={`${num()}¿Qué te falla?`} options={WHAT_FAILS} value={fails} onChange={setFails} />);
+    if (asksWhoDecides(profile)) rest.push(<Single key="who" title={`${num()}¿Quién decide parar por el tiempo?`} options={WHO_DECIDES} value={whoDecides} onChange={setWhoDecides} />);
+    rest.push(<Single key="days" title={`${num()}${t.days}`} options={DAYS_LOST} value={days} onChange={setDays} />);
+    if (t.dayCost) rest.push(<Single key="cost" title={`${num()}${t.dayCost}`} options={DAY_COST} value={dayCost} onChange={setDayCost} />);
+    rest.push(<Single key="pays" title={`${num()}${t.paysToday}`} options={PAYS_TODAY} value={paysToday} onChange={setPaysToday} />);
+    rest.push(<Multi key="useful" title={`${num()}${t.useful}`} hint="Puedes marcar varias." options={USEFUL[profile]} value={useful} onChange={setUseful} exclusive="nada" />);
+    if (t.offer) rest.push(<Single key="offer" title={`${num()}${t.offer}`} options={OFFER} value={offer} onChange={setOffer} />);
+    if (asksStation(profile)) rest.push(<Single key="station" title={`${num()}¿Pagarías a medias con otros una estación en tu sitio?`} options={STATION_SHARE} value={station} onChange={setStation} />);
+    rest.push(<Single key="try" title={`${num()}${t.tryMonth}`} options={YES_NO} value={tryMonth} onChange={setTryMonth} />);
+  }
 
   return (
     <div
@@ -192,16 +223,7 @@ export function OpinaPage() {
 
               {profile && (
                 <>
-                  <Multi title="2. ¿Qué miras hoy para decidir?" hint="Puedes marcar varias." options={SOURCES_USED} value={sources} onChange={setSources} />
-                  <Single title="3. ¿Qué te falla?" options={WHAT_FAILS} value={fails} onChange={setFails} />
-                  <Single title="4. ¿Cuántos días al año te hace perder el tiempo?" options={DAYS_LOST} value={days} onChange={setDays} />
-                  <Single title="5. ¿Pagas hoy por algo del tiempo (app, servicio, aparato)?" options={PAYS_TODAY} value={paysToday} onChange={setPaysToday} />
-                  <Multi title="6. ¿Qué te serviría?" hint="Puedes marcar varias." options={USEFUL[profile]} value={useful} onChange={setUseful} exclusive="nada" />
-                  <Single title="7. ¿Cuánto pagarías por eso?" options={WOULD_PAY} value={wouldPay} onChange={setWouldPay} />
-                  {asksStation(profile) && (
-                    <Single title="8. ¿Pagarías a medias con otros una estación en tu sitio?" options={STATION_SHARE} value={station} onChange={setStation} />
-                  )}
-                  <Single title={`${tryNumber}. ¿Lo probarías gratis un mes?`} options={YES_NO} value={tryMonth} onChange={setTryMonth} />
+                  {rest}
 
                   <div className="opina-q">
                     <label htmlFor="opina-comment" className="opina-title">¿Algo más? Qué te haría pagar, o por qué no</label>

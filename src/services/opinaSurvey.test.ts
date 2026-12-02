@@ -20,13 +20,49 @@ describe('parseOpinaAnswer', () => {
   it('accepts a full answer', () => {
     const r = parseOpinaAnswer({
       ...base, sources: ['windguru', 'experiencia'], fails: 'tarde', days: '6-15', paysToday: 'no',
-      useful: ['widget', 'aviso_clase'], wouldPay: '25-100', station: 'quiza', tryMonth: 'si',
-      comment: 'Si avisa a tiempo, si.', appVersion: '3.0.18',
+      useful: ['widget', 'aviso_clase'], teamSize: '3-9', dayCost: '<500', offer: 'depende', station: 'quiza',
+      tryMonth: 'si', comment: 'Si avisa a tiempo, si.', appVersion: '3.0.22',
     });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.answer.useful).toEqual(['widget', 'aviso_clase']);
     expect(r.answer.station).toBe('quiza');
+    expect(r.answer.offer).toBe('depende');
+    expect(r.answer.dayCost).toBe('<500');
+    expect('wouldPay' in r.answer).toBe(false);
+  });
+
+  it('a company on building sites: size, who decides and what a lost day costs; no price offered', () => {
+    const r = parseOpinaAnswer({
+      version: OPINA_VERSION, profile: 'empresa', teamSize: '10-49', whoDecides: 'operario',
+      dayCost: '2000-10000', useful: ['aviso_racha_obra'], offer: 'si', station: 'si', tryMonth: 'si',
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.answer.whoDecides).toBe('operario');
+    expect(r.answer.dayCost).toBe('2000-10000');
+    expect(r.answer.offer).toBeNull();          // not asked to a company: dropped
+    expect(r.answer.station).toBeNull();        // not asked either
+  });
+
+  it('a person is offered a price and never asked company questions', () => {
+    const r = parseOpinaAnswer({ ...base, profile: 'navego', offer: 'si', dayCost: '<500', teamSize: '1-2', whoDecides: 'ojo' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.answer.offer).toBe('si');
+    expect(r.answer.dayCost).toBeNull();
+    expect(r.answer.teamSize).toBeNull();
+    expect(r.answer.whoDecides).toBeNull();
+  });
+
+  it('still takes an answer from an old copy of the page (version 1), kept apart', () => {
+    const r = parseOpinaAnswer({ version: 1, profile: 'navego', wouldPay: '12-25', offer: 'si' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.answer.version).toBe(1);
+    expect(r.answer.wouldPay).toBe('12-25');
+    expect(r.answer.offer).toBeNull();
+    expect(parseOpinaAnswer({ version: 1, profile: 'empresa' }).ok).toBe(false);
   });
 
   it('refuses another version, a missing or unknown profile, and non-objects', () => {
@@ -35,6 +71,12 @@ describe('parseOpinaAnswer', () => {
     expect(parseOpinaAnswer({ ...base, profile: 'admin' }).ok).toBe(false);
     expect(parseOpinaAnswer(null).ok).toBe(false);
     expect(parseOpinaAnswer([base]).ok).toBe(false);
+  });
+
+  it('refuses free text in any closed question', () => {
+    for (const field of ['teamSize', 'whoDecides', 'dayCost', 'offer', 'station', 'tryMonth', 'days', 'paysToday', 'fails']) {
+      expect(parseOpinaAnswer({ ...base, profile: 'empresa', [field]: 'texto libre' }).ok).toBe(false);
+    }
   });
 
   it('refuses keys outside the closed lists', () => {

@@ -31,6 +31,20 @@ describe('OpinaPage', () => {
     expect(sendBtn.disabled).toBe(false);
   });
 
+  it('a company gets company questions and no price; a person gets a concrete price', () => {
+    render(<OpinaPage />);
+    fireEvent.click(screen.getByRole('radio', { name: /empresa con trabajo al aire libre/i }));
+    expect(screen.getByText(/¿Cuántos sois\?/)).toBeTruthy();
+    expect(screen.getByText(/¿Quién decide parar por el tiempo\?/)).toBeTruthy();
+    expect(screen.getByText(/un día parado o parar tarde/)).toBeTruthy();
+    expect(screen.getByText(/gratis un mes en una obra/)).toBeTruthy();
+    expect(screen.queryByText(/Si costara/)).toBeNull();
+    expect(screen.queryByText(/cuánto pagarías/i)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));
+    expect(screen.getByText(/Si costara 1 € al mes, ¿te apuntarías\?/)).toBeTruthy();
+    expect(screen.queryByText(/¿Cuántos sois\?/)).toBeNull();
+  });
+
   it('asks no contact, shows no address and links the privacy policy', () => {
     render(<OpinaPage />);
     fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));

@@ -1157,6 +1157,11 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'meteomap_api') THEN
     GRANT INSERT ON opina_answers TO meteomap_api;
   END IF;
+  -- Grafana counts the funnel: only columns of closed-list values, never the comment or the contact
+  -- (agreed with infra on 2-dec; the panel hides any group under 3 answers).
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grafana_ro') THEN
+    GRANT SELECT (time, version, profile, channel, answers) ON opina_answers TO grafana_ro;
+  END IF;
 END $$;
 
 -- ── BETAs for observers ────────────────────────────────

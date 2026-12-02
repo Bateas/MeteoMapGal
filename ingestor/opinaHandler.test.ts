@@ -53,14 +53,27 @@ describe('Opina handler', () => {
     }
   });
 
+  it('the answers column is built field by field from the parsed answer, never from the body', () => {
+    const from = at('const answers = {');
+    const block = HANDLER.slice(from, HANDLER.indexOf('};', from));
+    expect(from).toBeGreaterThan(-1);
+    expect(block).not.toMatch(/body|\.\.\.a\b|\.\.\.parsed/);
+    // Every field takes its value from the parsed answer `a`
+    expect(block).not.toMatch(/\b\w+: (?!a\.)/);
+  });
+
   it('answers are not cacheable and the limits are the reviewed ones', () => {
     expect(HANDLER).toContain("json(res, { ok: true }, 201, origin, 'no-store')");
     expect(API).toContain('const OPINA_MAX_PER_ADDRESS_DAY = 10;');
     expect(API).toContain('const OPINA_MAX_PER_HOUR = 120;');
   });
 
-  it('the API user can only insert into the table', () => {
+  it('the API user can only insert; Grafana reads only the closed-list columns', () => {
     expect(SCHEMA).toContain('GRANT INSERT ON opina_answers TO meteomap_api;');
-    expect(SCHEMA).not.toMatch(/GRANT [A-Z, ]*SELECT[A-Z, ]* ON opina_answers/);
+    expect(SCHEMA).not.toMatch(/GRANT [A-Z, ]*SELECT[A-Z, ]* ON opina_answers/);   // no whole-table read
+    const grants = SCHEMA.split('\n').filter((l) => /GRANT .*opina_answers/.test(l));
+    const grafana = grants.filter((l) => l.includes('grafana_ro'));
+    expect(grafana).toEqual(['    GRANT SELECT (time, version, profile, channel, answers) ON opina_answers TO grafana_ro;']);
+    for (const l of grants) expect(l).not.toMatch(/comment|contact/);
   });
 });

@@ -1502,9 +1502,13 @@ async function handleOpinaPost(
     return;
   }
   const a = parsed.answer;
+  // Built here from the parsed answer, field by field: every value is a key from a closed list (or null),
+  // never something the client wrote. Grafana reads this column (security review of 2-dec).
   const answers = {
-    sources: a.sources, fails: a.fails, days: a.days, paysToday: a.paysToday,
-    useful: a.useful, wouldPay: a.wouldPay, station: a.station, tryMonth: a.tryMonth,
+    sources: a.sources, fails: a.fails, days: a.days, paysToday: a.paysToday, useful: a.useful,
+    teamSize: a.teamSize, whoDecides: a.whoDecides, dayCost: a.dayCost, offer: a.offer,
+    ...(a.version === 1 ? { wouldPay: a.wouldPay ?? null } : {}),
+    station: a.station, tryMonth: a.tryMonth,
   };
   try {
     // The hour, not the instant: an exact time could be matched against the web server's access log
