@@ -130,7 +130,7 @@ export function LegalSection() {
           Y la encuesta «¿Nos ayudas a decidir?», también voluntaria: guardamos las respuestas sin
           nombre, sin tu IP y con la hora redondeada. Solo si tú lo escribes, guardamos además un
           correo o un teléfono, únicamente para escribirte sobre esa encuesta; no se comparte con nadie
-          y se borra el 31 de marzo de 2027. Para verlo o borrarlo antes, escribe a info@svh.forxaxr.com.
+          y se borra el 31 de marzo de 2027. Para verlo o borrarlo antes, escribe a ola@meteomapgal.com.
         </p>
         <ul className="gg-bullets">
           <li>Sin cookies de seguimiento. Analítica anónima y agregada (Cloudflare Web Analytics)</li>

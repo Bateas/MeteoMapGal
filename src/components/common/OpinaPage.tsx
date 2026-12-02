@@ -249,7 +249,7 @@ export function OpinaPage() {
                         <>
                           Responsable: Vortal XR, S.L. Solo para escribirte sobre esta encuesta, porque tú nos lo das.
                           No se comparte con nadie y se borra el 31 de marzo de 2027. Para verlo o borrarlo antes, escribe
-                          a info@svh.forxaxr.com. Más en la{' '}
+                          a ola@meteomapgal.com. Más en la{' '}
                           <a href="/guia/legal" target="_blank" rel="noopener noreferrer">privacidad del aviso legal</a>.
                         </>
                       ) : 'Eso no parece un correo ni un teléfono. Puedes dejarlo en blanco.'}
@@ -272,7 +272,7 @@ export function OpinaPage() {
 
               {state === 'limit' && <p className="gc-small" role="alert">Ahora mismo no podemos recoger más respuestas desde aquí. Prueba más tarde.</p>}
               {state === 'error' && <p className="gc-small" role="alert">No se pudo enviar. Prueba otra vez en un rato.</p>}
-              <p className="gc-small">Lo hace Vortal XR, S.L. (Ribadavia). Dudas: info@svh.forxaxr.com</p>
+              <p className="gc-small">Lo hace Vortal XR, S.L. (Ribadavia). Dudas: ola@meteomapgal.com</p>
             </div>
 
             <div className="gc-dialog-foot">

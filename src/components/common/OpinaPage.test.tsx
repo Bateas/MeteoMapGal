@@ -31,6 +31,14 @@ describe('OpinaPage', () => {
     expect(sendBtn.disabled).toBe(false);
   });
 
+  it('gives the MeteoMap address for questions and for removing a contact', () => {
+    render(<OpinaPage />);
+    fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('ola@meteomapgal.com');
+    expect(dialog.textContent).not.toContain('svh.forxaxr.com');
+  });
+
   it('a contact that is not an e-mail or phone blocks the send and says why', () => {
     render(<OpinaPage />);
     fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));

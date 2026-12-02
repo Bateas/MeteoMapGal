@@ -89,6 +89,8 @@ describe('the sections', () => {
     const text = privacy?.textContent ?? '';
     expect(text).toContain('para usar el mapa no se pide');
     expect(text).toMatch(/encuesta.*correo o un teléfono.*31 de marzo de 2027/s);
+    // MeteoMap matters go to the MeteoMap address
+    expect(text).toContain('ola@meteomapgal.com');
   });
 
   it('names the holder and links to its legal notice, in a new tab', () => {
