@@ -5,18 +5,28 @@ import { useUIStore } from '../../store/uiStore';
 
 describe('OpinaPage', () => {
   beforeEach(() => {
-    useUIStore.setState({ opinaChannel: 'wa' });
+    useUIStore.setState({ opinaChannel: 'wa', opinaProfile: null });
   });
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
-    useUIStore.setState({ opinaChannel: null });
+    useUIStore.setState({ opinaChannel: null, opinaProfile: null });
   });
 
   it('renders nothing when closed', () => {
     useUIStore.setState({ opinaChannel: null });
     const { container } = render(<OpinaPage />);
     expect(container.innerHTML).toBe('');
+  });
+
+  it('a link with a profile opens on that profile and its questions, and it can still be changed', () => {
+    useUIStore.setState({ opinaChannel: 'correo', opinaProfile: 'empresa' });
+    render(<OpinaPage />);
+    expect(screen.getByRole('radio', { name: /empresa con trabajo al aire libre/i }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText(/¿Quién decide parar por el tiempo\?/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));
+    expect(screen.queryByText(/¿Quién decide parar por el tiempo\?/)).toBeNull();
   });
 
   it('asks the profile first and only then the rest; sending needs the profile', () => {

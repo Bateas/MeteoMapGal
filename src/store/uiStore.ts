@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { FeedbackType } from '../services/feedbackSanitize';
-import type { Channel } from '../services/opinaSurvey';
+import type { Channel, Profile } from '../services/opinaSurvey';
 
 interface FlyToTarget {
   lon: number;
@@ -79,6 +79,9 @@ interface UIState {
   /** The «Opina» survey is open, and where its link came from (`?opina=<channel>`). Not persisted. */
   opinaChannel: Channel | null;
   setOpinaChannel: (channel: Channel | null) => void;
+  /** Profile preset by the link (`?perfil=`); the reader can still change it. Never persisted. */
+  opinaProfile: Profile | null;
+  setOpinaProfile: (profile: Profile | null) => void;
 }
 
 export const useUIStore = create<UIState>()(
@@ -145,6 +148,8 @@ export const useUIStore = create<UIState>()(
       setCampoOpen: (v) => set({ campoOpen: v }),
       opinaChannel: null,
       setOpinaChannel: (channel) => set({ opinaChannel: channel }),
+      opinaProfile: null,
+      setOpinaProfile: (profile) => set({ opinaProfile: profile }),
     }),
     {
       name: 'meteomap-ui',

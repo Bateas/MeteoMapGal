@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  parseOpinaAnswer, channelFromParam, asksStation, OPINA_VERSION, USEFUL, PROFILES,
+  parseOpinaAnswer, channelFromParam, profileFromParam, asksStation, OPINA_VERSION, USEFUL, PROFILES,
 } from './opinaSurvey';
 
 const base = { version: OPINA_VERSION, profile: 'negocio', channel: 'wa' };
@@ -147,5 +147,12 @@ describe('profiles', () => {
     expect(channelFromParam('wa')).toBe('wa');
     expect(channelFromParam('')).toBe('web');
     expect(channelFromParam(null)).toBe('web');
+  });
+});
+
+describe('profileFromParam', () => {
+  it('takes only a known profile key', () => {
+    for (const p of PROFILES) expect(profileFromParam(p.key)).toBe(p.key);
+    for (const v of [null, '', 'EMPRESA', 'constructor', '<script>']) expect(profileFromParam(v)).toBeNull();
   });
 });

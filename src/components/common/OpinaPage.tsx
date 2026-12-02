@@ -100,7 +100,8 @@ export function OpinaPage() {
   const trapRef = useFocusTrap<HTMLDivElement>(open);
   useBackCloses(open, close, 'opina');
 
-  const [profile, setProfile] = useState<Profile | null>(null);
+  // A link sent to one kind of reader (`?perfil=`) opens on their questions; they can still change it
+  const [profile, setProfile] = useState<Profile | null>(() => useUIStore.getState().opinaProfile);
   const [sources, setSources] = useState<string[]>([]);
   const [fails, setFails] = useState<string | null>(null);
   const [days, setDays] = useState<string | null>(null);

@@ -34,6 +34,11 @@ export const PROFILES = [
 ] as const satisfies readonly Choice[];
 export type Profile = (typeof PROFILES)[number]['key'];
 
+/** `?perfil=` of a link sent to one kind of reader: the survey opens on their questions. Anything else: no preset. */
+export function profileFromParam(value: string | null): Profile | null {
+  return PROFILES.some((p) => p.key === value) ? (value as Profile) : null;
+}
+
 export const SOURCES_USED = [
   { key: 'meteogalicia', label: 'MeteoGalicia' },
   { key: 'aemet', label: 'AEMET' },

@@ -15,7 +15,7 @@ import { useUIStore } from '../store/uiStore';
 import { SECTORS } from '../config/sectors';
 import { getSpotsForSector } from '../config/spots';
 import { parseGuideTarget } from '../config/guideRoute';
-import { channelFromParam } from '../services/opinaSurvey';
+import { channelFromParam, profileFromParam } from '../services/opinaSurvey';
 
 /** Open the favourite spot in its own zone; nothing if there is none or it no longer exists. */
 function openFavorite(): void {
@@ -47,9 +47,13 @@ export function useDeepLink(): void {
     // `?opina` (or `?opina=wa|correo|qr|app`) opens the survey over the map. Like the welcome questions,
     // nothing else opens under it; the welcome assistant waits while a dialog is open.
     if (params.has('opina')) {
+      // `&perfil=empresa` (any profile key): the link was sent to one kind of reader, so the survey opens on
+      // their questions. Set before the channel: the page reads it when it mounts.
+      useUIStore.getState().setOpinaProfile(profileFromParam(params.get('perfil')));
       useUIStore.getState().setOpinaChannel(channelFromParam(params.get('opina')));
       const url = new URL(window.location.href);
       url.searchParams.delete('opina');
+      url.searchParams.delete('perfil');
       window.history.replaceState({}, '', url.toString());
       return;
     }
