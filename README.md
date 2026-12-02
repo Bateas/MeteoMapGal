@@ -27,7 +27,7 @@ Los modelos globales no ven los microclimas de las rías ni del interior: la bri
 
 ## Qué ves en el mapa
 
-**Veredicto por spot.** Cada uno de los 15 spots dice cómo está ahora: de CALMA a FUERTE para vela, y de FLAT a GRANDE para surf (3 playas). Si el mar pasa el límite de seguridad del spot, el veredicto dice OLEAJE, con la ola del modelo SWAN en la zona y no la de la boya de mar abierto. El viento sale del consenso de las estaciones cercanas, pesadas por su exposición real, y la ficha enseña de dónde sale cada cifra.
+**Veredicto por spot.** Cada uno de los 16 spots dice cómo está ahora: de CALMA a FUERTE para vela, y de FLAT a GRANDE para surf (3 playas). Si el mar pasa el límite de seguridad del spot, el veredicto dice OLEAJE, con la ola del modelo SWAN en la zona y no la de la boya de mar abierto. El viento sale del consenso de las estaciones cercanas, pesadas por su exposición real, y la ficha enseña de dónde sale cada cifra.
 
 **Lluvia ahora.** Cuando llueve, el mapa pinta dónde, con qué intensidad y hacia dónde va. El radar dibuja la zona; los pluviómetros confirman que llega al suelo, y el eco débil que desmienten no se pinta. Con tiempo seco no aparece.
 
@@ -99,7 +99,7 @@ npx vitest run                            # tests
 npm run build                             # producción en dist/
 ```
 
-**Stack:** React 19 · TypeScript · Vite · MapLibre GL · Zustand · Tailwind · Recharts. Servicio Node.js 24/7 que recoge las fuentes cada 5 minutos en TimescaleDB y sirve la API propia.
+**Stack:** React 19 · TypeScript · Vite · MapLibre GL · Zustand · Tailwind; las gráficas son SVG propio, sin librería. Servicio Node.js 24/7 que recoge las fuentes cada 5 minutos en TimescaleDB y sirve la API propia.
 
 Este repositorio es público y se protege a sí mismo: un `.gitignore` en lista cerrada, y filtros en cada commit, en cada push y en CI contra datos privados (`tools/security-scan.sh`). `npm install` no ejecuta scripts de instalación de terceros (`.npmrc`), y las dependencias nuevas esperan siete días antes de entrar.
 
