@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  parseOpinaAnswer, cleanContact, channelFromParam, asksStation, OPINA_VERSION, USEFUL, PROFILES,
+  parseOpinaAnswer, channelFromParam, asksStation, OPINA_VERSION, USEFUL, PROFILES,
 } from './opinaSurvey';
 
 const base = { version: OPINA_VERSION, profile: 'negocio', channel: 'wa' };
@@ -14,20 +14,19 @@ describe('parseOpinaAnswer', () => {
     expect(r.answer.channel).toBe('wa');
     expect(r.answer.sources).toEqual([]);
     expect(r.answer.useful).toEqual([]);
-    expect(r.answer.contact).toBeNull();
+    expect('contact' in r.answer).toBe(false);
   });
 
   it('accepts a full answer', () => {
     const r = parseOpinaAnswer({
       ...base, sources: ['windguru', 'experiencia'], fails: 'tarde', days: '6-15', paysToday: 'no',
       useful: ['widget', 'aviso_clase'], wouldPay: '25-100', station: 'quiza', tryMonth: 'si',
-      comment: 'Si avisa a tiempo, si.', contact: 'escuela@example.com', appVersion: '3.0.18',
+      comment: 'Si avisa a tiempo, si.', appVersion: '3.0.18',
     });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.answer.useful).toEqual(['widget', 'aviso_clase']);
     expect(r.answer.station).toBe('quiza');
-    expect(r.answer.contact).toBe('escuela@example.com');
   });
 
   it('refuses another version, a missing or unknown profile, and non-objects', () => {
@@ -79,16 +78,11 @@ describe('parseOpinaAnswer', () => {
   });
 });
 
-describe('cleanContact', () => {
-  it('takes an e-mail or a phone and nothing else', () => {
-    expect(cleanContact('  a.b@example.es ')).toEqual({ ok: true, value: 'a.b@example.es' });
-    expect(cleanContact('+00 111 222 333')).toEqual({ ok: true, value: '+00 111 222 333' });
-    expect(cleanContact('')).toEqual({ ok: true, value: null });
-    expect(cleanContact(undefined)).toEqual({ ok: true, value: null });
-    expect(cleanContact('llamadme').ok).toBe(false);
-    expect(cleanContact('12345').ok).toBe(false);
-    expect(cleanContact('<a@b.c>').ok).toBe(false);
-    expect(cleanContact('x'.repeat(200) + '@example.com').ok).toBe(false);
+describe('no contact is ever kept', () => {
+  it('drops a contact sent by an old copy of the page instead of storing it', () => {
+    const r = parseOpinaAnswer({ ...base, contact: 'alguien@example.com' });
+    expect(r.ok).toBe(true);
+    expect(r.ok && JSON.stringify(r.answer)).not.toContain('example.com');
   });
 });
 

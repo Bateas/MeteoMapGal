@@ -127,10 +127,9 @@ export function LegalSection() {
           díselo a quien te dio el enlace.
         </p>
         <p id="encuesta">
-          Y la encuesta «¿Nos ayudas a decidir?», también voluntaria: guardamos las respuestas sin
-          nombre, sin tu IP y con la hora redondeada. Solo si tú lo escribes, guardamos además un
-          correo o un teléfono, únicamente para escribirte sobre esa encuesta; no se comparte con nadie
-          y se borra el 31 de marzo de 2027. Para verlo o borrarlo antes, escribe a ola@meteomapgal.com.
+          Y la encuesta «¿Nos ayudas a decidir?», también voluntaria: no pide ningún dato de contacto,
+          y sus respuestas se guardan sin nombre, sin tu IP y con la hora redondeada. Te pedimos que no
+          escribas nada personal ni sensible en su comentario.
         </p>
         <ul className="gg-bullets">
           <li>Sin cookies de seguimiento. Analítica anónima y agregada (Cloudflare Web Analytics)</li>

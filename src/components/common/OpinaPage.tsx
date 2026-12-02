@@ -11,20 +11,10 @@ import { APP_VERSION } from '../../config/version';
 import { MAX_CHARS } from '../../services/feedbackSanitize';
 import {
   OPINA_VERSION, PROFILES, SOURCES_USED, WHAT_FAILS, DAYS_LOST, PAYS_TODAY, USEFUL, WOULD_PAY,
-  STATION_SHARE, YES_NO, CONTACT_MAX, asksStation, cleanContact,
+  STATION_SHARE, YES_NO, asksStation,
   type Choice, type Profile, type OpinaAnswer,
 } from '../../services/opinaSurvey';
 import { WeatherIcon } from '../icons/WeatherIcons';
-
-const SENT_KEY = 'meteomap-opina-sent';
-
-function alreadySent(): boolean {
-  try { return localStorage.getItem(SENT_KEY) !== null; } catch { return false; }
-}
-
-function markSent(): void {
-  try { localStorage.setItem(SENT_KEY, new Date().toISOString().slice(0, 10)); } catch { /* private window */ }
-}
 
 function Mark({ on, round }: { on: boolean; round?: boolean }) {
   return (
@@ -119,10 +109,8 @@ export function OpinaPage() {
   const [station, setStation] = useState<string | null>(null);
   const [tryMonth, setTryMonth] = useState<string | null>(null);
   const [comment, setComment] = useState('');
-  const [contact, setContact] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [state, setState] = useState<'form' | 'sending' | 'done' | 'limit' | 'error'>('form');
-  const [sentBefore] = useState(alreadySent);
 
   useEffect(() => {
     if (!open) return;
@@ -138,10 +126,8 @@ export function OpinaPage() {
     setStation(null);
   };
 
-  const contactCheck = cleanContact(contact);
-
   const send = useCallback(async () => {
-    if (!profile || !contactCheck.ok) return;
+    if (!profile) return;
     const answer: OpinaAnswer = {
       version: OPINA_VERSION,
       profile,
@@ -150,16 +136,22 @@ export function OpinaPage() {
       station: asksStation(profile) ? station : null,
       tryMonth,
       comment: comment.trim() || null,
-      contact: contactCheck.value,
       appVersion: APP_VERSION,
     };
     setState('sending');
     const result = await postOpina(answer, honeypot);
-    if (result === 'ok') { markSent(); setState('done'); }
+    if (result === 'ok') setState('done');
     else setState(result);
-  }, [profile, channel, sources, fails, days, paysToday, useful, wouldPay, station, tryMonth, comment, contactCheck, honeypot]);
+  }, [profile, channel, sources, fails, days, paysToday, useful, wouldPay, station, tryMonth, comment, honeypot]);
+
+  // More to say, or wants to try it: the app's own «Opinión» form, never an address to fill with mail
+  const openFeedback = useCallback(() => {
+    close();
+    useUIStore.getState().setFeedbackOpen(true);
+  }, [close]);
 
   if (!open) return null;
+  const tryNumber = profile && asksStation(profile) ? 9 : 8;
 
   return (
     <div
@@ -181,11 +173,10 @@ export function OpinaPage() {
 
         {state === 'done' ? (
           <div className="gc-dialog-body">
-            <p className="opina-title">Gracias. Nos sirve mucho.</p>
-            <p className="gc-small">
-              Lo leemos todo a mano. Si dejaste un contacto, te escribimos solo para esto.
-            </p>
+            <p className="opina-title">Gracias.</p>
+            <p className="gc-small">¿Quieres probarlo o contarnos algo más? Escríbenos desde «Opinión».</p>
             <div className="gc-dialog-foot" style={{ padding: 0, border: 0 }}>
+              <button type="button" className="gc-btn gc-btn--plain" onClick={openFeedback}>Opinión</button>
               <button type="button" className="gc-btn gc-btn--primary" onClick={close}>Ver el mapa</button>
             </div>
           </div>
@@ -193,33 +184,27 @@ export function OpinaPage() {
           <>
             <div className="gc-dialog-body" style={{ overflowY: 'auto' }}>
               <p className="gc-small">
-                Tres minutos, sin nombre. Estamos decidiendo qué hacer con MeteoMapGal el año que viene y queremos
-                saber si os sirve y para qué. Vale contestar «no» a todo. Solo la primera pregunta es necesaria.
+                Queremos saber para qué te sirve MeteoMapGal y qué echas en falta. Solo la primera pregunta es
+                obligatoria. Unos 3 minutos.
               </p>
-              {sentBefore && (
-                <p className="gc-small">Desde este móvil o este ordenador ya nos contestaste una vez. Si es otra persona, adelante.</p>
-              )}
 
               <Single title="1. ¿Qué te describe mejor?" options={PROFILES} value={profile} onChange={pickProfile} />
 
               {profile && (
                 <>
-                  <Multi title="2. ¿Qué miras hoy para decidir?" hint="Marca las que uses." options={SOURCES_USED} value={sources} onChange={setSources} />
-                  <Single title="3. ¿Qué te falla de lo que miras?" options={WHAT_FAILS} value={fails} onChange={setFails} />
-                  <Single
-                    title="4. En un año normal, ¿cuántos días te hace perder el tiempo una salida, una clase o un trabajo?"
-                    options={DAYS_LOST} value={days} onChange={setDays}
-                  />
-                  <Single title="5. ¿Pagas hoy por alguna app, servicio o aparato del tiempo?" options={PAYS_TODAY} value={paysToday} onChange={setPaysToday} />
-                  <Multi title="6. ¿Qué de esto te serviría de verdad?" hint="Marca las que quieras." options={USEFUL[profile]} value={useful} onChange={setUseful} exclusive="nada" />
-                  <Single title="7. Por lo que marcaste, ¿cuánto pagarías sin pensarlo mucho?" options={WOULD_PAY} value={wouldPay} onChange={setWouldPay} />
+                  <Multi title="2. ¿Qué miras hoy para decidir?" hint="Puedes marcar varias." options={SOURCES_USED} value={sources} onChange={setSources} />
+                  <Single title="3. ¿Qué te falla?" options={WHAT_FAILS} value={fails} onChange={setFails} />
+                  <Single title="4. ¿Cuántos días al año te hace perder el tiempo?" options={DAYS_LOST} value={days} onChange={setDays} />
+                  <Single title="5. ¿Pagas hoy por algo del tiempo (app, servicio, aparato)?" options={PAYS_TODAY} value={paysToday} onChange={setPaysToday} />
+                  <Multi title="6. ¿Qué te serviría?" hint="Puedes marcar varias." options={USEFUL[profile]} value={useful} onChange={setUseful} exclusive="nada" />
+                  <Single title="7. ¿Cuánto pagarías por eso?" options={WOULD_PAY} value={wouldPay} onChange={setWouldPay} />
                   {asksStation(profile) && (
-                    <Single title="8. ¿Pondrías dinero, a medias con otros, para una estación en tu sitio?" options={STATION_SHARE} value={station} onChange={setStation} />
+                    <Single title="8. ¿Pagarías a medias con otros una estación en tu sitio?" options={STATION_SHARE} value={station} onChange={setStation} />
                   )}
-                  <Single title="¿Probarías un mes gratis y nos dirías si te sirve?" options={YES_NO} value={tryMonth} onChange={setTryMonth} />
+                  <Single title={`${tryNumber}. ¿Lo probarías gratis un mes?`} options={YES_NO} value={tryMonth} onChange={setTryMonth} />
 
                   <div className="opina-q">
-                    <label htmlFor="opina-comment" className="opina-title">¿Algo más? Qué te haría pagar, o por qué no.</label>
+                    <label htmlFor="opina-comment" className="opina-title">¿Algo más? Qué te haría pagar, o por qué no</label>
                     <textarea
                       id="opina-comment"
                       className="gc-field"
@@ -227,33 +212,8 @@ export function OpinaPage() {
                       maxLength={MAX_CHARS}
                       value={comment}
                       onChange={(e) => setComment(e.target.value.substring(0, MAX_CHARS))}
+                      aria-describedby="opina-privacy"
                     />
-                  </div>
-
-                  <div className="opina-q">
-                    <label htmlFor="opina-contact" className="opina-title">Si quieres probarlo o saber qué sale de esto, un correo o un teléfono (opcional)</label>
-                    <input
-                      id="opina-contact"
-                      className="gc-field"
-                      type="text"
-                      inputMode="email"
-                      autoComplete="email"
-                      maxLength={CONTACT_MAX}
-                      value={contact}
-                      onChange={(e) => setContact(e.target.value)}
-                      aria-invalid={!contactCheck.ok}
-                      aria-describedby="opina-contact-note"
-                    />
-                    <p id="opina-contact-note" className="gc-small">
-                      {contactCheck.ok ? (
-                        <>
-                          Responsable: Vortal XR, S.L. Solo para escribirte sobre esta encuesta, porque tú nos lo das.
-                          No se comparte con nadie y se borra el 31 de marzo de 2027. Para verlo o borrarlo antes, escribe
-                          a ola@meteomapgal.com. Más en la{' '}
-                          <a href="/guia/legal" target="_blank" rel="noopener noreferrer">privacidad del aviso legal</a>.
-                        </>
-                      ) : 'Eso no parece un correo ni un teléfono. Puedes dejarlo en blanco.'}
-                    </p>
                   </div>
                 </>
               )}
@@ -270,9 +230,12 @@ export function OpinaPage() {
                 aria-hidden="true"
               />
 
-              {state === 'limit' && <p className="gc-small" role="alert">Ahora mismo no podemos recoger más respuestas desde aquí. Prueba más tarde.</p>}
-              {state === 'error' && <p className="gc-small" role="alert">No se pudo enviar. Prueba otra vez en un rato.</p>}
-              <p className="gc-small">Lo hace Vortal XR, S.L. (Ribadavia). Dudas: ola@meteomapgal.com</p>
+              {state === 'limit' && <p className="gc-small" role="alert">Demasiados envíos desde esta conexión. Prueba más tarde.</p>}
+              {state === 'error' && <p className="gc-small" role="alert">No se pudo enviar. Prueba en un rato.</p>}
+              <p id="opina-privacy" className="gc-small">
+                No guardamos datos personales. No escribas datos personales ni sensibles en el comentario.{' '}
+                <a href="/guia/legal" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>Política de privacidad</a>
+              </p>
             </div>
 
             <div className="gc-dialog-foot">
@@ -280,7 +243,7 @@ export function OpinaPage() {
               <button
                 type="button"
                 onClick={send}
-                disabled={!profile || !contactCheck.ok || state === 'sending'}
+                disabled={!profile || state === 'sending'}
                 className="gc-btn gc-btn--primary"
               >
                 {state === 'sending' ? 'Enviando...' : 'Enviar'}

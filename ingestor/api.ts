@@ -1434,8 +1434,8 @@ async function handleFieldReportPost(
 
 // ── Survey «Opina» (?opina): would anyone pay, and for what ──
 // Same gates as the field reports: same origin, per-address limit held only in memory, tiny body,
-// strict parse (src/services/opinaSurvey.ts). Nothing about the sender is stored except a contact
-// they typed on purpose, and the time only to the hour. A filled honeypot gets a 201, is not stored
+// strict parse (src/services/opinaSurvey.ts). Nothing about the sender is stored (no contact is asked
+// since 3.0.21; the column stays empty), and the time only to the hour. A filled honeypot gets a 201, is not stored
 // and is logged as a count. Security review of 2-dec:
 // - the per-address limit is checked first (it only hurts that address); the limit for everybody is
 //   spent only by answers that passed the parse, so junk cannot use up the hour for real people;
@@ -1509,9 +1509,9 @@ async function handleOpinaPost(
   try {
     // The hour, not the instant: an exact time could be matched against the web server's access log
     await getPool().query(
-      `INSERT INTO opina_answers (time, version, profile, channel, answers, comment, contact, app_version)
-       VALUES (date_trunc('hour', NOW()), $1, $2, $3, $4, $5, $6, $7)`,
-      [a.version, a.profile, a.channel, JSON.stringify(answers), a.comment, a.contact, a.appVersion],
+      `INSERT INTO opina_answers (time, version, profile, channel, answers, comment, app_version)
+       VALUES (date_trunc('hour', NOW()), $1, $2, $3, $4, $5, $6)`,
+      [a.version, a.profile, a.channel, JSON.stringify(answers), a.comment, a.appVersion],
     );
     json(res, { ok: true }, 201, origin, 'no-store');
   } catch (err) {

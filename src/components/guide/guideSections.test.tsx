@@ -83,14 +83,13 @@ describe('the sections', () => {
 
   // LSSI-CE art. 10: the holder is named, and its identifying data are one link away, in the company's
   // own legal notice, linked rather than copied here (25-nov).
-  it('privacy names the survey and its optional contact (the map asks no e-mail, the survey may)', () => {
+  it('privacy names the survey, which asks no contact', () => {
     const { container } = render(<LegalSection />);
     const privacy = [...container.querySelectorAll('section')].find((s) => s.querySelector('h3')?.textContent === 'Privacidad');
     const text = privacy?.textContent ?? '';
     expect(text).toContain('para usar el mapa no se pide');
-    expect(text).toMatch(/encuesta.*correo o un teléfono.*31 de marzo de 2027/s);
-    // MeteoMap matters go to the MeteoMap address
-    expect(text).toContain('ola@meteomapgal.com');
+    expect(text).toMatch(/encuesta.*no pide ningún dato de contacto/s);
+    expect(text).not.toMatch(/31 de marzo de 2027/);
   });
 
   it('names the holder and links to its legal notice, in a new tab', () => {

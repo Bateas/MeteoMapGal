@@ -4,7 +4,9 @@
  *
  * Shared by the page (what it asks and sends) and the API (what it accepts), so both agree on the
  * shape. Every answer is a key from a closed list: nothing free-form reaches the database except the
- * comment (sanitized, 300 characters) and the optional contact (an e-mail or a phone, checked).
+ * comment (sanitized, 300 characters). No contact is asked or stored: the page says that no personal
+ * data is kept with the answers, and whoever wants to try it or say more uses the app's «Opinión»
+ * form (decided 2-dec; a contact sent by an old copy of the page is dropped, never stored).
  */
 import { sanitize, MAX_CHARS } from './feedbackSanitize';
 
@@ -32,14 +34,14 @@ export const SOURCES_USED = [
   { key: 'windy', label: 'Windy' },
   { key: 'otra_app', label: 'Otra app' },
   { key: 'meteomapgal', label: 'MeteoMapGal' },
-  { key: 'estacion', label: 'Una estación o anemómetro propio' },
+  { key: 'estacion', label: 'Estación o anemómetro propio' },
   { key: 'experiencia', label: 'El cielo y la experiencia' },
 ] as const satisfies readonly Choice[];
 
 export const WHAT_FAILS = [
-  { key: 'sitio', label: 'Acierta poco en mi sitio exacto' },
+  { key: 'sitio', label: 'Falla en mi sitio' },
   { key: 'tarde', label: 'Me entero tarde' },
-  { key: 'avisa', label: 'No me avisa, tengo que estar mirándolo' },
+  { key: 'avisa', label: 'No avisa, tengo que estar mirando' },
   { key: 'nada', label: 'Nada, me vale' },
   { key: 'otro', label: 'Otra cosa' },
 ] as const satisfies readonly Choice[];
@@ -62,36 +64,36 @@ export const PAYS_TODAY = [
 /** What would help, per profile. «nada» is in every list and cannot go with anything else. */
 export const USEFUL: Record<Profile, readonly Choice[]> = {
   navego: [
-    { key: 'aviso_spot', label: 'Un aviso al móvil cuando mi spot entra en condiciones' },
-    { key: 'camara', label: 'Una cámara en directo de mi spot' },
-    { key: 'estacion', label: 'Una estación nueva en mi spot' },
+    { key: 'aviso_spot', label: 'Aviso al móvil cuando mi spot está bueno' },
+    { key: 'camara', label: 'Cámara en directo de mi spot' },
+    { key: 'estacion', label: 'Una estación en mi spot' },
     { key: 'nada', label: 'Nada de esto' },
   ],
   negocio: [
-    { key: 'widget', label: 'El tiempo en directo de mi playa en mi web, con mi nombre' },
-    { key: 'aviso_clase', label: 'Un aviso cuando mi playa entra en lo que necesito para dar clase o salir' },
-    { key: 'estacion_medias', label: 'Una estación en mi playa, a medias con otros negocios de la zona' },
+    { key: 'widget', label: 'El tiempo de mi playa en directo, en mi web' },
+    { key: 'aviso_clase', label: 'Aviso cuando hay condiciones para dar clase o salir' },
+    { key: 'estacion_medias', label: 'Estación en mi playa, a medias con otros negocios' },
     { key: 'nada', label: 'Nada de esto' },
   ],
   ria: [
-    { key: 'medido', label: 'El viento y la ola medidos en mi zona de la ría antes de salir' },
-    { key: 'aviso_limite', label: 'Un aviso al móvil cuando se pasa de mi límite' },
+    { key: 'medido', label: 'Viento y ola medidos en mi zona antes de salir' },
+    { key: 'aviso_limite', label: 'Aviso al móvil si se pasa de mi límite' },
     { key: 'nada', label: 'Nada de esto' },
   ],
   eventos: [
-    { key: 'aviso_racha', label: 'Un aviso de racha antes de que pase del límite de la carpa o el escenario' },
-    { key: 'aviso_rayos', label: 'Un aviso de rayos cerca del recinto' },
+    { key: 'aviso_racha', label: 'Aviso de racha antes del límite de la carpa o el escenario' },
+    { key: 'aviso_rayos', label: 'Aviso de rayos cerca del recinto' },
     { key: 'panel', label: 'El tiempo en directo del sitio el día del evento' },
     { key: 'nada', label: 'Nada de esto' },
   ],
   otro: [
-    { key: 'aviso_sitio', label: 'Un aviso al móvil de viento, lluvia o helada en mi sitio' },
+    { key: 'aviso_sitio', label: 'Aviso al móvil de viento, lluvia o helada en mi sitio' },
     { key: 'nada', label: 'Nada de esto' },
   ],
 };
 
 export const WOULD_PAY = [
-  { key: '0', label: 'Nada: si no es gratis, no' },
+  { key: '0', label: 'Nada' },
   { key: '<12', label: 'Hasta 12 € al año' },
   { key: '12-25', label: 'De 12 a 25 € al año' },
   { key: '25-100', label: 'De 25 a 100 € al año' },
@@ -123,22 +125,6 @@ export function asksStation(profile: Profile): boolean {
   return profile === 'navego' || profile === 'negocio' || profile === 'ria';
 }
 
-export const CONTACT_MAX = 120;
-const EMAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,100}\.[A-Za-z]{2,24}$/;
-const PHONE_RE = /^\+?[0-9 ]{9,18}$/;
-
-/** An e-mail or a phone, trimmed; null if empty. Anything else is refused (never stored as text). */
-export function cleanContact(raw: unknown): { ok: true; value: string | null } | { ok: false } {
-  if (raw == null) return { ok: true, value: null };
-  if (typeof raw !== 'string') return { ok: false };
-  const v = raw.trim();
-  if (v === '') return { ok: true, value: null };
-  if (v.length > CONTACT_MAX) return { ok: false };
-  if (EMAIL_RE.test(v)) return { ok: true, value: v };
-  if (PHONE_RE.test(v) && v.replace(/\D/g, '').length >= 9) return { ok: true, value: v.replace(/\s+/g, ' ') };
-  return { ok: false };
-}
-
 export interface OpinaAnswer {
   version: number;
   profile: Profile;
@@ -152,7 +138,6 @@ export interface OpinaAnswer {
   station: string | null;
   tryMonth: string | null;
   comment: string | null;
-  contact: string | null;
   appVersion: string | null;
 }
 
@@ -218,8 +203,7 @@ export function parseOpinaAnswer(body: unknown): OpinaParse {
     // The question is «what would make you pay»: the shared sanitizer drops € and %, so say them in words first
     comment = sanitize(b.comment.replace(/€/g, ' euros').replace(/%/g, ' por ciento')) || null;
   }
-  const contact = cleanContact(b.contact);
-  if (!contact.ok) return { ok: false, error: 'contact' };
+  // b.contact is never read: no contact is stored, whatever an old copy of the page sends
 
   const channel = channelFromParam(typeof b.channel === 'string' ? b.channel : null);
   const appVersion = typeof b.appVersion === 'string' && /^[0-9.]{1,20}$/.test(b.appVersion) ? b.appVersion : null;
@@ -239,7 +223,6 @@ export function parseOpinaAnswer(body: unknown): OpinaParse {
       station: asksStation(profile) ? station : null,
       tryMonth,
       comment,
-      contact: contact.value,
       appVersion,
     },
   };

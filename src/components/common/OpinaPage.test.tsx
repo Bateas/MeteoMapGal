@@ -27,24 +27,19 @@ describe('OpinaPage', () => {
     expect(sendBtn.disabled).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: /escuela o un negocio/i }));
     expect(screen.getByText(/qué miras hoy/i)).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: /en mi web, con mi nombre/i })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /en directo, en mi web/i })).toBeTruthy();
     expect(sendBtn.disabled).toBe(false);
   });
 
-  it('gives the MeteoMap address for questions and for removing a contact', () => {
+  it('asks no contact, shows no address and links the privacy policy', () => {
     render(<OpinaPage />);
     fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));
     const dialog = screen.getByRole('dialog');
-    expect(dialog.textContent).toContain('ola@meteomapgal.com');
-    expect(dialog.textContent).not.toContain('svh.forxaxr.com');
-  });
-
-  it('a contact that is not an e-mail or phone blocks the send and says why', () => {
-    render(<OpinaPage />);
-    fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));
-    fireEvent.change(screen.getByLabelText(/correo o un teléfono/i), { target: { value: 'llamadme' } });
-    expect((screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/no parece un correo/i)).toBeTruthy();
+    expect(dialog.querySelectorAll('input[type="text"]:not([name="url_hp"])').length).toBe(0);
+    expect(dialog.textContent).not.toMatch(/@|Vortal/);
+    expect(dialog.textContent).toMatch(/No guardamos datos personales/);
+    const link = screen.getByRole('link', { name: /política de privacidad/i }) as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/guia/legal');
   });
 
   it('sends the channel and the answers, and thanks', async () => {
@@ -61,5 +56,10 @@ describe('OpinaPage', () => {
     expect(body.useful).toEqual(['aviso_rayos']);
     expect(body.station).toBeNull();
     expect(body.website).toBe('');
+    expect(body.contact).toBeUndefined();
+    // More to say or wants to try it: the app's own form, opened from the thanks
+    fireEvent.click(screen.getByRole('button', { name: 'Opinión' }));
+    expect(useUIStore.getState().feedbackOpen).toBe(true);
+    expect(useUIStore.getState().opinaChannel).toBeNull();
   });
 });
