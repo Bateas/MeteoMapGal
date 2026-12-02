@@ -2,8 +2,8 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "https://github.com/Bateas/MeteoMapGal/blob/master/security/vex.openvex.json",
   "author": "MeteoMapGal maintainers",
-  "timestamp": "2026-11-13T00:25:00Z",
-  "version": 2,
+  "timestamp": "2026-12-02T17:10:00Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -17,15 +17,14 @@
           "@id": "pkg:npm/meteomapgal",
           "subcomponents": [
             {
-              "@id": "pkg:npm/maplibre-gl@5.24.0"
+              "@id": "pkg:npm/maplibre-gl@5.24.1"
             }
           ]
         }
       ],
-      "status": "not_affected",
-      "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "impact_statement": "The flaw is in the sanitizer that maplibre-gl applies to attribution HTML. Every attribution the app shows is a string literal in its own source: the map style is built in code (no remote style or TileJSON), no popup HTML is set, and no attribution is taken from a network response. src/test/mapAttributionGuard.test.ts fails if a non-literal attribution is added. Fixed upstream in 6.4.1; the move to maplibre-gl 6 is planned.",
-      "timestamp": "2026-11-12T18:30:00Z"
+      "status": "fixed",
+      "status_notes": "Fixed upstream in maplibre-gl 5.24.1 (and 6.4.1); the app moved to 5.24.1 in its version 3.0.23. Before that it was not affected: every attribution is a string literal in our own source, and src/test/mapAttributionGuard.test.ts still fails if a non-literal attribution is added.",
+      "timestamp": "2026-12-02T17:10:00Z"
     },
     {
       "vulnerability": {
