@@ -13,7 +13,7 @@
 # errors vanish from the count.
 set -u
 
-BASELINE=160
+BASELINE=159
 
 log=$(mktemp)
 git ls-files -z -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' \

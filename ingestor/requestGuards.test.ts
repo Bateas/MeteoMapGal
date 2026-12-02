@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parse as legacyUrlParse } from 'node:url';
-import { clientIpOf, clientKeyOf, rateKeyOf, clampInt, isSpotIdShape, hitBucket, isAllowedPushEndpoint, isValidPushSpotList, parseTimeRange, pruneCache, memoAsync, stripTrailingSlashes, MAX_API_PATH } from './requestGuards';
+import { clientIpOf, clientKeyOf, rateKeyOf, clampInt, isSpotIdShape, hitBucket, trimOldest, isAllowedPushEndpoint, isValidPushSpotList, parseTimeRange, pruneCache, memoAsync, stripTrailingSlashes, MAX_API_PATH } from './requestGuards';
 
 describe('clientIpOf — the bucket key must not be something the client wrote', () => {
   it('prefers the tunnel header, which the client cannot forge', () => {
@@ -142,7 +142,7 @@ describe('pruneCache — expired first, then a hard cap', () => {
 describe('memoAsync — at most one query per TTL, whatever the request rate', () => {
   it('shares a single in-flight call among concurrent callers', async () => {
     let calls = 0;
-    let t = 0;
+    const t = 0;
     const get = memoAsync(60_000, async () => { calls++; return calls; }, () => t);
     const results = await Promise.all([get(), get(), get()]);
     expect(results).toEqual([1, 1, 1]);
@@ -262,7 +262,7 @@ describe('isSpotIdShape: only spot slugs reach the spot scores query', () => {
 });
 
 describe('stripTrailingSlashes — S-02: a run of slashes must not stall the API', () => {
-  it('strips only the trailing slashes, as the old /\/+$/ did', () => {
+  it('strips only the trailing slashes, as the old trailing-slash regex did', () => {
     expect(stripTrailingSlashes('/api/v1/health/')).toBe('/api/v1/health');
     expect(stripTrailingSlashes('/api/v1/health///')).toBe('/api/v1/health');
     expect(stripTrailingSlashes('/api/v1/health')).toBe('/api/v1/health');
@@ -282,5 +282,27 @@ describe('stripTrailingSlashes — S-02: a run of slashes must not stall the API
     for (const p of ['/api/v1/aemet/api/observacion/convencional/todas', '/api/v1/meteosix/getNumericForecastInfo', '/api/v1/lightning/recent']) {
       expect(p.length).toBeLessThan(MAX_API_PATH);
     }
+  });
+});
+
+describe('trimOldest — a limiter is bounded by dropping the oldest, never by wiping it (WB-02)', () => {
+  it('drops only the oldest entries down to the cap', () => {
+    const m = new Map<string, number>();
+    for (let i = 0; i < 7; i++) m.set(`k${i}`, i);
+    trimOldest(m, 5);
+    expect([...m.keys()]).toEqual(['k2', 'k3', 'k4', 'k5', 'k6']);
+  });
+
+  it('a flood of new addresses does not reset the count of one that is already limited', () => {
+    const m = new Map<string, { count: number; resetAt: number }>();
+    expect(hitBucket(m, 'busy', 0, 1, 60_000, 3)).toBe(true);
+    expect(hitBucket(m, 'busy', 1, 1, 60_000, 3)).toBe(false);
+    hitBucket(m, 'x1', 2, 1, 60_000, 3);
+    hitBucket(m, 'x2', 3, 1, 60_000, 3);
+    expect(m.size).toBe(3);
+    expect(hitBucket(m, 'busy', 4, 1, 60_000, 3)).toBe(false);   // still limited: nothing was wiped
+    hitBucket(m, 'x3', 5, 1, 60_000, 3);                          // now 'busy' is the oldest and goes
+    expect(m.has('busy')).toBe(false);
+    expect(m.size).toBe(3);
   });
 });

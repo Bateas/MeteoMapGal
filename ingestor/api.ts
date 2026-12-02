@@ -75,7 +75,7 @@ import {
   queryWitnessRain,
 } from './queries.js';
 import { getPool } from './db.js';
-import { clientKeyOf, clampInt, isSpotIdShape, hitBucket, isAllowedPushEndpoint, isValidPushSpotList, parseTimeRange, pruneCache, memoAsync, stripTrailingSlashes, MAX_API_PATH } from './requestGuards.js';
+import { clientKeyOf, clampInt, isSpotIdShape, hitBucket, trimOldest, isAllowedPushEndpoint, isValidPushSpotList, parseTimeRange, pruneCache, memoAsync, stripTrailingSlashes, MAX_API_PATH } from './requestGuards.js';
 import { feedFreshness } from './feedFreshness.js';
 import { parseFieldReport, summarizeRecentReports, RECENT_REPORT_WINDOW_MIN, KT_RANGES, OBSERVER_CODE_RE, type RecentReportSummary, type ObserverReport, type ObserverBeta, type ObserverLabRow } from '../src/services/fieldReport.js';
 import { parseOpinaAnswer } from '../src/services/opinaSurvey.js';
@@ -1317,17 +1317,12 @@ async function handleFieldReportPost(
   }
   const ip = clientKeyOf(req.headers, req.socket.remoteAddress);
   const now = Date.now();
-  const bucket = reportCounts.get(ip);
-  if (bucket && now < bucket.resetAt) {
-    if (bucket.count >= REPORT_MAX_PER_HOUR) {
-      res.writeHead(429, corsHeaders(origin));
-      res.end(JSON.stringify({ error: 'Rate limit exceeded' }));
-      return;
-    }
-    bucket.count++;
-  } else {
-    reportCounts.set(ip, { count: 1, resetAt: now + 60 * 60_000 });
-    if (reportCounts.size > 5000) reportCounts.clear();          // bounded: a flood cannot grow it forever
+  // Bounded by dropping the oldest addresses, never by wiping the map: a clear() let anyone with
+  // over 5,000 IPv6 /64s reset everybody's limit (audit WB-02, 2-dec).
+  if (!hitBucket(reportCounts, ip, now, REPORT_MAX_PER_HOUR, 60 * 60_000)) {
+    res.writeHead(429, corsHeaders(origin));
+    res.end(JSON.stringify({ error: 'Rate limit exceeded' }));
+    return;
   }
   if (parseInt(req.headers['content-length'] || '0', 10) > REPORT_MAX_BODY) {
     res.writeHead(413, corsHeaders(origin));
@@ -1386,6 +1381,7 @@ async function handleFieldReportPost(
       return;
     }
     const lastBefore = reportLastBySpot.get(spotKey);
+    reportLastBySpot.delete(spotKey);                               // re-insert: the newest goes last
     reportLastBySpot.set(spotKey, now);
     giveBack = (): void => {
       if (lastBefore === undefined) reportLastBySpot.delete(spotKey); else reportLastBySpot.set(spotKey, lastBefore);
@@ -1422,7 +1418,7 @@ async function handleFieldReportPost(
       }
     }
     recentReportsCache.delete(r.spotId);
-    if (reportLastBySpot.size > 5000) reportLastBySpot.clear();
+    trimOldest(reportLastBySpot, 5000);                             // oldest marks first, never all of them
     res.writeHead(201, corsHeaders(origin));
     res.end(JSON.stringify({ ok: true }));
   } catch (err) {

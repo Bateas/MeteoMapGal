@@ -229,11 +229,19 @@ export function hitBucket(
   }
   buckets.delete(key);
   buckets.set(key, { count: 1, resetAt: now + windowMs });
-  for (const k of buckets.keys()) {
-    if (buckets.size <= cap) break;
-    buckets.delete(k);
-  }
+  trimOldest(buckets, cap);
   return true;
+}
+
+/**
+ * Keeps a Map at most `cap` entries by dropping the oldest ones (a Map keeps insertion order).
+ * Never clear(): wiping a limiter lets whoever fills it reset everybody's count.
+ */
+export function trimOldest<K, V>(map: Map<K, V>, cap: number): void {
+  for (const k of map.keys()) {
+    if (map.size <= cap) break;
+    map.delete(k);
+  }
 }
 
 /**

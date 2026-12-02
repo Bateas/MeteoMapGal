@@ -101,8 +101,53 @@ describe('provider relay allowlists', () => {
     // A proxy_pass with a path part cannot live in a regex location, so every relay
     // is a host-only proxy_pass after a rewrite.
     for (const m of text.matchAll(/location ~ \^\/(\w+)-api\/[^\n]*\{([\s\S]*?)\n {4}\}/g)) {
-      expect(m[2], m[1]).toMatch(new RegExp(`rewrite \\^/${m[1]}-api/\\(\\.\\*\\)\\$ /\\$1 break;`));
+      // `/$1? break` also drops the query string (SkyX, which takes none).
+      expect(m[2], m[1]).toMatch(new RegExp(`rewrite \\^/${m[1]}-api/\\(\\.\\*\\)\\$ /\\$1\\?? break;`));
       expect(m[2], m[1]).toMatch(/proxy_pass https:\/\/[a-z0-9.-]+;/);
     }
+  });
+});
+
+describe('SkyX relay: nobody can use our server to call SkyX', () => {
+  const skyxBlock = async (): Promise<string> => {
+    const text = await conf();
+    const start = text.indexOf('location ~ ^/skyx-api/');
+    expect(start).toBeGreaterThan(-1);
+    return text.slice(start, text.indexOf('\n    }', start));
+  };
+
+  it('only GET reaches the provider', async () => {
+    expect(await skyxBlock()).toMatch(/limit_except GET \{ deny all; \}/);
+  });
+
+  it('the query string is dropped and the cache key ignores it, so ?x= cannot skip the cache', async () => {
+    const block = await skyxBlock();
+    expect(block).toMatch(/rewrite \^\/skyx-api\/\(\.\*\)\$ \/\$1\? break;/);
+    expect(block).not.toMatch(/proxy_cache_key "\$request_uri"/);
+    expect(block).toMatch(/proxy_cache_key "skyx\$uri"/);
+  });
+});
+
+describe('Meteoclimatic relay: nobody can use our server to call the provider', () => {
+  const block = async (): Promise<string> => {
+    const text = await conf();
+    const start = text.indexOf('location ~ ^/meteoclimatic-api/');
+    expect(start).toBeGreaterThan(-1);
+    return text.slice(start, text.indexOf('\n    }', start));
+  };
+
+  it('only the feeds the map and the sectors read, no other region code', async () => {
+    const allowed = await allowedPattern('meteoclimatic');
+    const regions = new Set<string>([...METEOCLIMATIC_REGIONS, ...SECTORS.flatMap((s) => s.meteoclimaticRegions ?? [])]);
+    for (const r of regions) expect(`/meteoclimatic-api/feed/xml/${r}`).toMatch(allowed);
+    for (const r of ['ESGAL99', 'ESMAD28', 'X', 'ESGAL320']) expect(`/meteoclimatic-api/feed/xml/${r}`).not.toMatch(allowed);
+  });
+
+  it('only GET, and the query string cannot skip the cache', async () => {
+    const b = await block();
+    expect(b).toMatch(/limit_except GET \{ deny all; \}/);
+    expect(b).toMatch(/rewrite \^\/meteoclimatic-api\/\(\.\*\)\$ \/\$1\? break;/);
+    expect(b).not.toMatch(/proxy_cache_key "\$request_uri"/);
+    expect(b).toMatch(/proxy_cache_key "meteoclimatic\$uri"/);
   });
 });
