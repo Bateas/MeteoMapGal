@@ -275,12 +275,24 @@ CREATE INDEX IF NOT EXISTS alert_log_unvalidated_idx
   ON alert_log (validated, time DESC)
   WHERE validated IS NULL;
 
--- ── Compression (uncomment after data starts flowing) ─
--- ALTER TABLE readings SET (
---   timescaledb.compress,
---   timescaledb.compress_segmentby = 'station_id,source'
--- );
--- SELECT add_compression_policy('readings', INTERVAL '7 days', if_not_exists => TRUE);
+-- ── Compression of readings ──────────────────────────
+-- As it runs in production (read there on 2026-12-02): by station, chunks older than 7 days.
+-- This block was commented out here for months while production had it on, so a database built
+-- from this file was not the one we run. Only when compression is not on yet: changing the
+-- settings of a table that already has compressed chunks is not something to do from here.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM timescaledb_information.hypertables
+    WHERE hypertable_name = 'readings' AND compression_enabled
+  ) THEN
+    ALTER TABLE readings SET (
+      timescaledb.compress,
+      timescaledb.compress_segmentby = 'station_id'
+    );
+  END IF;
+END $$;
+SELECT add_compression_policy('readings', INTERVAL '7 days', if_not_exists => TRUE);
 
 -- ── Webcam vision readings ──────────────────────────
 CREATE TABLE IF NOT EXISTS webcam_readings (
@@ -614,7 +626,9 @@ BEGIN
   END IF;
 END $$;
 
--- Refresh policy: every 30 min refresh the last 6 h (late strikes + dedup).
+-- Refresh policy: every 5 min refresh the last 6 h (late strikes + dedup). These are the values
+-- production runs with (read there on 2026-12-02); this file said every 30 min and 5 min of margin.
+-- An existing policy is left as it is: the block only adds one where there is none.
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -625,8 +639,8 @@ BEGIN
     PERFORM add_continuous_aggregate_policy(
       'lightning_hourly_zone',
       start_offset => INTERVAL '6 hours',
-      end_offset   => INTERVAL '5 minutes',
-      schedule_interval => INTERVAL '30 minutes'
+      end_offset   => INTERVAL '30 seconds',
+      schedule_interval => INTERVAL '5 minutes'
     );
   END IF;
 END $$;
@@ -717,6 +731,29 @@ BEGIN
   END IF;
 END $$;
 
+-- Refresh policies of the two hourly aggregates. Production has them (read there on 2026-12-02:
+-- every hour, the last 31 days, up to one hour ago) and this file did not: a database built from
+-- it had the two views and nothing filling them.
+DO $$
+DECLARE
+  v TEXT;
+BEGIN
+  FOREACH v IN ARRAY ARRAY['readings_hourly', 'buoy_readings_hourly'] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM timescaledb_information.jobs
+      WHERE proc_name = 'policy_refresh_continuous_aggregate'
+        AND hypertable_name = v
+    ) THEN
+      PERFORM add_continuous_aggregate_policy(
+        v::regclass,
+        start_offset => INTERVAL '31 days',
+        end_offset   => INTERVAL '1 hour',
+        schedule_interval => INTERVAL '1 hour'
+      );
+    END IF;
+  END LOOP;
+END $$;
+
 -- Read-only access for the app role (continuous aggregates need explicit GRANT
 -- — they do NOT inherit from the base table's permissions because the CAGG
 -- is owned by `postgres`. Missing GRANT → endpoint returns
@@ -767,6 +804,24 @@ CREATE INDEX IF NOT EXISTS idx_cgh_time_risk
 
 -- ON CONFLICT DO UPDATE requires UPDATE permission (not just INSERT)
 GRANT SELECT, INSERT, UPDATE ON convection_grid_hourly TO meteomap_app;
+
+-- Compression, as it runs in production (read there on 2026-12-02): by cell, newest first,
+-- chunks older than 7 days. It was set by hand on the server and was never written here.
+-- Only when compression is not on yet, like the readings block above.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM timescaledb_information.hypertables
+    WHERE hypertable_name = 'convection_grid_hourly' AND compression_enabled
+  ) THEN
+    ALTER TABLE convection_grid_hourly SET (
+      timescaledb.compress,
+      timescaledb.compress_segmentby = 'cell_i,cell_j',
+      timescaledb.compress_orderby = 'time DESC'
+    );
+  END IF;
+END $$;
+SELECT add_compression_policy('convection_grid_hourly', INTERVAL '7 days', if_not_exists => TRUE);
 
 -- ── convection_grid_daily_peak ──────────────────────────
 -- Daily peak per cell. Powers the "Histórico de inestabilidad" tab on the
