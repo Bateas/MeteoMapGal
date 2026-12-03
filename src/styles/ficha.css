@@ -56,7 +56,14 @@ button.gf-handle:focus-visible { outline: 2px solid var(--g-ink); outline-offset
 /* The trend on a line of its own, named, when there is no heading beside it to read it with */
 .gf-side span.gf-trendline { flex-basis: 100%; display: inline-flex; align-items: center; gap: 4px; }
 .gf-model { font-size: 13px; color: var(--g-muted); }
-.gf-pending { font-size: 15px; font-weight: 600; color: var(--g-muted); }
+.gf-pending { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--g-muted); }
+/* While the verdict is on its way: one row as tall as the figure that will take its place (36 px type, 40 on a
+   phone, at 1.05), so the card does not change height when it lands. */
+.gf-big--wait { flex-wrap: nowrap; min-height: 38px; }
+.gf-sheetwrap .gf-big--wait { min-height: 42px; }
+.gf-waitcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.gf-waitnote { font-size: 14px; line-height: 1.28; color: var(--g-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gf-big--wait:has(.gf-waitnote) .gf-pending { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gf-say { margin: 0 0 10px; padding: 2px 0 2px 12px; border-left: 4px solid var(--gf-tone, var(--g-rule)); font-size: 15px; font-weight: 600; line-height: 1.32; }
 
 /* ── Danger: nothing else on the card looks like this ── */

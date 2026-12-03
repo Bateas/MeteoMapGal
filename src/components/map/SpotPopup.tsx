@@ -462,19 +462,25 @@ export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: Spo
           // Cold-load provisional score (same flag SpotMarker reads): never a firm verdict from a partial
           // reading set. Surf: same rule while the wave forecast or the spot's wind has not arrived. The
           // figure is what is withheld: direction and station count stay, the count being the reason.
-          <div className="gf-big">
+          // One row as tall as the figure it stands for: chip and words side by side, two short lines at most.
+          // The chip alone on a row with the words under it was twice the height of the verdict, and a sheet
+          // opened from a link in the cold rose and then dropped when the verdict landed.
+          <div className="gf-big gf-big--wait">
             {chip}
-            <span className="gf-pending">
-              {surfState === 'loading'
-                ? (surfEntry ? 'Calculando (esperando el viento de las estaciones)…' : 'Calculando olas…')
-                : 'Calculando condiciones (esperando estaciones)…'}
-            </span>
-            {!isSurf && score?.wind && (
-              <span className="gf-side">
-                <span>{windDirView?.deg != null ? `del ${windDirView.label} ${Math.round(windDirView.deg)}°` : 'dirección variable'}</span>
-                <span>{score.wind.stationCount} estaciones</span>
+            <span className="gf-waitcol">
+              <span className="gf-pending">
+                {surfState === 'loading'
+                  ? (surfEntry ? 'Calculando (esperando el viento de las estaciones)…' : 'Calculando olas…')
+                  : (score?.wind ? 'Calculando condiciones…' : 'Calculando condiciones (esperando estaciones)…')}
               </span>
-            )}
+              {!isSurf && score?.wind && (
+                <span className="gf-waitnote">
+                  {windDirView?.deg != null ? `del ${windDirView.label} ${Math.round(windDirView.deg)}°` : 'dirección variable'}
+                  {' · '}
+                  {score.wind.stationCount === 1 ? '1 estación' : `${score.wind.stationCount} estaciones`} por ahora
+                </span>
+              )}
+            </span>
           </div>
         ) : seaText ? (
           <div className="gf-big">
