@@ -274,6 +274,9 @@ button.gc-pill { cursor: pointer; }
 .gc-field::placeholder { color: var(--g-muted); }
 .gc-field:focus-visible { outline: 2px solid var(--g-ink); outline-offset: 1px; }
 .gc-small { font: 400 13px/1.35 var(--g-font); color: var(--g-muted); margin: 0; }
+/* A panel under the tabs of a dialog: it takes the height left and its body scrolls */
+.gc-tabpanel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.gc-tabpanel[hidden] { display: none; }
 /* «Opina» survey (?opina): a long dialog, the body scrolls between head and foot */
 .opina .gc-dialog-body { min-height: 0; gap: 18px; }
 .opina-q { display: flex; flex-direction: column; gap: 4px; }

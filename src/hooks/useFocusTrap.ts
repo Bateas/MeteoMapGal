@@ -28,7 +28,8 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean) {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Tab' || !container) return;
 
-      const focusable = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE));
+      // Nothing inside a hidden part counts (the tab of a dialog that is not showing): it cannot take focus
+      const focusable = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.closest('[hidden]'));
       if (focusable.length === 0) return;
 
       const firstEl = focusable[0];

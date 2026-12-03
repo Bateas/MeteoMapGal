@@ -2,14 +2,17 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { OpinaPage } from './OpinaPage';
 import { useUIStore } from '../../store/uiStore';
+import { opinaAlreadySent } from '../../services/opinaInApp';
 
 describe('OpinaPage', () => {
   beforeEach(() => {
+    localStorage.clear();
     useUIStore.setState({ opinaChannel: 'wa', opinaProfile: null });
   });
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    localStorage.clear();
     useUIStore.setState({ opinaChannel: null, opinaProfile: null });
   });
 
@@ -96,5 +99,16 @@ describe('OpinaPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Opinión' }));
     expect(useUIStore.getState().feedbackOpen).toBe(true);
     expect(useUIStore.getState().opinaChannel).toBeNull();
+    // And that form does not offer the survey again on this device
+    expect(opinaAlreadySent()).toBe(true);
+  });
+
+  it('a survey that could not be sent is still offered', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    render(<OpinaPage />);
+    fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(opinaAlreadySent()).toBe(false);
   });
 });

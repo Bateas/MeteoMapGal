@@ -9,17 +9,13 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { WeatherIcon } from '../icons/WeatherIcons';
 import { useSpotStore } from '../../store/spotStore';
 import { countVisitDay } from '../../services/visitDays';
+import { isInstalledApp } from '../../services/installedApp';
 
 const STORAGE_KEY = 'pwa-install-dismissed';
 const MIN_VISITS = 2;
 
 function isIos(): boolean {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) && !('MSStream' in window);
-}
-
-function isStandalone(): boolean {
-  return window.matchMedia('(display-mode: standalone)').matches ||
-    ('standalone' in navigator && (navigator as unknown as { standalone: boolean }).standalone);
 }
 
 export function PwaInstallBanner() {
@@ -31,7 +27,7 @@ export function PwaInstallBanner() {
 
   useEffect(() => {
     // Already installed or dismissed
-    if (isStandalone()) return;
+    if (isInstalledApp()) return;
     if (localStorage.getItem(STORAGE_KEY)) return;
     // Only show on mobile — desktop users don't need PWA install prompt
     if (window.innerWidth > 768) return;
