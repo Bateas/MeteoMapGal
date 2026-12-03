@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useWeatherStore } from '../store/weatherStore';
+import { useWeatherStore, type WeatherSource } from '../store/weatherStore';
+import { sourceAnswers, sourceWentQuiet } from '../services/sourceNotice';
 import { useSectorStore } from '../store/sectorStore';
 import { useStations } from './useStations';
 import { useAutoRefresh } from './useAutoRefresh';
@@ -334,17 +335,16 @@ export function useWeatherData() {
         updateReadings(allReadings);
       }
 
-      // Toast for source errors (once per source)
-      // Derive "ok" from timestamps — SourceStatus has no `.ok` property
-      const sourceNames: Record<string, string> = { aemet: 'AEMET', meteogalicia: 'MeteoGalicia', meteoclimatic: 'Meteoclimatic', wunderground: 'Weather Underground', netatmo: 'Netatmo', skyx: 'SkyX', ipma: 'IPMA' };
-      for (const [src, name] of Object.entries(sourceNames)) {
+      // A notice when a source stops giving readings with the app open (once per source). One that was
+      // already silent when the app opened gets none: see services/sourceNotice.ts.
+      const sourceNames: Record<WeatherSource, string> = { aemet: 'AEMET', meteogalicia: 'MeteoGalicia', meteoclimatic: 'Meteoclimatic', wunderground: 'Weather Underground', netatmo: 'Netatmo', skyx: 'SkyX', ipma: 'IPMA' };
+      for (const [src, name] of Object.entries(sourceNames) as [WeatherSource, string][]) {
         const status = useWeatherStore.getState().sourceFreshness.get(src);
-        const isOk = status?.lastSuccess && (!status.lastError || status.lastSuccess > status.lastError);
-        if (status && !isOk && status.lastError && !toastedSourceErrors.current.has(src)) {
-          toastedSourceErrors.current.add(src);
-          addToast(`${name}: error de conexión`, 'warning');
-        } else if (isOk) {
+        if (sourceAnswers(status)) {
           toastedSourceErrors.current.delete(src);
+        } else if (sourceWentQuiet(status) && !toastedSourceErrors.current.has(src)) {
+          toastedSourceErrors.current.add(src);
+          addToast(`${name} ha dejado de dar datos`, 'warning');
         }
       }
     } catch (err) {
