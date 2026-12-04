@@ -31,6 +31,7 @@ import {
   reportSuccess as reportOpenMeteoSuccess,
 } from './openMeteoBreaker.js';
 import { dedupeByKey } from './dedupeByKey.js';
+import { parseOpenMeteoUtc } from './openMeteoTime.js';
 
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
 // 12s was too tight for 200-coord multi-point queries when Open-Meteo
@@ -309,7 +310,7 @@ export function parseGridResponses(responses: CellHourly[]): ConvectionGridRow[]
     if (!r.hourly || !Array.isArray(r.hourly.time)) continue;
     const times = r.hourly.time;
     for (let h = 0; h < times.length; h++) {
-      const t = new Date(times[h]);
+      const t = parseOpenMeteoUtc(times[h]);
       if (Number.isNaN(t.getTime())) continue;
       const cape = readNumOrNull(r.hourly.cape, h);
       const li   = readNumOrNull(r.hourly.lifted_index, h);

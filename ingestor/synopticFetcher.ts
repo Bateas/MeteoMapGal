@@ -29,6 +29,7 @@ import {
   reportSuccess as reportOpenMeteoSuccess,
 } from './openMeteoBreaker.js';
 import { dedupeByKey } from './dedupeByKey.js';
+import { parseOpenMeteoUtc } from './openMeteoTime.js';
 
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
 const FETCH_TIMEOUT_MS = 12_000;
@@ -104,7 +105,7 @@ export function parseSynopticPayload(
   };
 
   for (let i = 0; i < h.time.length; i++) {
-    const t = new Date(h.time[i]);
+    const t = parseOpenMeteoUtc(h.time[i]);
     if (Number.isNaN(t.getTime())) continue;
 
     // Upper-air at each pressure level
