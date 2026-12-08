@@ -9,7 +9,7 @@ import { postOpina } from '../../api/opinaClient';
 import { APP_VERSION } from '../../config/version';
 import { MAX_CHARS } from '../../services/feedbackSanitize';
 import {
-  OPINA_VERSION, PROFILES, SOURCES_USED, WHAT_FAILS, DAYS_LOST, PAYS_TODAY, USEFUL, TEAM_SIZE,
+  ASSISTANT, OPINA_VERSION, PROFILES, SOURCES_USED, WHAT_FAILS, DAYS_LOST, PAYS_TODAY, USEFUL, TEAM_SIZE,
   WHO_DECIDES, DAY_COST, OFFER, STATION_SHARE, YES_NO,
   asksStation, asksWhoDecides, isBusiness, offerPrice, titlesFor,
   type Channel, type Choice, type Profile, type OpinaAnswer,
@@ -111,6 +111,7 @@ export function OpinaForm({ channel, initialProfile = null, onClose, onMessage, 
   const [days, setDays] = useState<string | null>(null);
   const [paysToday, setPaysToday] = useState<string | null>(null);
   const [useful, setUseful] = useState<string[]>([]);
+  const [assistant, setAssistant] = useState<string | null>(null);
   const [teamSize, setTeamSize] = useState<string | null>(null);
   const [whoDecides, setWhoDecides] = useState<string | null>(null);
   const [dayCost, setDayCost] = useState<string | null>(null);
@@ -139,7 +140,7 @@ export function OpinaForm({ channel, initialProfile = null, onClose, onMessage, 
       version: OPINA_VERSION,
       profile,
       channel,
-      sources, fails, days, paysToday, useful,
+      sources, fails, days, paysToday, useful, assistant,
       teamSize: biz ? teamSize : null,
       whoDecides: asksWhoDecides(profile) ? whoDecides : null,
       dayCost: biz ? dayCost : null,
@@ -155,7 +156,7 @@ export function OpinaForm({ channel, initialProfile = null, onClose, onMessage, 
       markOpinaSent();
       setState('done');
     } else setState(result);
-  }, [profile, channel, sources, fails, days, paysToday, useful, teamSize, whoDecides, dayCost, offer, station, tryMonth, comment, honeypot]);
+  }, [profile, channel, sources, fails, days, paysToday, useful, assistant, teamSize, whoDecides, dayCost, offer, station, tryMonth, comment, honeypot]);
 
   if (state === 'done') {
     return (
@@ -184,6 +185,7 @@ export function OpinaForm({ channel, initialProfile = null, onClose, onMessage, 
     if (t.dayCost) rest.push(<Single key="cost" title={`${num()}${t.dayCost}`} options={DAY_COST} value={dayCost} onChange={setDayCost} />);
     rest.push(<Single key="pays" title={`${num()}${t.paysToday}`} options={PAYS_TODAY} value={paysToday} onChange={setPaysToday} />);
     rest.push(<Multi key="useful" title={`${num()}${t.useful}`} hint="Puedes marcar varias." options={USEFUL[profile]} value={useful} onChange={setUseful} exclusive="nada" />);
+    rest.push(<Single key="assistant" title={`${num()}${t.assistant}`} options={ASSISTANT} value={assistant} onChange={setAssistant} />);
     if (t.offer) rest.push(<Single key="offer" title={`${num()}${t.offer}`} options={OFFER} value={offer} onChange={setOffer} />);
     if (asksStation(profile)) rest.push(<Single key="station" title={`${num()}¿Pagarías a medias con otros una estación en tu sitio?`} options={STATION_SHARE} value={station} onChange={setStation} />);
     rest.push(<Single key="try" title={`${num()}${t.tryMonth}`} options={YES_NO} value={tryMonth} onChange={setTryMonth} />);

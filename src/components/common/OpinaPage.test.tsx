@@ -55,6 +55,8 @@ describe('OpinaPage', () => {
     expect(screen.queryByText(/cuánto pagarías/i)).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: /por mi cuenta/i }));
     expect(screen.getByText(/Si costara 1 € al mes, ¿te apuntarías\?/)).toBeTruthy();
+    expect(screen.getByText(/¿Le preguntarías al mapa por tu sitio\?/)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Si acierta, sí' })).toBeTruthy();
     expect(screen.queryByText(/¿Cuántos sois\?/)).toBeNull();
   });
 

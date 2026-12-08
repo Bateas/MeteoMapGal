@@ -147,6 +147,13 @@ export const STATION_SHARE = [
   { key: 'no', label: 'No' },
 ] as const satisfies readonly Choice[];
 
+/** The spot assistant (in tests since 7-dec): would they ask the map about their place, and get the answer from that moment's data. */
+export const ASSISTANT = [
+  { key: 'si', label: 'Sí, lo usaría' },
+  { key: 'si_acierta', label: 'Si acierta, sí' },
+  { key: 'no', label: 'No, me basta con el mapa' },
+] as const satisfies readonly Choice[];
+
 export const YES_NO = [
   { key: 'si', label: 'Sí' },
   { key: 'no', label: 'No' },
@@ -196,6 +203,9 @@ export function titlesFor(profile: Profile) {
       ? '¿Pagáis hoy por algo del tiempo (app, servicio, aparato)?'
       : '¿Pagas hoy por algo del tiempo (app, servicio, aparato)?',
     useful: biz ? '¿Qué os serviría?' : '¿Qué te serviría?',
+    assistant: biz
+      ? '¿Le preguntaríais al mapa por vuestro sitio? Por ejemplo «¿por qué marca eso?» o «¿de qué estación nos fiamos?», y contesta con los datos de ese momento.'
+      : '¿Le preguntarías al mapa por tu sitio? Por ejemplo «¿por qué marca eso?» o «¿de qué estación me fío?», y contesta con los datos de ese momento.',
     offer: price ? (biz ? `Si costara ${price}, ¿lo usaríais?` : `Si costara ${price}, ¿te apuntarías?`) : null,
     dayCost: biz ? '¿Cuánto os cuesta, más o menos, un día parado o parar tarde?' : null,
     tryMonth: profile === 'empresa'
@@ -213,6 +223,8 @@ export interface OpinaAnswer {
   days: string | null;
   paysToday: string | null;
   useful: string[];
+  /** Added 8-dec to version 2 (the other questions did not change); null when not answered or sent by an older page. */
+  assistant: string | null;
   teamSize: string | null;
   whoDecides: string | null;
   dayCost: string | null;
@@ -240,6 +252,7 @@ const OFFER_KEYS = keysOf(OFFER);
 const WOULD_V1_KEYS = new Set<string>(WOULD_PAY_V1);
 const STATION_KEYS = keysOf(STATION_SHARE);
 const YES_NO_KEYS = keysOf(YES_NO);
+const ASSISTANT_KEYS = keysOf(ASSISTANT);
 
 function single(v: unknown, allowed: Set<string>): string | null | undefined {
   if (v == null) return null;
@@ -286,6 +299,7 @@ export function parseOpinaAnswer(body: unknown): OpinaParse {
     wouldPay: single(b.wouldPay, WOULD_V1_KEYS),
     station: single(b.station, STATION_KEYS),
     tryMonth: single(b.tryMonth, YES_NO_KEYS),
+    assistant: single(b.assistant, ASSISTANT_KEYS),
   };
   for (const [name, value] of Object.entries(fields)) {
     if (value === undefined) return { ok: false, error: name };
@@ -312,6 +326,7 @@ export function parseOpinaAnswer(body: unknown): OpinaParse {
     days: fields.days ?? null,
     paysToday: fields.paysToday ?? null,
     useful,
+    assistant: version >= 2 ? fields.assistant ?? null : null,
     teamSize: biz && version >= 2 ? fields.teamSize ?? null : null,
     whoDecides: asksWhoDecides(profile) ? fields.whoDecides ?? null : null,
     dayCost: biz && version >= 2 ? fields.dayCost ?? null : null,

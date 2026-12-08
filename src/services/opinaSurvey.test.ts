@@ -55,6 +55,24 @@ describe('parseOpinaAnswer', () => {
     expect(r.answer.whoDecides).toBeNull();
   });
 
+  it('takes the assistant question from every profile, and nothing outside its list', () => {
+    for (const { key } of PROFILES) {
+      const r = parseOpinaAnswer({ ...base, profile: key, assistant: 'si_acierta' });
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.answer.assistant).toBe('si_acierta');
+    }
+    expect(parseOpinaAnswer({ ...base, assistant: 'quiza' }).ok).toBe(false);
+  });
+
+  it('a page from before the assistant question still sends: the answer is null', () => {
+    const r = parseOpinaAnswer(base);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.answer.assistant).toBeNull();
+    const v1 = parseOpinaAnswer({ version: 1, profile: 'navego', assistant: 'si' });
+    expect(v1.ok).toBe(true);
+    if (v1.ok) expect(v1.answer.assistant).toBeNull();
+  });
+
   it('still takes an answer from an old copy of the page (version 1), kept apart', () => {
     const r = parseOpinaAnswer({ version: 1, profile: 'navego', wouldPay: '12-25', offer: 'si' });
     expect(r.ok).toBe(true);
@@ -74,7 +92,7 @@ describe('parseOpinaAnswer', () => {
   });
 
   it('refuses free text in any closed question', () => {
-    for (const field of ['teamSize', 'whoDecides', 'dayCost', 'offer', 'station', 'tryMonth', 'days', 'paysToday', 'fails']) {
+    for (const field of ['teamSize', 'whoDecides', 'dayCost', 'offer', 'station', 'tryMonth', 'days', 'paysToday', 'fails', 'assistant']) {
       expect(parseOpinaAnswer({ ...base, profile: 'empresa', [field]: 'texto libre' }).ok).toBe(false);
     }
   });
