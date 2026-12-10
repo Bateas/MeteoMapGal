@@ -19,6 +19,8 @@ export const MOVE_PARAM = 'traslado';
 export const MOVED_IN_KEY = 'mmg-moved-in';
 /** Set on leaving, so the old address stops offering the move and points to the new one. */
 export const MOVED_OUT_KEY = 'mmg-moved-out';
+/** Travels with the move when the old address ran as an installed app, so the new one can say «install it again». */
+export const MOVED_APP_KEY = 'mmg-moved-app';
 
 const OBSERVER_KEY = 'mmg-observer';
 const OBSERVER_PENDING_KEY = 'mmg-observer-pending';
@@ -59,6 +61,7 @@ function slimSpotStore(raw: string): string | null {
 function validValue(key: string, value: unknown): value is string {
   if (typeof value !== 'string' || value.length === 0) return false;
   if (key === OBSERVER_KEY) return OBSERVER_CODE_RE.test(value);
+  if (key === MOVED_APP_KEY) return value === '1';
   if (key === SPOT_STORE_KEY) return slimSpotStore(value) === value;
   return (STORE_KEYS as readonly string[]).includes(key) && isSavedStore(value);
 }
@@ -74,9 +77,13 @@ const fromBase64Url = (b64: string): string => {
   return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 };
 
-/** What this device takes along, packed for the address. Null when there is nothing worth carrying. */
-export function packMove(storage: Reader, fromOrigin: string): string | null {
+/**
+ * What this device takes along, packed for the address. Null when there is nothing worth carrying.
+ * `installed`: the old address ran as an installed app. The app itself cannot move; the word that it existed can.
+ */
+export function packMove(storage: Reader, fromOrigin: string, installed = false): string | null {
   const data: MoveData = {};
+  if (installed) data[MOVED_APP_KEY] = '1';
   const observer = storage.getItem(OBSERVER_KEY);
   if (observer && OBSERVER_CODE_RE.test(observer)) data[OBSERVER_KEY] = observer;
   const spots = storage.getItem(SPOT_STORE_KEY);
@@ -97,8 +104,13 @@ export function packMove(storage: Reader, fromOrigin: string): string | null {
   return packed.length > MAX_MOVE_CHARS ? null : packed;
 }
 
-export function moveUrl(homeOrigin: string, packed: string | null): string {
-  return packed ? `${homeOrigin}/#${MOVE_PARAM}=${packed}` : `${homeOrigin}/`;
+/**
+ * `path`: the page the visitor is on (path and query), kept so that someone who opened a link to a spot lands on
+ * that spot at the new address and not on the front page.
+ */
+export function moveUrl(homeOrigin: string, packed: string | null, path = '/'): string {
+  const page = path.startsWith('/') && !path.startsWith('//') ? path.split('#')[0] : '/';
+  return packed ? `${homeOrigin}${page}#${MOVE_PARAM}=${packed}` : `${homeOrigin}${page}`;
 }
 
 function originOf(url: string): string | null {
@@ -126,9 +138,16 @@ export function readMove(hash: string, referrer: string, hereOrigin: string, our
   return data;
 }
 
+/**
+ * What MOVED_IN_KEY holds when settings arrived and none was kept, because this browser already had its own for
+ * every one of them (it had opened the new address before). The app must not say «they came along» then.
+ */
+export const MOVED_IN_KEPT = 'kept';
+
 /** Keeps what this device does not have yet. Returns the keys it wrote. */
 export function applyMove(data: MoveData, storage: Writer): string[] {
   const written: string[] = [];
+  const carried = Object.keys(data).filter((key) => key !== MOVED_APP_KEY);
   for (const [key, value] of Object.entries(data)) {
     const mine = storage.getItem(key);
     if (key === OBSERVER_KEY && mine && mine !== value) {
@@ -140,7 +159,8 @@ export function applyMove(data: MoveData, storage: Writer): string[] {
       written.push(key);
     }
   }
-  storage.setItem(MOVED_IN_KEY, '1');
+  const kept = written.some((key) => key !== MOVED_APP_KEY);
+  storage.setItem(MOVED_IN_KEY, carried.length > 0 && !kept ? MOVED_IN_KEPT : '1');
   return written;
 }
 

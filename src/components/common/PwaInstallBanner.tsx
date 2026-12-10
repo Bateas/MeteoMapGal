@@ -10,6 +10,8 @@ import { WeatherIcon } from '../icons/WeatherIcons';
 import { useSpotStore } from '../../store/spotStore';
 import { countVisitDay } from '../../services/visitDays';
 import { isInstalledApp } from '../../services/installedApp';
+import { HOME_ORIGIN, isSiteOrigin } from '../../config/site';
+import { MOVED_IN_KEY } from '../../services/originMove';
 
 const STORAGE_KEY = 'pwa-install-dismissed';
 const MIN_VISITS = 2;
@@ -29,6 +31,10 @@ export function PwaInstallBanner() {
     // Already installed or dismissed
     if (isInstalledApp()) return;
     if (localStorage.getItem(STORAGE_KEY)) return;
+    // On an address the app is moving out of, the notice of the move speaks (MoveNotice): inviting to install
+    // here would contradict it. And just after a move, the arrival card speaks first and offers the install itself.
+    if (isSiteOrigin(window.location.origin) && window.location.origin !== HOME_ORIGIN) return;
+    if (localStorage.getItem(MOVED_IN_KEY)) return;
     // Only show on mobile — desktop users don't need PWA install prompt
     if (window.innerWidth > 768) return;
 

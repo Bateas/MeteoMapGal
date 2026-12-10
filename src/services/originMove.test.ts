@@ -2,7 +2,7 @@
  * A change of address carries the saved settings once, only between our own addresses, and never overwrites.
  */
 import { describe, it, expect } from 'vitest';
-import { packMove, moveUrl, readMove, applyMove, noteEmptyArrival, MOVE_PARAM, MOVED_IN_KEY, MOVED_IN_EMPTY, MAX_MOVE_CHARS } from './originMove';
+import { packMove, moveUrl, readMove, applyMove, noteEmptyArrival, MOVE_PARAM, MOVED_APP_KEY, MOVED_IN_KEY, MOVED_IN_EMPTY, MOVED_IN_KEPT, MAX_MOVE_CHARS } from './originMove';
 
 const OLD = 'https://vieja.example';
 const NEW = 'https://nueva.example';
@@ -158,5 +158,65 @@ describe('noteEmptyArrival', () => {
     const s = storage({ [MOVED_IN_KEY]: '1' });
     noteEmptyArrival('', NEW, OURS, s);
     expect(s.getItem(MOVED_IN_KEY)).toBe('1');
+  });
+});
+
+describe('the installed app', () => {
+  it('cannot move, but the word that it existed does', () => {
+    expect(readMove(hashOf(packMove(full(), OLD)), OLD, NEW, OURS)![MOVED_APP_KEY]).toBeUndefined();
+    const data = readMove(hashOf(packMove(full(), OLD, true)), OLD, NEW, OURS)!;
+    expect(data[MOVED_APP_KEY]).toBe('1');
+    const there = storage();
+    applyMove(data, there);
+    expect(there.getItem(MOVED_APP_KEY)).toBe('1');
+  });
+
+  it('travels even when nothing else was saved', () => {
+    const data = readMove(hashOf(packMove(storage(), OLD, true)), OLD, NEW, OURS)!;
+    expect(data).toEqual({ [MOVED_APP_KEY]: '1' });
+  });
+
+  it('only the plain mark is accepted', () => {
+    const forged = btoa(JSON.stringify({ v: 1, from: OLD, data: { [MOVED_APP_KEY]: '<img src=x>' } })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    expect(readMove(`#${MOVE_PARAM}=${forged}`, OLD, NEW, OURS)).toEqual({});
+  });
+});
+
+describe('the page the visitor was on', () => {
+  it('is kept, so a link to a spot lands on that spot at the new address', () => {
+    expect(moveUrl(NEW, 'abc', '/?spot=cesantes')).toBe(`${NEW}/?spot=cesantes#${MOVE_PARAM}=abc`);
+    expect(moveUrl(NEW, null, '/?spot=cesantes')).toBe(`${NEW}/?spot=cesantes`);
+    expect(moveUrl(NEW, 'abc')).toBe(`${NEW}/#${MOVE_PARAM}=abc`);
+  });
+
+  it('never becomes another site or a second fragment', () => {
+    expect(moveUrl(NEW, 'abc', '//otra.example/x')).toBe(`${NEW}/#${MOVE_PARAM}=abc`);
+    expect(moveUrl(NEW, 'abc', 'otra.example')).toBe(`${NEW}/#${MOVE_PARAM}=abc`);
+    expect(moveUrl(NEW, 'abc', '/?a=1#obs=x')).toBe(`${NEW}/?a=1#${MOVE_PARAM}=abc`);
+  });
+});
+
+describe('a browser that had already opened the new address', () => {
+  it('keeps its own settings, and the arrival is noted as «kept», not as «came along»', () => {
+    const data = readMove(hashOf(packMove(full(), OLD)), OLD, NEW, OURS)!;
+    const there = storage(Object.fromEntries(Object.keys(data).map((k) => [k, k === 'mmg-observer' ? CODE : saved({ own: true })])));
+    const written = applyMove(data, there);
+    expect(written).toEqual([]);
+    expect(there.getItem(MOVED_IN_KEY)).toBe(MOVED_IN_KEPT);
+  });
+
+  it('one setting that did come is enough to say they came', () => {
+    const data = readMove(hashOf(packMove(full(), OLD)), OLD, NEW, OURS)!;
+    const there = storage({ 'sector-store': saved({ own: true }) });
+    applyMove(data, there);
+    expect(there.getItem(MOVED_IN_KEY)).toBe('1');
+  });
+
+  it('the mark of the installed app alone does not count as settings', () => {
+    const data = readMove(hashOf(packMove(full(), OLD, true)), OLD, NEW, OURS)!;
+    const there = storage(Object.fromEntries(Object.keys(data).filter((k) => k !== MOVED_APP_KEY).map((k) => [k, k === 'mmg-observer' ? CODE : saved({ own: true })])));
+    applyMove(data, there);
+    expect(there.getItem(MOVED_APP_KEY)).toBe('1');
+    expect(there.getItem(MOVED_IN_KEY)).toBe(MOVED_IN_KEPT);
   });
 });
