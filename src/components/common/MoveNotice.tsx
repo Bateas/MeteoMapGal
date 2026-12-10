@@ -43,15 +43,17 @@ export function MoveNotice() {
 
   if (!card) return null;
 
-  if (card === 'arrived') {
+  if (card === 'arrived' || card === 'arrived-empty') {
     return (
       <div className="g-theme gc-card" role="status">
         <div className="gc-card-head">
           <div>
             <p className="gc-card-title">Esta es la nueva dirección</p>
             <p className="gc-card-text">
-              Tus sitios y ajustes han venido contigo. Si tenías la app instalada o los avisos activados, hay que
-              hacerlo otra vez desde aquí.
+              {card === 'arrived'
+                ? 'Tus sitios y ajustes han venido contigo.'
+                : 'Tus sitios y ajustes no han podido venir: tendrás que marcarlos otra vez aquí.'}
+              {' '}Si tenías la app instalada o los avisos activados, hay que hacerlo otra vez desde aquí.
             </p>
           </div>
         </div>

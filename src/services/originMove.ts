@@ -143,3 +143,20 @@ export function applyMove(data: MoveData, storage: Writer): string[] {
   storage.setItem(MOVED_IN_KEY, '1');
   return written;
 }
+
+/** What MOVED_IN_KEY holds when the visitor arrived from a move and nothing could be brought along. */
+export const MOVED_IN_EMPTY = 'empty';
+
+/**
+ * A pack arrived and was refused. If the visitor comes from a page of ours, or the browser did not say from
+ * where (some remove it), it was most likely a real move that lost its luggage: the arrival is noted as empty
+ * so the app can say so instead of promising settings that did not come. A pack sent from someone else's page
+ * leaves no trace.
+ */
+export function noteEmptyArrival(referrer: string, hereOrigin: string, ours: readonly string[], storage: Writer): boolean {
+  if (!ours.includes(hereOrigin)) return false;
+  const from = referrer === '' ? '' : originOf(referrer);
+  if (from !== '' && (from === null || from === hereOrigin || !ours.includes(from))) return false;
+  if (storage.getItem(MOVED_IN_KEY) === null) storage.setItem(MOVED_IN_KEY, MOVED_IN_EMPTY);
+  return true;
+}

@@ -6,6 +6,8 @@ import {
   defaultUserSpotName,
   userSpotToSailingSpot,
   buildSpotSuggestion,
+  sanitizeUserSpots,
+  MAX_USER_SPOTS,
   USER_SPOT_RADIUS_KM,
   MAX_NAME_CHARS,
   type UserSpot,
@@ -130,5 +132,53 @@ describe('buildSpotSuggestion', () => {
       name: 'X', lat: 42, lon: -8, waterTempC: 15, windKt: 5, wrf: { kt: 9, dir: 'SW' },
     });
     expect(txt).not.toMatch(/[°·~"]/);
+  });
+});
+
+describe('sanitizeUserSpots', () => {
+  const pin = (over: object = {}) => ({ id: 'user-abc123', name: 'Mi cala', center: [-8.8, 42.2], sectorId: 'rias', createdAt: 1000, ...over });
+
+  it('keeps a pin made on the map as it is', () => {
+    expect(sanitizeUserSpots([pin()])).toEqual([pin()]);
+  });
+
+  it('is empty for anything that is not a list', () => {
+    for (const raw of [null, undefined, 'x', 7, { 0: pin() }]) expect(sanitizeUserSpots(raw)).toEqual([]);
+  });
+
+  it('drops a pin outside Galicia, without coordinates or with a made-up id', () => {
+    const raw = [
+      pin({ id: 'user-a', center: [2.1, 41.4] }),
+      pin({ id: 'user-b', center: ['-8.8', 42.2] }),
+      pin({ id: 'user-c', center: [-8.8] }),
+      pin({ id: 'user-d', center: [NaN, 42.2] }),
+      pin({ id: 'cesantes' }),
+      pin({ id: 'user-' + 'x'.repeat(60) }),
+      pin({ id: 'user-e', sectorId: 'Rías Baixas' }),
+      'no es un pin',
+      null,
+    ];
+    expect(sanitizeUserSpots(raw)).toEqual([]);
+  });
+
+  it('cleans the name, and gives the default one when nothing is left', () => {
+    const [a, b] = sanitizeUserSpots([pin({ id: 'user-a', name: '<img src=x>Cala' }), pin({ id: 'user-b', name: 42 })]);
+    expect(a.name).toBe('Cala');
+    expect(b.name).toBe('Mi spot 2');
+  });
+
+  it('keeps only the fields a pin of the user has: it cannot pass for a weather point', () => {
+    const [spot] = sanitizeUserSpots([pin({ meteoOnly: true, gauges: [{ id: 'mg_1', name: 'x' }], warningZones: ['x'], watchUntil: '2099-01-01', extra: 1 })]);
+    expect(Object.keys(spot).sort()).toEqual(['center', 'createdAt', 'id', 'name', 'sectorId']);
+  });
+
+  it('never keeps two pins with the same id, nor more than the cap', () => {
+    expect(sanitizeUserSpots([pin(), pin()])).toHaveLength(1);
+    const many = Array.from({ length: MAX_USER_SPOTS + 5 }, (_, i) => pin({ id: `user-n${i}` }));
+    expect(sanitizeUserSpots(many)).toHaveLength(MAX_USER_SPOTS);
+  });
+
+  it('a date that is not a number becomes 0, never a guess', () => {
+    expect(sanitizeUserSpots([pin({ createdAt: 'ayer' })])[0].createdAt).toBe(0);
   });
 });

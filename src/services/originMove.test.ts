@@ -2,7 +2,7 @@
  * A change of address carries the saved settings once, only between our own addresses, and never overwrites.
  */
 import { describe, it, expect } from 'vitest';
-import { packMove, moveUrl, readMove, applyMove, MOVE_PARAM, MOVED_IN_KEY, MAX_MOVE_CHARS } from './originMove';
+import { packMove, moveUrl, readMove, applyMove, noteEmptyArrival, MOVE_PARAM, MOVED_IN_KEY, MOVED_IN_EMPTY, MAX_MOVE_CHARS } from './originMove';
 
 const OLD = 'https://vieja.example';
 const NEW = 'https://nueva.example';
@@ -129,5 +129,34 @@ describe('applyMove', () => {
     applyMove(data, s);
     expect(s.getItem('mmg-observer')).toBe('zzzzzzzzzzzz99');
     expect(s.getItem('mmg-observer-pending')).toBe(CODE);
+  });
+});
+
+describe('noteEmptyArrival', () => {
+  it('notes an empty arrival when the browser did not say where the visitor comes from', () => {
+    const s = storage();
+    expect(noteEmptyArrival('', NEW, OURS, s)).toBe(true);
+    expect(s.getItem(MOVED_IN_KEY)).toBe(MOVED_IN_EMPTY);
+  });
+
+  it('notes it too when the visitor comes from another address of ours with a pack that could not be read', () => {
+    const s = storage();
+    expect(noteEmptyArrival(`${OLD}/`, NEW, OURS, s)).toBe(true);
+    expect(s.getItem(MOVED_IN_KEY)).toBe(MOVED_IN_EMPTY);
+  });
+
+  it('leaves no trace for a pack sent from someone else’s page, or on an address that is not ours', () => {
+    const s = storage();
+    expect(noteEmptyArrival('https://otra.example/pagina', NEW, OURS, s)).toBe(false);
+    expect(noteEmptyArrival('no es una direccion', NEW, OURS, s)).toBe(false);
+    expect(noteEmptyArrival(`${NEW}/`, NEW, OURS, s)).toBe(false);
+    expect(noteEmptyArrival('', 'https://copia.example', OURS, s)).toBe(false);
+    expect(s.getItem(MOVED_IN_KEY)).toBeNull();
+  });
+
+  it('never turns a good arrival into an empty one', () => {
+    const s = storage({ [MOVED_IN_KEY]: '1' });
+    noteEmptyArrival('', NEW, OURS, s);
+    expect(s.getItem(MOVED_IN_KEY)).toBe('1');
   });
 });

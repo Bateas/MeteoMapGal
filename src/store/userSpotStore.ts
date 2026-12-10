@@ -13,6 +13,7 @@ import {
   MAX_USER_SPOTS,
   isInGalicia,
   sanitizeSpotName,
+  sanitizeUserSpots,
   makeUserSpotId,
   defaultUserSpotName,
 } from '../config/userSpots';
@@ -108,6 +109,11 @@ export const useUserSpotStore = create<UserSpotState & UserSpotActions>()(
         // Persist ONLY the pin locations. scores is a Map (not serializable) and
         // must stay live; selection should not survive a reload.
         partialize: (state) => ({ userSpots: state.userSpots }),
+        // What is read back passes the rules of a pin made on the map: see sanitizeUserSpots
+        merge: (persisted, current) => ({
+          ...current,
+          userSpots: sanitizeUserSpots((persisted as { userSpots?: unknown } | null | undefined)?.userSpots),
+        }),
       },
     ),
     { name: 'UserSpotStore' },

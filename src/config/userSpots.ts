@@ -119,6 +119,40 @@ export function defaultUserSpotName(existingCount: number): string {
   return `Mi spot ${existingCount + 1}`;
 }
 
+const USER_SPOT_ID_RE = /^user-[a-z0-9-]{1,40}$/;
+const SECTOR_ID_RE = /^[a-z0-9-]{1,32}$/;
+
+/**
+ * The saved pins, as they may be trusted: what was written to this browser's storage can come from an older
+ * version, from a move between addresses or from someone editing it by hand, so it passes the same rules as a
+ * pin made on the map (inside Galicia, a clean name, the cap) and keeps only the fields a pin of the user has.
+ * Anything that does not fit is dropped, never repaired by guessing.
+ */
+export function sanitizeUserSpots(raw: unknown): UserSpot[] {
+  if (!Array.isArray(raw)) return [];
+  const spots: UserSpot[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (spots.length >= MAX_USER_SPOTS) break;
+    if (item == null || typeof item !== 'object') continue;
+    const { id, name, center, sectorId, createdAt } = item as Record<string, unknown>;
+    if (typeof id !== 'string' || !USER_SPOT_ID_RE.test(id) || seen.has(id)) continue;
+    if (!Array.isArray(center) || center.length !== 2) continue;
+    const [lon, lat] = center as unknown[];
+    if (typeof lon !== 'number' || typeof lat !== 'number' || !isInGalicia(lon, lat)) continue;
+    if (typeof sectorId !== 'string' || !SECTOR_ID_RE.test(sectorId)) continue;
+    seen.add(id);
+    spots.push({
+      id,
+      name: (typeof name === 'string' ? sanitizeSpotName(name) : '') || defaultUserSpotName(spots.length),
+      center: [lon, lat],
+      sectorId,
+      createdAt: typeof createdAt === 'number' && Number.isFinite(createdAt) && createdAt >= 0 ? createdAt : 0,
+    });
+  }
+  return spots;
+}
+
 // ── Suggestion report ─────────────────────────────────────────
 
 /** Data snapshot bundled into the "suggest validation" report so the spot can

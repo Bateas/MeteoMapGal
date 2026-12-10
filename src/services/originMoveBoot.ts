@@ -5,7 +5,7 @@
  * The «#» leaves the address whether the pack was accepted or not.
  */
 import { SITE_ORIGINS } from '../config/site';
-import { MOVE_PARAM, readMove, applyMove } from './originMove';
+import { MOVE_PARAM, readMove, applyMove, noteEmptyArrival } from './originMove';
 
 /** In development the two local servers stand for the two addresses, to try a real move. */
 const ours: readonly string[] = import.meta.env.DEV ? [...SITE_ORIGINS, 'http://localhost:5173', 'http://localhost:5174'] : SITE_ORIGINS;
@@ -15,6 +15,7 @@ try {
     const data = readMove(window.location.hash, document.referrer, window.location.origin, ours);
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     if (data) applyMove(data, window.localStorage);
+    else noteEmptyArrival(document.referrer, window.location.origin, ours, window.localStorage);
   }
 } catch {
   // Storage blocked or no window (tests): nothing to move

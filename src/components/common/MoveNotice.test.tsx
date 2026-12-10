@@ -6,7 +6,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { MoveNotice } from './MoveNotice';
 import { moveCard } from '../../services/moveCard';
 import { HOME_ORIGIN, SITE_ORIGINS } from '../../config/site';
-import { MOVED_IN_KEY, MOVED_OUT_KEY } from '../../services/originMove';
+import { MOVED_IN_KEY, MOVED_IN_EMPTY, MOVED_OUT_KEY } from '../../services/originMove';
 
 const none = () => null;
 const having = (key: string) => (k: string) => (k === key ? '1' : null);
@@ -22,6 +22,11 @@ describe('moveCard', () => {
   it('says nothing at home, unless the visitor has just arrived', () => {
     expect(moveCard(HOME_ORIGIN, '', none)).toBeNull();
     expect(moveCard(HOME_ORIGIN, '', having(MOVED_IN_KEY))).toBe('arrived');
+  });
+
+  it('an arrival that brought nothing is told apart', () => {
+    expect(moveCard(HOME_ORIGIN, '', (k) => (k === MOVED_IN_KEY ? MOVED_IN_EMPTY : null))).toBe('arrived-empty');
+    expect(moveCard(HOME_ORIGIN, '?mudanza=vacia', none)).toBe('arrived-empty');
   });
 
   it('offers the move on another address of ours, and points to the new one after it', () => {
@@ -68,6 +73,20 @@ describe('MoveNotice', () => {
     localStorage.setItem(MOVED_IN_KEY, '1');
     window.history.replaceState(null, '', '/?mudanza=llegada');
     const { container } = render(<MoveNotice />);
+    expect(document.body.textContent).toContain('Si tenías la app instalada o los avisos activados');
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    expect(container.firstChild).toBeNull();
+    expect(localStorage.getItem(MOVED_IN_KEY)).toBeNull();
+  });
+});
+
+describe('MoveNotice, arrival without the settings', () => {
+  it('does not promise what did not come, and still says what has to be done again', () => {
+    localStorage.setItem(MOVED_IN_KEY, MOVED_IN_EMPTY);
+    window.history.replaceState(null, '', '/?mudanza=vacia');
+    const { container } = render(<MoveNotice />);
+    expect(document.body.textContent).toContain('no han podido venir');
+    expect(document.body.textContent).not.toContain('han venido contigo');
     expect(document.body.textContent).toContain('Si tenías la app instalada o los avisos activados');
     fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
     expect(container.firstChild).toBeNull();
