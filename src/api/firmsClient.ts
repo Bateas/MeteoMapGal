@@ -67,8 +67,11 @@ export function storedFireToActive(f: FireWithAttribution): ActiveFire | null {
  * (services/fireClustering) rather than reading this list directly.
  *
  * `days` is 1-5 — defaults to 1 (last 24h, real-time use case).
+ *
+ * Null when neither our database nor the live proxy answered. That is «we could not ask», not «there
+ * are no fires»: the caller keeps what it had instead of wiping the map over a passing error.
  */
-export async function fetchActiveFires(days = 1): Promise<FirmsFetchResult> {
+export async function fetchActiveFires(days = 1): Promise<FirmsFetchResult | null> {
   const d = Math.max(1, Math.min(5, days));
   try {
     const res = await fetch(`${PROXY_BASE}/fires?days=${d}`, { signal: AbortSignal.timeout(15_000) });
@@ -85,15 +88,17 @@ export async function fetchActiveFires(days = 1): Promise<FirmsFetchResult> {
   return fetchActiveFiresLive(d);
 }
 
-/** The live FIRMS proxy: only when our database cannot answer. */
-async function fetchActiveFiresLive(days: number): Promise<FirmsFetchResult> {
+/** The live FIRMS proxy: only when our database cannot answer. Null when it does not answer either. */
+async function fetchActiveFiresLive(days: number): Promise<FirmsFetchResult | null> {
   const url = `${PROXY_BASE}/firms?days=${days}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-
-  if (!res.ok) {
-    // Don't crash UI — return empty list (pessimistic-init pattern).
-    return { fires: [], fetchedAt: Date.now(), fromCache: 'unknown' };
+  let res: Response;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  } catch (err) {
+    console.debug('[FIRMS] live proxy unreachable:', err);
+    return null;
   }
+  if (!res.ok) return null;
 
   const csv = await res.text();
   const all = parseFirmsCsv(csv);
@@ -115,13 +120,13 @@ async function fetchActiveFiresLive(days: number): Promise<FirmsFetchResult> {
  * rounded lat/lon so the overlay can look a hotspot up — both sources are the
  * same FIRMS rows, so the coordinates match exactly.
  */
-export async function fetchFireAttribution(days = 3): Promise<Map<string, FireWithAttribution>> {
+export async function fetchFireAttribution(days = 3): Promise<Map<string, FireWithAttribution> | null> {
   const out = new Map<string, FireWithAttribution>();
   try {
     const res = await fetch(`${PROXY_BASE}/fires?days=${Math.max(1, Math.min(30, days))}`, {
       signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) return out;
+    if (!res.ok) return null;
     const body = (await res.json()) as { fires?: FireWithAttribution[] };
     for (const f of body.fires ?? []) {
       if (f.strikeCount > 0) out.set(fireAttributionKey(f.lat, f.lon), f);
@@ -131,6 +136,7 @@ export async function fetchFireAttribution(days = 3): Promise<Map<string, FireWi
     // But a permanently broken endpoint drops the purple lightning ring with
     // no other symptom (fires keep rendering), so say it out loud.
     console.debug('[FIRMS] attribution unavailable:', err);
+    return null;
   }
   return out;
 }

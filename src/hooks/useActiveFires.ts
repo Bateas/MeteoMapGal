@@ -13,12 +13,36 @@
  */
 
 import { useCallback } from 'react';
-import { fetchActiveFires, fetchFireAttribution } from '../api/firmsClient';
-import { fetchFireEvents } from '../api/fireEventsClient';
+import { fetchActiveFires, fetchFireAttribution, type FirmsFetchResult } from '../api/firmsClient';
+import type { FireWithAttribution } from '../types/fire';
+import { fetchFireEvents, type FireEvent } from '../api/fireEventsClient';
 import { useFireStore } from '../store/fireStore';
 import { useVisibilityPolling } from './useVisibilityPolling';
 
 const POLL_INTERVAL = 30 * 60_000; // 30 min
+
+interface FireSetters {
+  setFires: (fires: FirmsFetchResult['fires']) => void;
+  setAttribution: (links: Map<string, FireWithAttribution>) => void;
+  setEvents: (events: FireEvent[]) => void;
+}
+
+/**
+ * Stores what was answered and leaves the rest as it was. A null is «the server did not answer», and
+ * a passing error must not take the fires off the map, the ticker and the smoke: before, it did,
+ * because «could not ask» came back as an empty list. What stays on screen ages by its own time
+ * (see fireClustering: a detection stops counting as active after 6 hours).
+ */
+export function storeFireAnswers(
+  set: FireSetters,
+  result: FirmsFetchResult | null,
+  strikeLinks: Map<string, FireWithAttribution> | null,
+  events: FireEvent[] | null,
+): void {
+  if (result) set.setFires(result.fires);
+  if (strikeLinks) set.setAttribution(strikeLinks);
+  if (events) set.setEvents(events);
+}
 
 export function useActiveFires() {
   const setFires = useFireStore((s) => s.setFires);
@@ -39,9 +63,7 @@ export function useActiveFires() {
       // starts, and a fire that ran this week still explains today's haze.
       fetchFireEvents(7),
     ]);
-    setFires(result.fires);
-    setAttribution(attribution);
-    setEvents(events);
+    storeFireAnswers({ setFires, setAttribution, setEvents }, result, attribution, events);
   }, [setFires, setAttribution, setEvents]);
 
   useVisibilityPolling(fetch, POLL_INTERVAL, true, 12_000); // 12s stagger to spread startup load

@@ -3,7 +3,7 @@
  * is only the fallback for when the database cannot answer.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchActiveFires, parsePgTimestamp, storedFireToActive } from './firmsClient';
+import { fetchActiveFires, fetchFireAttribution, parsePgTimestamp, storedFireToActive } from './firmsClient';
 import type { FireWithAttribution } from '../types/fire';
 
 const STORED: FireWithAttribution = {
@@ -64,7 +64,7 @@ describe('fetchActiveFires', () => {
         ? new Response(JSON.stringify({ days: 1, count: 1, fires: [STORED] }), { status: 200 })
         : new Response(CSV, { status: 200 }));
     vi.stubGlobal('fetch', f);
-    const r = await fetchActiveFires(1);
+    const r = (await fetchActiveFires(1))!;
     expect(r.fromCache).toBe('stored');
     expect(r.fires.map((x) => x.id)).toEqual(['42.12345_-7.98765_2026-06-25_0218']);
     expect(f).toHaveBeenCalledTimes(1);
@@ -74,7 +74,7 @@ describe('fetchActiveFires', () => {
   it('no fires stored is an answer: it does not go to NASA for a second opinion', async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ days: 1, count: 0, fires: [] }), { status: 200 }));
     vi.stubGlobal('fetch', f);
-    expect((await fetchActiveFires(1)).fires).toEqual([]);
+    expect((await fetchActiveFires(1))?.fires).toEqual([]);
     expect(f).toHaveBeenCalledTimes(1);
   });
 
@@ -84,9 +84,27 @@ describe('fetchActiveFires', () => {
         ? new Response('{"error":"x"}', { status: 500 })
         : new Response(CSV, { status: 200, headers: { 'x-cache': 'HIT' } }));
     vi.stubGlobal('fetch', f);
-    const r = await fetchActiveFires(1);
+    const r = (await fetchActiveFires(1))!;
     expect(f.mock.calls.map((c) => c[0])).toEqual(['/api/v1/fires?days=1', '/api/v1/firms?days=1']);
     expect(r.fromCache).toBe('hit');
     expect(r.fires).toHaveLength(1);
+  });
+
+  it('with both down it says it could not ask (null), never «no fires»', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"x"}', { status: 503 })));
+    expect(await fetchActiveFires(1)).toBeNull();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('network'); }));
+    expect(await fetchActiveFires(1)).toBeNull();
+  });
+});
+
+describe('fetchFireAttribution', () => {
+  it('is null when the server does not answer, and an empty map when it answers with nothing', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"x"}', { status: 500 })));
+    expect(await fetchFireAttribution(3)).toBeNull();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('network'); }));
+    expect(await fetchFireAttribution(3)).toBeNull();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ fires: [] }), { status: 200 })));
+    expect((await fetchFireAttribution(3))?.size).toBe(0);
   });
 });

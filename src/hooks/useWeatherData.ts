@@ -128,7 +128,8 @@ export function useWeatherData() {
         });
       tasks.push(
         fetchAemetFromApi(aemetStationIds).then(({ readings, visibility }) => {
-          mergeVisibilityReadings(visibility, 'aemet_');
+          // null = the stations' positions are not known yet: keep the visibility already on the map
+          if (visibility) mergeVisibilityReadings(visibility, 'aemet_');
           updateSourceStatus('aemet', true, readings.length);
           onSourceReadings(readings);
           return readings;

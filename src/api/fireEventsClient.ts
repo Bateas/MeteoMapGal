@@ -61,13 +61,14 @@ function toNum(v: number | string | null | undefined): number | null {
  * Fetch named events. Anything unusable is dropped rather than guessed: an
  * event without coordinates cannot be placed on a map, and one without an id
  * cannot be de-duplicated against itself on the next poll.
+ * Null when the server did not answer: the caller keeps the events it had.
  */
-export async function fetchFireEvents(days = 7): Promise<FireEvent[]> {
+export async function fetchFireEvents(days = 7): Promise<FireEvent[] | null> {
   try {
     const res = await fetch(`${API}/fires/events?days=${Math.max(1, Math.min(30, days))}`, {
       signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const body = (await res.json()) as { events?: RawEvent[] };
     const out: FireEvent[] = [];
     for (const e of body.events ?? []) {
@@ -91,7 +92,7 @@ export async function fetchFireEvents(days = 7): Promise<FireEvent[]> {
   } catch (err) {
     // The endpoint only exists on deployed builds; in dev it may 404. Silence.
     console.debug('[fireEvents] unavailable:', err);
-    return [];
+    return null;
   }
 }
 

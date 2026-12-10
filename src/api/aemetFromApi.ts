@@ -48,19 +48,43 @@ export function aemetFromRows(
 /** The station list changes at most hourly: kept for an hour per page. */
 const LIST_TTL_MS = 60 * 60_000;
 let listCache: { at: number; list: Promise<NormalizedStation[] | null> } | null = null;
+/** The last list that arrived: stations do not move, so it stands in while the server does not answer. */
+let lastGoodList: NormalizedStation[] | null = null;
 
+/**
+ * A list that did not arrive is not kept: before, one failed request left the page an hour without
+ * the list, and with it without any visibility reading. Now the next poll asks again, and meanwhile
+ * the last list that did arrive is used.
+ */
 function listedAemet(): Promise<NormalizedStation[] | null> {
   if (!listCache || Date.now() - listCache.at > LIST_TTL_MS) {
-    listCache = { at: Date.now(), list: fetchListedStations('aemet') };
+    const asked = fetchListedStations('aemet').then(
+      (list) => {
+        if (list) lastGoodList = list;
+        else if (listCache?.list === asked) listCache = null;
+        return list ?? lastGoodList;
+      },
+      () => {
+        if (listCache?.list === asked) listCache = null;
+        return lastGoodList;
+      },
+    );
+    listCache = { at: Date.now(), list: asked };
   }
   return listCache.list;
 }
 
-export async function fetchAemetFromApi(sectorIds: ReadonlySet<string>) {
+/**
+ * `visibility` is null when the positions of the stations are not known yet (the list never arrived):
+ * that is «cannot tell», and the caller keeps the visibility it had instead of deleting it.
+ */
+export async function fetchAemetFromApi(
+  sectorIds: ReadonlySet<string>,
+): Promise<{ readings: NormalizedReading[]; visibility: AemetVisibility[] | null }> {
   const [rows, listed] = await Promise.all([fetchLatestReadings(undefined, 'aemet'), listedAemet()]);
   const out = aemetFromRows(rows, listed, sectorIds);
   if (out.readings.length === 0 && out.visibility.length === 0) throw new Error('No AEMET data from ingestor');
-  return out;
+  return { readings: out.readings, visibility: listed ? out.visibility : null };
 }
 
 /** The same list for discovery (one request shared with the readings). */
@@ -68,4 +92,6 @@ export function fetchListedAemetStations(): Promise<NormalizedStation[] | null> 
   return listedAemet();
 }
 
-export function __clearAemetFromApiForTests(): void { listCache = null; }
+export function __clearAemetFromApiForTests(): void { listCache = null; lastGoodList = null; }
+/** As if the hour had passed: the next call asks for the list again, with the last good one still in hand. */
+export function __clearAemetFromApiForTestsKeepingLast(): void { listCache = null; }
