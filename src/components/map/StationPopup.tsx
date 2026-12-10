@@ -24,6 +24,8 @@ const FOG_NEAR_SPREAD = 1;
 import { isWindBlacklisted } from '../../services/spotScoringEngine';
 import { windDrift } from '../../services/windTrendService';
 import { TrendMark } from '../spot/TrendMark';
+import { ValueTrend } from '../spot/ValueTrend';
+import { valueDrift, DRIFT_RULES, type DriftKind } from '../../services/valueDrift';
 import { WindPlot, type PlotStop } from '../spot/WindPlot';
 import { WindCompass } from '../common/WindCompass';
 import { SOURCE_CONFIG } from '../../config/sourceConfig';
@@ -103,6 +105,16 @@ function StationDrift({ stationId }: { stationId: string }) {
     [history],
   );
   return <TrendMark drift={drift} />;
+}
+
+/** Where a measured value is going, from what the page already holds. Shown, never interpreted. */
+function StationValueTrend({ stationId, kind, unit }: { stationId: string; kind: DriftKind; unit?: string }) {
+  const history = useWeatherStore((s) => s.readingHistory.get(stationId));
+  const drift = useMemo(
+    () => valueDrift(kind, (history ?? []).filter((r) => r.timestamp && r[kind] != null).map((r) => ({ t: r.timestamp.getTime(), v: r[kind]! }))),
+    [history, kind],
+  );
+  return <ValueTrend drift={drift} unit={unit} digits={DRIFT_RULES[kind].digits} />;
 }
 
 export const StationPopup = memo(function StationPopup({ station, reading }: StationPopupProps) {
@@ -188,9 +200,15 @@ export const StationPopup = memo(function StationPopup({ station, reading }: Sta
                 {/* The colour of the station's centre on the map */}
                 <i className="gf-dot" style={{ background: temperatureColor(reading.temperature) }} aria-hidden="true" />
                 {dec(reading.temperature)} °C
+                {!isStale && <StationValueTrend stationId={station.id} kind="temperature" unit="°" />}
               </Cell>
             )}
-            {reading.humidity != null && <Cell label="Humedad" value={`${reading.humidity.toFixed(0)} %`} />}
+            {reading.humidity != null && (
+              <Cell label="Humedad">
+                {reading.humidity.toFixed(0)} %
+                {!isStale && <StationValueTrend stationId={station.id} kind="humidity" />}
+              </Cell>
+            )}
             {reading.precipitation != null && reading.precipitation > 0 && (
               <Cell label="Lluvia">
                 <i className="gf-dot" style={{ background: 'var(--g-s-flojo)' }} aria-hidden="true" />
@@ -198,10 +216,16 @@ export const StationPopup = memo(function StationPopup({ station, reading }: Sta
               </Cell>
             )}
             {!simpleMode && reading.solarRadiation != null && <Cell label="Radiación" value={`${reading.solarRadiation.toFixed(0)} W/m²`} />}
-            {!simpleMode && reading.pressure != null && <Cell label="Presión" value={`${reading.pressure.toFixed(0)} hPa`} />}
+            {!simpleMode && reading.pressure != null && (
+              <Cell label="Presión">
+                {reading.pressure.toFixed(0)} hPa
+                {!isStale && <StationValueTrend stationId={station.id} kind="pressure" />}
+              </Cell>
+            )}
             {!simpleMode && reading.dewPoint != null && (
               <Cell label="Punto de rocío" title="La diferencia con la temperatura: cuanto menor, más cerca de la niebla">
                 {dec(reading.dewPoint)} °C
+                {!isStale && <StationValueTrend stationId={station.id} kind="dewPoint" unit="°" />}
                 {dpSpread != null && <small> a {dec(dpSpread)}° del aire{dpSpread < FOG_NEAR_SPREAD ? ' · niebla cerca' : ''}</small>}
               </Cell>
             )}

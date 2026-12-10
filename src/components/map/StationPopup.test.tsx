@@ -128,3 +128,44 @@ describe('StationPopup', () => {
     expect(screen.queryByText(/Cuenta para/)).toBeNull();
   });
 });
+
+describe('StationPopup: where each measured value is going', () => {
+  const measured = (ageMin: number, temperature: number, humidity: number): NormalizedReading => ({
+    ...reading(1, ageMin),
+    temperature,
+    humidity,
+    pressure: null,
+    dewPoint: null,
+  } as NormalizedReading);
+
+  it('shows the change of the last hour under the figure, in bold when it is large', () => {
+    const now = measured(5, -0.6, 100);
+    withHistory([measured(65, 1.5, 94), measured(35, 0.4, 97), now]);
+    render(<StationPopup station={station()} reading={now} />);
+    const marks = [...document.querySelectorAll('.gf-vtrend')];
+    expect(marks.map((m) => m.textContent)).toEqual(['baja 2,1° en 1 h', 'sube 6 en 1 h']);
+    expect(marks[0].classList.contains('gf-vtrend--strong')).toBe(true);
+    expect(marks[1].classList.contains('gf-vtrend--strong')).toBe(false);
+  });
+
+  it('says «estable» without a figure when the value barely moved', () => {
+    const now = measured(5, 10.2, 81);
+    withHistory([measured(65, 10, 80), now]);
+    render(<StationPopup station={station()} reading={now} />);
+    expect([...document.querySelectorAll('.gf-vtrend')].map((m) => m.textContent)).toEqual(['estable', 'estable']);
+  });
+
+  it('shows no trend without a reading from an hour ago', () => {
+    const now = measured(5, 10, 80);
+    withHistory([measured(25, 14, 60), now]);
+    render(<StationPopup station={station()} reading={now} />);
+    expect(document.querySelector('.gf-vtrend')).toBeNull();
+  });
+
+  it('shows no trend on a card whose figures are old', () => {
+    const old = measured(120, 10, 80);
+    withHistory([measured(180, 14, 60), old]);
+    render(<StationPopup station={station()} reading={old} />);
+    expect(document.querySelector('.gf-vtrend')).toBeNull();
+  });
+});

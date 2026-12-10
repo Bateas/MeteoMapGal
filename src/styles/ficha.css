@@ -110,6 +110,10 @@ button.gf-handle:focus-visible { outline: 2px solid var(--g-ink); outline-offset
 .gf-cell dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gf-cell dd small { font-size: 13px; font-weight: 400; color: var(--g-muted); }
 .gf-cell dd svg { display: inline-block; vertical-align: -2px; color: var(--g-l-alto); }
+/* Where a measured value is going: under its figure, in ink; bold only when the change is large. */
+.gf-cell dd .gf-vtrend { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 400; color: var(--g-ink); white-space: nowrap; }
+.gf-cell dd .gf-vtrend--strong { font-weight: 700; }
+.gf-cell dd .gf-vtrend svg { color: inherit; flex: none; }
 .gf-more { align-self: flex-start; min-height: 40px; padding: 0; border: 0; background: transparent; color: var(--g-muted); font: 500 13px var(--g-font); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .gf-sheetwrap .gf-more { min-height: 44px; }
 /* The sheet itself takes the focus when opened from the keyboard: a landing place, not a control, so no ring */
