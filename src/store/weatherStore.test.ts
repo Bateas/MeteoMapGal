@@ -155,3 +155,30 @@ describe('readingHistory', () => {
     expect(historyOf('wu_OTHER')).toHaveLength(1);
   });
 });
+
+describe('saved data and the «last update failed» mark', () => {
+  beforeEach(() => {
+    useWeatherStore.setState({ readingHistory: new Map(), currentReadings: new Map(), readingsEpoch: 0, historyEpoch: 0, isUsingCachedData: false });
+  });
+
+  it('an update that brings the same readings as the saved copy confirms it: the mark goes', () => {
+    const r = reading(3);
+    useWeatherStore.setState({ currentReadings: new Map([[r.stationId, r]]), isUsingCachedData: true });
+    useWeatherStore.getState().updateReadings([r]);
+    expect(useWeatherStore.getState().isUsingCachedData).toBe(false);
+  });
+
+  it('an update that brings new readings clears the mark too', () => {
+    const r = reading(10);
+    useWeatherStore.setState({ currentReadings: new Map([[r.stationId, r]]), isUsingCachedData: true });
+    useWeatherStore.getState().updateReadings([reading(1, 9)]);
+    expect(useWeatherStore.getState().isUsingCachedData).toBe(false);
+  });
+
+  it('an update that brings nothing leaves the mark: the saved copy was not confirmed', () => {
+    const r = reading(3);
+    useWeatherStore.setState({ currentReadings: new Map([[r.stationId, r]]), isUsingCachedData: true });
+    useWeatherStore.getState().updateReadings([]);
+    expect(useWeatherStore.getState().isUsingCachedData).toBe(true);
+  });
+});

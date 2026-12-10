@@ -205,8 +205,11 @@ export const useWeatherStore = create<WeatherState>()(devtools((set, get) => ({
     }
 
     if (!hasChanges) {
-      // Readings are identical — only update fetch timestamp, no Map mutation
-      set({ lastFetchTime: new Date() }, undefined, 'updateReadings/noChange');
+      // Readings are identical — only update fetch timestamp, no Map mutation.
+      // The sources answered and said the same as the saved copy: the copy is confirmed, so it is
+      // no longer «saved data after a failed update». Without this a second visit within minutes
+      // kept saying the update had failed when it had not.
+      set({ lastFetchTime: new Date(), isUsingCachedData: false }, undefined, 'updateReadings/noChange');
       return;
     }
 
