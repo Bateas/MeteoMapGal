@@ -29,6 +29,7 @@ const ConditionsTicker = lazy(() => import('../common/ConditionsTicker').then(m 
 const ForecastPanel = lazy(() => import('../charts/ForecastPanel').then(m => ({ default: m.ForecastPanel })));
 import { SourceStatusBanner } from '../common/SourceStatusBanner';
 import { PwaInstallBanner } from '../common/PwaInstallBanner';
+import { MoveNotice } from '../common/MoveNotice';
 import { NewVersionBanner } from '../common/NewVersionBanner';
 import { SimulationBanner } from '../common/SimulationBanner';
 import { useThemeStore } from '../../store/themeStore';
@@ -441,6 +442,7 @@ export function AppShell() {
       {!isMobile && (
         <div className="fixed bottom-16 left-2 right-2 sm:left-auto sm:right-4 sm:bottom-4 sm:w-80 z-50 flex flex-col gap-2 pointer-events-none">
           <NewVersionBanner />
+          <MoveNotice />
           <PwaInstallBanner />
         </div>
       )}

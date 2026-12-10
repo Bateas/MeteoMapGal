@@ -8,8 +8,8 @@ import type http from 'node:http';
 import { json, error, allowedOrigins, parseLimit, readCapped, BodyTooLarge } from './httpHelpers';
 
 describe('allowedOrigins', () => {
-  it('production accepts only the site itself', () => {
-    expect([...allowedOrigins('production')]).toEqual(['https://meteomapgal.navia3d.com']);
+  it('production accepts only the addresses that serve the site, and no local one', () => {
+    expect([...allowedOrigins('production')]).toEqual(['https://meteomapgal.navia3d.com', 'https://meteomapgal.com']);
   });
 
   it('development also accepts the local Vite server', () => {

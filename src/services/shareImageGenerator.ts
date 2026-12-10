@@ -19,6 +19,7 @@
 
 import type { SpotScore, SpotVerdict } from './spotScoringEngine';
 import type { SailingSpot } from '../config/spots';
+import { HOME_ORIGIN, HOME_HOST } from '../config/site';
 import { hexOf, windToneOver, displayVerdict, displayWindKt, isDirVariable, verdictLabel, gateWaveText, gateWaveWhere, verdictDoubtText, isGusty, GUSTY_LABEL } from '../config/verdictStyles';
 
 // ── Data shape ──────────────────────────────────────────────
@@ -227,7 +228,7 @@ export function renderShareCanvas(canvas: HTMLCanvasElement, data: ShareCardData
   // sees the image (even forwarded screenshot) knows where it points.
   ctx.font = '500 22px "DM Sans", system-ui, sans-serif';
   ctx.fillStyle = '#7dd3fc';
-  const linkUrl = `meteomapgal.navia3d.com/?sector=${data.sectorId}&spot=${data.spotId}`;
+  const linkUrl = `${HOME_HOST}/?sector=${data.sectorId}&spot=${data.spotId}`;
   ctx.fillText(fitText(ctx, linkUrl, CARD_W - PAD * 2 - 240), PAD, CARD_H - 56);
 
   // Timestamp bottom-right (smaller, muted)
@@ -335,7 +336,7 @@ export function buildShareUrl(data: Pick<ShareCardData, 'sectorId' | 'spotId'>):
   const params = new URLSearchParams();
   params.set('sector', data.sectorId);
   params.set('spot', data.spotId);
-  return `https://meteomapgal.navia3d.com/?${params.toString()}`;
+  return `${HOME_ORIGIN}/?${params.toString()}`;
 }
 
 export function buildShareText(data: ShareCardData): string {

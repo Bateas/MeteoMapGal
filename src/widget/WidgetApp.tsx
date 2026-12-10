@@ -26,6 +26,7 @@ import { displayVerdict, displayWindDir, displayWindKt, verdictLabel, hexOf, win
 import { SECTORS, isCoastalSector } from '../config/sectors';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { loadWidgetInputs } from './widgetData';
+import { HOME_ORIGIN } from '../config/site';
 
 // ── URL params ──────────────────────────────────────
 const params = new URLSearchParams(window.location.search);
@@ -277,7 +278,7 @@ function WidgetFooter() {
       borderTop: `1px solid ${isDark ? 'rgba(51,65,85,0.5)' : 'rgba(226,232,240,0.8)'}`,
     }}>
       <a
-        href="https://meteomapgal.navia3d.com"
+        href={HOME_ORIGIN}
         target="_blank"
         rel="noopener noreferrer"
         style={{ fontSize: '9px', color: linkColor, textDecoration: 'none', fontWeight: 600 }}

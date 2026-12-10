@@ -210,6 +210,16 @@ export async function unsubscribeSpot(spotId: string): Promise<'off'> {
   return 'off';
 }
 
+/**
+ * Switches every spot's notifications off on this device and on the server. For leaving an address for good:
+ * the subscription belongs to the address, and one left behind would keep sending.
+ */
+export async function unsubscribeAllSpots(): Promise<void> {
+  for (const spotId of getSubscribedSpots()) {
+    try { await unsubscribeSpot(spotId); } catch { /* the next one may still work */ }
+  }
+}
+
 /** Ask the backend to fire a test notification at the current subscription. */
 export async function sendTestPush(): Promise<boolean> {
   try {

@@ -1,3 +1,5 @@
+// First on purpose: settings that arrive with a change of address must be saved before any store loads.
+import './services/originMoveBoot'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

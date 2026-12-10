@@ -63,6 +63,7 @@ import { WebcamPopup } from './WebcamPopup';
 import { useWebcamStore } from '../../store/webcamStore';
 import { getWebcamsForSector } from '../../config/webcams';
 import { PwaInstallBanner } from '../common/PwaInstallBanner';
+import { MoveNotice } from '../common/MoveNotice';
 import { NewVersionBanner } from '../common/NewVersionBanner';
 import { TERRARIUM_TILE_URL } from '../../api/demElevation';
 import { MAP_LOCALE } from '../../config/mapLocale';
@@ -621,6 +622,7 @@ export function WeatherMap() {
               sheet; in this column an open sheet covers them instead. */}
           <div className="w-full flex flex-col gap-2">
             <NewVersionBanner />
+            <MoveNotice />
             <PwaInstallBanner />
           </div>
           <div className="pointer-events-auto w-full flex justify-center">

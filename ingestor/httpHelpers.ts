@@ -1,12 +1,13 @@
 import type http from 'node:http';
 import { log } from './logger.js';
+import { SITE_ORIGINS } from '../src/config/site.js';
 
 // CORS: allow frontend origins. The local Vite ones only outside production
 // (the units set NODE_ENV=production): there they would let any page served on a
 // visitor's own machine call the API, and send it data, with that visitor's browser.
 export function allowedOrigins(nodeEnv: string | undefined): Set<string> {
   return new Set([
-    'https://meteomapgal.navia3d.com', // Production
+    ...SITE_ORIGINS,                   // Production: every address that serves the app (src/config/site.ts)
     ...(nodeEnv === 'production' ? [] : [
       'http://localhost:5173',         // Vite dev
       'http://localhost:4173',         // Vite preview

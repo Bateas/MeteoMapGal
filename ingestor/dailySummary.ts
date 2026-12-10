@@ -28,6 +28,7 @@ import { getAllForecasts } from './forecastFetcher.js';
 import { getSpotsForSector } from '../src/config/spots.js';
 import { assessSynopticRegime, upperWindAt, type UpperAirLevel } from '../src/services/synopticRegime.js';
 import type { HourlyForecast } from '../src/types/forecast.js';
+import { HOME_HOST } from '../src/config/site.js';
 
 // ── Config ──────────────────────────────────────────
 
@@ -456,7 +457,7 @@ export function buildMessage(sectors: (SectorSummary | null)[], now: Date): stri
     msg += BUOY_CREDIT + '\n';
   }
 
-  msg += '_meteomapgal.navia3d.com_';
+  msg += `_${HOME_HOST}_`;
   return msg;
 }
 
