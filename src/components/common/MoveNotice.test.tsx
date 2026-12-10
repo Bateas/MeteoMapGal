@@ -4,8 +4,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { MoveNotice } from './MoveNotice';
-import { moveCard } from '../../services/moveCard';
-import { HOME_ORIGIN, MOVE_TARGET_ORIGIN, SITE_ORIGINS } from '../../config/site';
+import { MOVE_TARGET_ORIGIN, moveCard } from '../../services/moveCard';
+import { HOME_ORIGIN, SITE_ORIGINS } from '../../config/site';
 import { MOVED_APP_KEY, MOVED_IN_KEY, MOVED_IN_EMPTY, MOVED_OUT_KEY } from '../../services/originMove';
 
 const none = () => null;

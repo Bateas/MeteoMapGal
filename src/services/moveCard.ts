@@ -5,6 +5,13 @@
 import { HOME_ORIGIN, isSiteOrigin } from '../config/site';
 import { MOVED_IN_KEY, MOVED_IN_EMPTY, MOVED_IN_KEPT, MOVED_OUT_KEY } from './originMove';
 
+/**
+ * The address the app is moving to. Only the previews of the notice (`?mudanza=`) read it, so that before the
+ * switch they name the address people will be sent to and not the one they are already on. After the switch it
+ * is HOME_ORIGIN. It lives here and not in config/site.ts because only the web needs it.
+ */
+export const MOVE_TARGET_ORIGIN: string = 'https://meteomapgal.com';
+
 export type MoveCard = 'leave' | 'left' | 'arrived' | 'arrived-empty' | 'arrived-kept';
 
 const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };

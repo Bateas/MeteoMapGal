@@ -16,9 +16,9 @@
  * `-app` (`salir-app`) shows the wording for an installed app.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { HOME_ORIGIN, MOVE_TARGET_ORIGIN } from '../../config/site';
+import { HOME_ORIGIN } from '../../config/site';
 import { MOVED_APP_KEY, MOVED_IN_KEY, MOVED_OUT_KEY, packMove, moveUrl } from '../../services/originMove';
-import { moveCard, previewsInstalledApp, type MoveCard } from '../../services/moveCard';
+import { MOVE_TARGET_ORIGIN, moveCard, previewsInstalledApp, type MoveCard } from '../../services/moveCard';
 import { isInstalledApp } from '../../services/installedApp';
 import { getSubscribedSpots, unsubscribeAllSpots } from '../../api/pushClient';
 
