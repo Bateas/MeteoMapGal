@@ -1,6 +1,6 @@
 /**
  * Sends a field report (see services/fieldReport.ts) and remembers, per device, what the
- * popup needs: the personal observer code from a `?obs=` link, and when each spot was last
+ * popup needs: the personal observer code from a `#obs=` link, and when each spot was last
  * reported so the same person cannot fire ten reports in a row.
  * Storage can be missing (private window, blocked site data): every access is guarded and
  * the box still works, it just forgets.
@@ -18,17 +18,25 @@ function write(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { /* storage blocked: forget */ }
 }
 
+const HASH_PREFIX = '#obs=';
+
 /**
- * Run once at start-up: a `?obs=` link saves its code on this device and the code leaves the
+ * Run once at start-up: a personal link saves its code on this device and the code leaves the
  * address bar, so a copied URL does not hand someone else the personal link. Before 16-oct the
  * code was only saved when a report was sent: opened from the home-screen icon, it was lost.
+ * The link carries the code after the «#» (`/#obs=…`): that part of an address is never sent to
+ * a server, so the code stays out of every access log. The older `?obs=` form is still read, for
+ * the links already handed out; if both come, the «#» one counts.
  * Returns true when a new code was saved (the greeting says hello once).
  */
 export function captureObserverCodeFromUrl(): boolean {
   try {
     const url = new URL(window.location.href);
-    const fromUrl = url.searchParams.get('obs')?.toLowerCase() ?? null;
-    if (!url.searchParams.has('obs')) return false;
+    const inHash = url.hash.toLowerCase().startsWith(HASH_PREFIX);
+    if (!inHash && !url.searchParams.has('obs')) return false;
+    const raw = inHash ? url.hash.slice(HASH_PREFIX.length).split('&')[0] : url.searchParams.get('obs');
+    const fromUrl = raw ? raw.toLowerCase() : null;
+    if (inHash) url.hash = '';
     url.searchParams.delete('obs');
     window.history.replaceState(window.history.state, '', url.toString());
     if (!fromUrl || !OBSERVER_CODE_RE.test(fromUrl)) return false;
@@ -63,7 +71,7 @@ export function currentObserverCode(): string | null {
 
 /** A code typed by hand (an iPhone home-screen app does not share storage with Safari). */
 export function saveObserverCode(raw: string): boolean {
-  const code = raw.trim().toLowerCase().replace(/^.*[?&]obs=/, '').replace(/[^a-z0-9].*$/, '');
+  const code = raw.trim().toLowerCase().replace(/^.*[?&#]obs=/, '').replace(/[^a-z0-9].*$/, '');
   if (!OBSERVER_CODE_RE.test(code)) return false;
   write(OBSERVER_KEY, code);
   observerPromise = null;

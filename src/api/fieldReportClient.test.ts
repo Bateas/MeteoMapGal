@@ -45,8 +45,39 @@ describe('observer code on this device', () => {
     expect(currentObserverCode()).toBeNull();
   });
 
+  it('the link carries the code after the #, where no server sees it, and the # leaves the address bar', () => {
+    window.history.replaceState(null, '', `/?sector=rias#obs=${CODE}`);
+    expect(captureObserverCodeFromUrl()).toBe(true);
+    expect(currentObserverCode()).toBe(CODE);
+    expect(window.location.search).toBe('?sector=rias');
+    expect(window.location.hash).toBe('');
+    expect(takeObserverGreeting()).toBe(true);
+  });
+
+  it('with a code in both places the one after the # counts, and both leave the address bar', () => {
+    const OTHER = 'zzzzzzzz23456k';
+    window.history.replaceState(null, '', `/?obs=${OTHER}#obs=${CODE.toUpperCase()}&x=1`);
+    expect(captureObserverCodeFromUrl()).toBe(true);
+    expect(currentObserverCode()).toBe(CODE);
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('');
+  });
+
+  it('a malformed code after the # leaves the address bar too, and another # is left alone', () => {
+    window.history.replaceState(null, '', '/#obs=../../x');
+    expect(captureObserverCodeFromUrl()).toBe(false);
+    expect(window.location.hash).toBe('');
+    expect(currentObserverCode()).toBeNull();
+    window.history.replaceState(null, '', '/#mapa');
+    expect(captureObserverCodeFromUrl()).toBe(false);
+    expect(window.location.hash).toBe('#mapa');
+  });
+
   it('typed by hand: the code or the whole link', () => {
     expect(saveObserverCode(`https://meteomapgal.com/?obs=${CODE.toUpperCase()}`)).toBe(true);
+    expect(currentObserverCode()).toBe(CODE);
+    localStorage.clear();
+    expect(saveObserverCode(`https://meteomapgal.com/#obs=${CODE}`)).toBe(true);
     expect(currentObserverCode()).toBe(CODE);
     expect(saveObserverCode('no vale')).toBe(false);
   });

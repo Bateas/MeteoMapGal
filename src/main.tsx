@@ -31,7 +31,7 @@ try {
 }
 
 installIdleAnimations()
-// A personal observer link (?obs=) is saved now and taken out of the address bar.
+// A personal observer link (#obs=) is saved now and taken out of the address bar.
 captureObserverCodeFromUrl()
 
 createRoot(document.getElementById('root')!).render(
