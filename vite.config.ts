@@ -104,7 +104,7 @@ export default defineConfig(({ mode }) => {
         secure: true,
       },
       '/api/v1': {
-        // Dev: point to production via env var DEV_API_TARGET (e.g. https://meteomapgal.navia3d.com)
+        // Dev: point to production via env var DEV_API_TARGET (e.g. https://meteomapgal.com)
         // or local ingestor http://APP_HOST:3001. Defaults to placeholder for security.
         target: env.DEV_API_TARGET || 'http://REDACTED_APP_HOST:3001',
         changeOrigin: true,

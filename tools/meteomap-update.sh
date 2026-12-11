@@ -339,4 +339,4 @@ if [ -f "$OLD_ENV" ]; then
 fi
 
 echo "✅ Deploy complete: $OLD_VERSION → $NEW_VERSION"
-echo "   Frontend hash: $(curl -s https://meteomapgal.navia3d.com/ 2>/dev/null | grep -oE 'main-[A-Za-z0-9_-]+\.js' || echo 'check manually')"
+echo "   Frontend hash: $(curl -s https://meteomapgal.com/ 2>/dev/null | grep -oE 'main-[A-Za-z0-9_-]+\.js' || echo 'check manually')"

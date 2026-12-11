@@ -7,6 +7,7 @@
  * that drive the card content.
  */
 import { describe, it, expect } from 'vitest';
+import { HOME_HOST } from '../config/site';
 import {
   buildShareData,
   buildShareFilename,
@@ -151,7 +152,7 @@ describe('buildShareText', () => {
     expect(text).toContain('Cesantes');
     expect(text).toContain('Navegable');
     expect(text).toContain('12 kt');
-    expect(text).toContain('meteomapgal.navia3d.com');
+    expect(text).toContain(HOME_HOST);
   });
 
   it('includes deep-link with sector + spot params', () => {

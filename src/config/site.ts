@@ -10,7 +10,7 @@
  */
 export const SITE_ORIGINS = ['https://meteomapgal.navia3d.com', 'https://meteomapgal.com'] as const;
 
-export const HOME_ORIGIN: string = 'https://meteomapgal.navia3d.com';
+export const HOME_ORIGIN: string = 'https://meteomapgal.com';
 
 /** The address without the scheme, for places that print it. */
 export const HOME_HOST: string = new URL(HOME_ORIGIN).host;

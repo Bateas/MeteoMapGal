@@ -9,7 +9,7 @@
  *   ?compact=true        — single-row minimal mode
  *
  * Embed:
- *   <iframe src="https://meteomapgal.navia3d.com/widget.html?spot=cesantes"
+ *   <iframe src="https://meteomapgal.com/widget.html?spot=cesantes"
  *     width="320" height="180" frameborder="0"></iframe>
  *
  * It scores spots with the map's own engine and shows them with the map's own rules

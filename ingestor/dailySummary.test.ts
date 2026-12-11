@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { log } from './logger';
+import { HOME_HOST } from '../src/config/site';
 import { checkAndSendDailySummary, seedDailySummary,
   summarizeDayOutlook, spotsFavoredByDir, formatOutlook,
   summarizeDayHazard, formatHazard, nearestStrikeKm,
@@ -304,7 +305,7 @@ describe('buildMessage', () => {
   it('names Puertos del Estado and its portal when it shows buoy data (1-oct)', () => {
     const msg = buildMessage([sector({ maxWaveHeight: 1.2, maxWaveStation: 'Cabo Silleiro', waterTemp: 17 })], NOW);
     expect(msg).toContain('Puertos del Estado (portus.puertos.es)');
-    expect(msg.indexOf('Puertos del Estado')).toBeLessThan(msg.indexOf('meteomapgal.navia3d.com'));
+    expect(msg.indexOf('Puertos del Estado')).toBeLessThan(msg.indexOf(HOME_HOST));
   });
 
   it('no buoy credit when no buoy data is shown', () => {
