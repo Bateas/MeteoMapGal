@@ -118,6 +118,19 @@ describe('SpotReportBox with a personal observer code', () => {
     expect(JSON.parse((sent[1] as { body: string }).body)).toMatchObject({ windVsApp: 1, ktRange: 3, observerCode: 'abcdefgh23456k' });
   });
 
+  it('a request of the moment reaches observers only (terral mornings)', async () => {
+    vi.stubGlobal('fetch', route(null));
+    const { unmount } = render(<SpotReportBox spotId="bocana" shownWindKt={5} shownVerdict="calm" askNow="Hay terral en la ría." />);
+    expect(screen.queryByText('Hay terral en la ría.')).toBeNull();
+    unmount();
+    __clearObserverCacheForTests();
+    localStorage.setItem('mmg-observer', 'abcdefgh23456k');
+    vi.stubGlobal('fetch', route('Ana'));
+    render(<SpotReportBox spotId="bocana" shownWindKt={5} shownVerdict="calm" askNow="Hay terral en la ría." />);
+    await waitFor(() => expect(screen.getByText('Observador: Ana')).toBeTruthy());
+    expect(screen.getByText('Hay terral en la ría.')).toBeTruthy();
+  });
+
   it('anonymous: no knots question and no knots sent; the code can be typed in', async () => {
     const fetchMock = route('Luis');
     vi.stubGlobal('fetch', fetchMock);

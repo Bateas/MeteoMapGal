@@ -26,6 +26,8 @@ interface Props {
   spotId: string;
   shownWindKt: number | null;
   shownVerdict: SpotVerdict;
+  /** A request for this moment (services/terralAsk.ts), shown to observers only: they are the ones who give knots. */
+  askNow?: string | null;
 }
 
 // «Más viento», not «Más»: on 15-oct «Menos» was tapped meaning «the app says less».
@@ -167,7 +169,7 @@ function CodeEntry({ onSaved }: { onSaved: () => Promise<ObserverInfo | null> })
   );
 }
 
-export function SpotReportBox({ spotId, shownWindKt, shownVerdict }: Props) {
+export function SpotReportBox({ spotId, shownWindKt, shownVerdict, askNow = null }: Props) {
   const [wind, setWind] = useState<WindVsApp | null>(null);
   const [water, setWater] = useState<WaterState | null>(null);
   const [dir, setDir] = useState<DirSeen | null>(null);
@@ -256,6 +258,7 @@ export function SpotReportBox({ spotId, shownWindKt, shownVerdict }: Props) {
           </div>
         </div>
       )}
+      {observer && askNow && <p className="gf-strong">{askNow}</p>}
       <p>
         {observer ? '' : 'Solo si ves el agua. '}El viento real frente a {shownWindKt != null ? `los ${Math.round(shownWindKt)} kt` : 'lo que dice la app'}:
       </p>

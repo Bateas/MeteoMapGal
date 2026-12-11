@@ -18,6 +18,7 @@ import type { SailingSpot } from '../../config/spots';
 import { isBeachSpot } from '../../config/spots';
 import { displayWindKt, displayWindDir, displayVerdict as renderedVerdict, gateWaveText, gateWaveWhere, surfTone, verdictDoubtText, isGusty, GUSTY_LABEL, VERDICT_LINE, windToneOver, fillOf, lineOf } from '../../config/verdictStyles';
 import { SpotReportBox } from '../spot/SpotReportBox';
+import { TERRAL_NOTE, terralAskFor } from '../../services/terralAsk';
 import { fetchRecentReports } from '../../api/fieldReportClient';
 import type { RecentReportSummary } from '../../services/fieldReport';
 import { canalizationBand } from '../../services/cesantesCanalizationDetector';
@@ -86,6 +87,8 @@ interface SpotPopupProps {
 
 export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: SpotPopupProps) {
   const storeScore = useSpotStore((s) => s.scores.get(spot.id));
+  // Terral is detected on the Bocana spot and reaches Cesantes and the mouth too (services/terralAsk.ts).
+  const terralNow = useSpotStore((s) => s.scores.get('bocana')?.bocana?.active === true);
   const score = propScore !== undefined ? propScore : storeScore;
   const selectSpot = useSpotStore((s) => s.selectSpot);
   const favoriteSpotId = useSpotStore((s) => s.favoriteSpotId);
@@ -593,6 +596,8 @@ export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: Spo
             );
           })()}
 
+          {spot.id === 'bocana' && terralNow && <Note icon="wind" tone="riesgo">{TERRAL_NOTE}</Note>}
+
           {viracion?.confidence === 'high' && <Note icon="wind" tone="riesgo">{viracion.description}</Note>}
 
           {/* Shown in BOTH modes on purpose: the casual user has the fewest tools to doubt the number, so
@@ -839,7 +844,7 @@ export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: Spo
             while provisional: there is no figure to compare yet. shownWindKt is the figure the head really shows. */}
         {!simpleMode && !isSurf && score && !score.provisional && (
           <FichaGroup title="¿Estás aquí ahora?">
-            <SpotReportBox spotId={spot.id} shownWindKt={displayWindKt(score)} shownVerdict={renderedVerdict(score)} />
+            <SpotReportBox spotId={spot.id} shownWindKt={displayWindKt(score)} shownVerdict={renderedVerdict(score)} askNow={terralAskFor(spot.id, terralNow)} />
           </FichaGroup>
         )}
         {/* Per-spot opt-in for the lightning pushes, the only thing that ever pushes. Hides itself when the
