@@ -104,6 +104,9 @@ export function alertResult(pipeline: SpotResult, score: SpotScore | undefined):
   // Since v2.196.0 the canalization never lifts the figure (a «posible brisa» band on the card):
   // boosted_by now marks the cycles where that band was offered, so the alert is the measured wind.
   const channeling = score.channelingPossibleKt != null && score.channeling?.active ? score.channeling : null;
+  // The terral detector names the terral and adds nothing since v2.202.3, but whether it was on is what
+  // its exam needs: until 11-dic-2026 this row dropped it and nobody could tell (terral review of 11-dic-2026, A).
+  const terral = !channeling && score.bocana?.active ? score.bocana : null;
   return {
     ...pipeline,
     verdict: e.verdict as Verdict,
@@ -111,8 +114,8 @@ export function alertResult(pipeline: SpotResult, score: SpotScore | undefined):
     avgDir: score.wind?.dirDeg ?? pipeline.avgDir,
     stationCount: score.wind?.stationCount ?? pipeline.stationCount,
     rawWindKt: score.wind ? Math.round(score.wind.avgSpeedKt * 10) / 10 : undefined,
-    boostedBy: channeling ? 'cesantes-canalization' : null,
-    boostConfidence: channeling ? channeling.confidence : undefined,
+    boostedBy: channeling ? 'cesantes-canalization' : terral ? 'bocana-terral' : null,
+    boostConfidence: channeling ? channeling.confidence : terral ? terral.confidence : undefined,
     hardGate: gateReason(score),
   };
 }

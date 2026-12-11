@@ -1205,7 +1205,10 @@ describe('Bocana terral in the engine — a measured figure, nothing added', () 
 
   it('a strong Marin does not lift the figure over the consensus', () => {
     const s = score(5, 15);
-    expect(s.summary).toMatch(/boya de Marín/);
+    // Marín names the terral, never its figure: it is another ría (terral review of 11-dic-2026, B)
+    expect(s.summary).toMatch(/lo confirma Marín, otra ría/);
+    expect(s.summary).not.toMatch(/boya de Marín/);
+    expect(s.bocana).toMatchObject({ active: true });
     expect(s.effectiveWindKt!).toBeLessThanOrEqual(Math.max(s.wind!.avgSpeedKt, 5));
   });
 });

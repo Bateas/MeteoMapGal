@@ -9,7 +9,7 @@
  *   - Killed by clouds/rain (no solar motor)
  *
  * Pattern: overnight cooling → cold land air drains toward warmer sea
- *          → E/NE wind on water surface 6-11 AM
+ *          → E/NE wind on water surface, from before sunrise to mid-morning
  *          → stops when sun heats land (reverses to sea breeze)
  *
  * Open-Meteo Archive does NOT capture bocana (10km grid too coarse).
@@ -23,7 +23,7 @@
  */
 
 import type { BuoyReading } from '../api/buoyClient';
-import { sunHour } from './localTime';
+import { solarElevationDeg } from './solarUtils';
 
 // ── Types ────────────────────────────────────────────
 
@@ -46,9 +46,30 @@ export interface BocanaSignal {
 
 // ── Constants ────────────────────────────────────────
 
-/** Bocana only happens in the morning (solar hours) */
-const BOCANA_START_HOUR = 6;
-const BOCANA_END_HOUR = 11;
+/**
+ * The terral is a morning wind: from 3 h before sunrise to 3 h after it, by the real sunrise of each day.
+ * Until 11-dic-2026 it was 6-11 h of summer time all year, so in December it ran from 5 h to 10 h and the
+ * cloud rule below read the dark before sunrise as cloud (terral review of 11-dic-2026, B).
+ */
+const WINDOW_BEFORE_SUNRISE_MS = 3 * 3_600_000;
+const WINDOW_AFTER_SUNRISE_MS = 3 * 3_600_000;
+/** No sun only means cloud once the sun has been up this long. */
+const CLOUD_RULE_AFTER_SUNRISE_MS = 3_600_000;
+/** Where the sun is measured from: the middle of the Ría de Vigo. */
+const RIA_LAT = 42.24;
+const RIA_LON = -8.72;
+
+/**
+ * Sunrise in the Ría de Vigo on the UTC day of `at` (upper limb at the horizon, refraction included).
+ * In Galicia the sun rises between about 05:00 and 08:10 UTC all year, so the search stays inside that day.
+ */
+export function riaSunriseMs(at: number): number {
+  const day = Math.floor(at / 86_400_000) * 86_400_000;
+  for (let t = day + 3 * 3_600_000; t <= day + 11 * 3_600_000; t += 60_000) {
+    if (solarElevationDeg(t, RIA_LAT, RIA_LON) >= -0.833) return t;
+  }
+  return day + 7 * 3_600_000;
+}
 
 /** Rande buoy station ID (has humidity/temp, no wind) */
 const RANDE_ID = 1251;
@@ -86,22 +107,22 @@ const MIN_SOLAR_RAD = 100; // W/m² (early morning value, lower than midday)
  *
  * @param buoys - All available buoy readings
  * @param solarRad - Current solar radiation from nearest station (W/m²), null if unavailable
- * @param hour - Current hour (0-23), defaults to now
+ * @param at - The instant (ms), defaults to now
  * @returns BocanaSignal with detection result
  */
 export function detectBocana(
   buoys: BuoyReading[],
   solarRad: number | null = null,
-  hour?: number,
+  at: number = Date.now(),
 ): BocanaSignal {
-  const currentHour = hour ?? sunHour();
+  const sunrise = riaSunriseMs(at);
   const noSignal: BocanaSignal = {
     active: false, confidence: 0, localBuoyKt: null,
     signal: null, deltaT: null, buoyWindKt: null, buoyDir: null,
   };
 
-  // ── Time gate: only 6-11 AM ────────────────────────
-  if (currentHour < BOCANA_START_HOUR || currentHour > BOCANA_END_HOUR) {
+  // ── Time gate: around sunrise ──────────────────────
+  if (at < sunrise - WINDOW_BEFORE_SUNRISE_MS || at > sunrise + WINDOW_AFTER_SUNRISE_MS) {
     return noSignal;
   }
 
@@ -140,7 +161,7 @@ export function detectBocana(
 
     if (
       isBocanaDir && b.stationId === LOCAL_BUOY_ID
-      && Date.now() - new Date(b.timestamp).getTime() <= LOCAL_BUOY_MAX_AGE_MIN * 60_000
+      && at - new Date(b.timestamp).getTime() <= LOCAL_BUOY_MAX_AGE_MIN * 60_000
     ) {
       localBuoyKt = b.windSpeed * 1.94384;
     }
@@ -177,8 +198,8 @@ export function detectBocana(
   if (solarRad != null) {
     if (solarRad >= MIN_SOLAR_RAD) {
       confidence += 15; // Clear sky confirmed
-    } else if (solarRad < 50 && currentHour >= 8) {
-      // Cloudy after 8AM = no thermal motor
+    } else if (solarRad < 50 && at >= sunrise + CLOUD_RULE_AFTER_SUNRISE_MS) {
+      // No sun an hour after sunrise = cloud, no thermal motor. Before that it is only the dark.
       confidence = Math.min(confidence, 30);
     }
   } else {
@@ -195,9 +216,14 @@ export function detectBocana(
 
   // ── Build signal description ───────────────────────
   const dirStr = bestBuoyDir != null ? `${Math.round(bestBuoyDir)}°` : 'E/NE';
-  const signal = buoyConfirmed
-    ? `Terral ${dirStr} detectado (${Math.round(buoyKt)}kt en boya de ${WIND_BUOY_NAMES[bestBuoyId ?? 0] ?? 'la ría'}, ΔT ${deltaT.toFixed(1)}°C)`
-    : `Terral probable (ΔT ${deltaT.toFixed(1)}°C, hum ${humidity ?? '?'}%)`;
+  // Only the buoy on this water gives a figure: Marín is another ría and, with terral, measures about
+  // twice what blows here, so the card would read «CALMA 5 kt · 11 kt en boya de Marín».
+  const confirmedHere = bestBuoyId === LOCAL_BUOY_ID;
+  const signal = !buoyConfirmed
+    ? `Terral probable (ΔT ${deltaT.toFixed(1)}°C, hum ${humidity ?? '?'}%)`
+    : confirmedHere
+      ? `Terral ${dirStr} detectado (${Math.round(buoyKt)}kt en boya de ${WIND_BUOY_NAMES[LOCAL_BUOY_ID]}, ΔT ${deltaT.toFixed(1)}°C)`
+      : `Terral ${dirStr} detectado (lo confirma ${WIND_BUOY_NAMES[bestBuoyId ?? 0] ?? 'otra boya'}, otra ría; ΔT ${deltaT.toFixed(1)}°C)`;
 
   return {
     active: true,

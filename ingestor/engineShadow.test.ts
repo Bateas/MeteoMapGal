@@ -103,6 +103,16 @@ describe('alertResult', () => {
     expect(alertResult({ ...pipeline, boostedBy: 'bocana-terral' } as SpotResult, engine()).boostedBy).toBeNull();
   });
 
+  // Until 11-dic the row dropped the terral detector and nobody could tell whether it had fired (terral review of 11-dic-2026, A).
+  it('keeps whether the terral detector was on, with its confidence, and nothing when it was off', () => {
+    expect(alertResult(pipeline, engine({ bocana: { active: true, confidence: 62 } })))
+      .toMatchObject({ boostedBy: 'bocana-terral', boostConfidence: 62 });
+    expect(alertResult(pipeline, engine({ bocana: { active: false, confidence: 30 } })).boostedBy).toBeNull();
+    // The canalization, when offered, is the one named
+    const both = alertResult(pipeline, engine({ channeling: { active: true, confidence: 70 }, channelingPossibleKt: 13, bocana: { active: true, confidence: 62 } }));
+    expect(both).toMatchObject({ boostedBy: 'cesantes-canalization', boostConfidence: 70 });
+  });
+
   it('carries the hard gate, naming the buoy when it is the sea state (15-oct: «Vao FUERTE 4kt» with no reason)', () => {
     const waves = alertResult(pipeline, engine({ verdict: 'strong', hardGateTriggered: 'Oleaje 3.4m > 3m', waves: { sourceBuoy: 'Cabo Silleiro' } }));
     expect(waves.hardGate).toBe('Oleaje 3.4m > 3m (Cabo Silleiro, mar abierto)');

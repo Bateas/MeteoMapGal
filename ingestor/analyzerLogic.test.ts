@@ -22,6 +22,9 @@ import {
   stepOpportunityRise,
   holdsRiseOnFrozenSource,
   MG_FROZEN_MIN,
+  mgIsDown,
+  nextMgReference,
+  MG_REFERENCE_POLLS,
   OPPORTUNITY_CONFIRM_CYCLES,
   type RiseState,
   type Verdict,
@@ -1358,7 +1361,7 @@ describe('stepOpportunityRise — a rise is announced only once it has held (29-
 });
 
 describe('holdsRiseOnFrozenSource — a figure moved by a missing source invites nobody (3-nov)', () => {
-  const frozen = MG_FROZEN_MIN + 10;
+  const frozen = true;
 
   it('Cesantes 3-nov: 4 of 8 stations with MeteoGalicia frozen waits', () => {
     expect(holdsRiseOnFrozenSource(frozen, 4, 8, 'good')).toBe(true);
@@ -1369,7 +1372,7 @@ describe('holdsRiseOnFrozenSource — a figure moved by a missing source invites
   });
 
   it('with MeteoGalicia fresh, the same drop is not its doing', () => {
-    expect(holdsRiseOnFrozenSource(MG_FROZEN_MIN - 1, 4, 8, 'good')).toBe(false);
+    expect(holdsRiseOnFrozenSource(false, 4, 8, 'good')).toBe(false);
   });
 
   it('a spot that kept its stations does not wait', () => {
@@ -1381,9 +1384,44 @@ describe('holdsRiseOnFrozenSource — a figure moved by a missing source invites
     expect(holdsRiseOnFrozenSource(frozen, 4, 8, 'good', 'Oleaje 3.4m > 3m')).toBe(false);
   });
 
-  it('with no MeteoGalicia record or no count from before, nothing waits', () => {
-    expect(holdsRiseOnFrozenSource(null, 4, 8, 'good')).toBe(false);
+  it('with no count from before, nothing waits', () => {
     expect(holdsRiseOnFrozenSource(frozen, 4, undefined, 'good')).toBe(false);
+  });
+});
+
+describe('mgIsDown — MeteoGalicia down, whole or in part (10-dic, «Cíes: BUENO» with 15 of 157 stations)', () => {
+  const usual = [157, 156, 158, 157, 155, 157];
+
+  it('no new record for 30 min is down, as before', () => {
+    expect(mgIsDown(MG_FROZEN_MIN, 157, usual)).toBe(true);
+    expect(mgIsDown(MG_FROZEN_MIN - 1, 157, usual)).toBe(false);
+  });
+
+  it('10-dic 10:20: the newest record is fresh but only 15 stations have one: down', () => {
+    expect(mgIsDown(5, 15, usual)).toBe(true);
+  });
+
+  it('half or more of the usual is not down: a few stations late are normal', () => {
+    expect(mgIsDown(5, 79, usual)).toBe(false);
+    expect(mgIsDown(5, 140, usual)).toBe(false);
+  });
+
+  it('without an hour of reference only the age decides', () => {
+    expect(mgIsDown(5, 15, [157, 157])).toBe(false);
+    expect(mgIsDown(5, null, usual)).toBe(false);
+    expect(mgIsDown(null, null, [])).toBe(false);
+  });
+
+  it('a poll that was down never enters the reference, so a long outage never becomes the usual', () => {
+    let ref: number[] = [...usual];
+    for (let i = 0; i < 30; i++) {
+      const down = mgIsDown(5, 15, ref);
+      expect(down).toBe(true);
+      ref = nextMgReference(ref, 15, down);
+    }
+    expect(ref).toEqual(usual);
+    expect(nextMgReference(usual, 157, false)).toHaveLength(7);
+    expect(nextMgReference(Array(12).fill(157), 150, false)).toHaveLength(MG_REFERENCE_POLLS);
   });
 });
 

@@ -176,6 +176,9 @@ export interface SpotScore {
    *  band next to the measured wind, never the verdict. A recent field report can cancel it on
    *  the card (canalizationBand). Null or absent = no band. */
   channelingPossibleKt?: number | null;
+  /** The morning terral detector (bocanaDetector.ts) on the spots that run it, as it decided this cycle:
+   *  stored by the server with each score so it can be judged later. Null = it did not run. */
+  bocana?: { active: boolean; confidence: number } | null;
   computedAt: Date;
 }
 
@@ -1181,7 +1184,7 @@ function scoreSpot(
   regimeVeto?: RegimeVeto | null,
   /** Map only: holds the verdict through noise on a threshold line (verdictHold.ts). */
   settle?: (raw: SpotVerdict, effectiveKt: number) => SpotVerdict,
-): { score: number; verdict: SpotVerdict; hardGate: string | null; summary: string; reason?: string; thermalBoosted: boolean; effectiveWindKt: number | null; humiditySignal: string | null; thetaVGradient: number | null; channelingPossibleKt?: number | null } {
+): { score: number; verdict: SpotVerdict; hardGate: string | null; summary: string; reason?: string; thermalBoosted: boolean; effectiveWindKt: number | null; humiditySignal: string | null; thetaVGradient: number | null; channelingPossibleKt?: number | null; bocana?: { active: boolean; confidence: number } | null } {
   // ── Hard gates (instant danger override) ──────────────
   if (wind && spot.hardGates.maxWindKt && wind.avgSpeedKt > spot.hardGates.maxWindKt) {
     return {
@@ -1311,6 +1314,7 @@ function scoreSpot(
   // Validated: 14 days buoy data, 8/13 days Marín NE→SW rotation.
   // Land stations show 0-3kt while buoys show 5-17kt.
   let bocanaSignal: string | null = null;
+  let bocanaState: { active: boolean; confidence: number } | null = null;
   if (spot.bocanaDetection && buoyData && !thermalBoosted) {
     const buoyReadings = buoyData.map(bd => bd.buoy);
     /**
@@ -1330,6 +1334,7 @@ function scoreSpot(
       .sort((a, b) => a.distKm - b.distKm)
       .find(s => s.reading.solarRadiation != null)?.reading.solarRadiation ?? null;
     const bocana = detectBocana(buoyReadings, solarRad);
+    bocanaState = { active: bocana.active, confidence: bocana.confidence };
     if (bocana.active) {
       const figure = bocanaFigureKt(effectiveSpd, bocana);
       if (figure > effectiveSpd) {
@@ -1457,7 +1462,7 @@ function scoreSpot(
   if (bocanaSignal) summary += ' · ' + bocanaSignal;
   const reason = [verdictReason(verdict, effectiveSpd), bocanaSignal].filter(Boolean).join(' ');
 
-  return { score, verdict, hardGate: null, summary, reason, thermalBoosted, effectiveWindKt: Math.round(effectiveSpd * 10) / 10, humiditySignal: precursor.signal ?? bocanaSignal, thetaVGradient: precursor.thetaVGradient, channelingPossibleKt };
+  return { score, verdict, hardGate: null, summary, reason, thermalBoosted, effectiveWindKt: Math.round(effectiveSpd * 10) / 10, humiditySignal: precursor.signal ?? bocanaSignal, thetaVGradient: precursor.thetaVGradient, channelingPossibleKt, bocana: bocanaState };
 }
 
 /**
@@ -2023,7 +2028,9 @@ export function scoreAllSpots(
         }
       : undefined;
     const gustLatch = verdictHold?.states.get(spot.id)?.gustGate;
-    let { score, verdict, hardGate, summary, reason, thermalBoosted, effectiveWindKt, humiditySignal, thetaVGradient, channelingPossibleKt } = scoreSpot(spot, wind, waves, waterTemp, spotThermal, buoyData, stationData, channelingPrediction, rainVeto, regimeVeto, settle);
+    const scored = scoreSpot(spot, wind, waves, waterTemp, spotThermal, buoyData, stationData, channelingPrediction, rainVeto, regimeVeto, settle);
+    let { score, verdict, hardGate, summary, reason, thermalBoosted, effectiveWindKt, humiditySignal, thetaVGradient, channelingPossibleKt } = scored;
+    const bocanaState = scored.bocana;
     let gustGate = verdictHold && hardGate !== null && isGustGate(hardGate)
       ? { hardGate, summary, atMs: verdictHold.nowMs }
       : undefined;
@@ -2190,6 +2197,7 @@ export function scoreAllSpots(
       regimeVeto,
       channeling: channelingPrediction,
       channelingPossibleKt: channelingPossibleKt ?? null,
+      bocana: bocanaState ?? null,
       computedAt,
     });
   }

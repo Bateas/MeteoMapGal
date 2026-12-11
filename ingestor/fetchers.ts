@@ -213,6 +213,18 @@ export function mgNewestAgeMin(nowMs: number): number | null {
   return mgNewestMs == null ? null : Math.round((nowMs - mgNewestMs) / 60_000);
 }
 
+/** A record younger than this counts as fresh: the same 30 min that make the whole source count as frozen. */
+const MG_FRESH_MS = 30 * 60_000;
+/**
+ * How many MeteoGalicia stations had a fresh record at the last poll; null until one. The newest record alone
+ * does not see a partial outage: on 10-dic, from 10:20 to 12:10, 15 of some 157 stations kept answering and
+ * nothing was held (terral review of 11-dic-2026, C).
+ */
+let mgFresh: number | null = null;
+export function mgFreshStations(): number | null {
+  return mgFresh;
+}
+
 async function fetchMeteoGalicia(
   stations: NormalizedStation[]
 ): Promise<NormalizedReading[]> {
@@ -263,6 +275,8 @@ async function fetchMeteoGalicia(
   // the poll can be halved without making the wind late (21-oct audit, finding 10).
   const newestMs = readings.reduce((m, r) => Math.max(m, r.timestamp.getTime()), -Infinity);
   if (Number.isFinite(newestMs)) mgNewestMs = newestMs;
+  const freshFrom = Date.now() - MG_FRESH_MS;
+  mgFresh = readings.filter((r) => r.timestamp.getTime() >= freshFrom).length;
   const newestNote = Number.isFinite(newestMs) ? `, newest ${Math.round((Date.now() - newestMs) / 60_000)} min old` : '';
   log.info(`MeteoGalicia: ${readings.length}/${mgStations.length} readings (${urls.length} request${urls.length === 1 ? '' : 's'}${newestNote})`);
   return readings;

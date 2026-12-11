@@ -38,7 +38,7 @@ import { isGustGate, type SpotScore } from '../src/services/spotScoringEngine.js
 import { scoreWithEngine, findDivergences, describeDivergences, engineView, alertResult } from './engineShadow.js';
 import { noteEngineScores } from './shadowClaims.js';
 import { shownVerdicts, describeShown } from './shownVerdict.js';
-import { mgNewestAgeMin } from './fetchers.js';
+import { mgFreshStations, mgNewestAgeMin } from './fetchers.js';
 import type { PrecipSample } from '../src/services/precipSemantics.js';
 import {
   scoreSpot,
@@ -49,7 +49,8 @@ import {
   opportunityAlertAllowed,
   stepOpportunityRise,
   holdsRiseOnFrozenSource,
-  MG_FROZEN_MIN,
+  mgIsDown,
+  nextMgReference,
   canAlertOnResult,
   isWorthAlerting,
   type SpotDef,
@@ -111,6 +112,9 @@ const SAFETY_SPOTS = safetySpots();
 const riseStates = new Map<string, RiseState>();
 /** Per spot: its station count on the last cycle MeteoGalicia was not frozen (holdsRiseOnFrozenSource). */
 const stationsBeforeFreeze = new Map<string, number>();
+/** MeteoGalicia's usual fresh-station count, from the last hour of polls in which it was not down (mgIsDown). */
+let mgReference: number[] = [];
+let mgWasDown = false;
 let lastForecastRun = 0;
 const FORECAST_INTERVAL_MS = 30 * 60_000; // 30 minutes
 /** Whether spot_scores has the engine shadow columns, as last seen by persistSpotScores.
@@ -481,7 +485,15 @@ export async function runAnalysis(): Promise<void> {
   const boostedSpots: string[] = [];
   const heldSpots: string[] = [];
   const mgAgeMin = mgNewestAgeMin(now);
-  const mgFrozen = mgAgeMin != null && mgAgeMin >= MG_FROZEN_MIN;
+  const mgFresh = mgFreshStations();
+  const mgFrozen = mgIsDown(mgAgeMin, mgFresh, mgReference);
+  if (mgFrozen !== mgWasDown) {
+    log.info(mgFrozen
+      ? `[Analyzer] MeteoGalicia caída: ${mgFresh ?? '?'} estaciones con dato reciente (lo normal, ${mgReference.length ? Math.max(...mgReference) : '?'}), último dato hace ${mgAgeMin ?? '?'} min`
+      : '[Analyzer] MeteoGalicia vuelve');
+    mgWasDown = mgFrozen;
+  }
+  mgReference = nextMgReference(mgReference, mgFresh, mgFrozen);
   for (const spot of SPOTS) {
     const pipelineResult = scoreSpot(spot, readings, buoys, ctx);
     pipelineRows.push(pipelineResult);
@@ -516,7 +528,7 @@ export async function runAnalysis(): Promise<void> {
     // source is back, and a figure that only came from the missing stations is gone by then.
     if (!mgFrozen) stationsBeforeFreeze.set(spot.id, result.stationCount);
     const before = stationsBeforeFreeze.get(spot.id);
-    const held = holdsRiseOnFrozenSource(mgAgeMin, result.stationCount, before, result.verdict, result.hardGate);
+    const held = holdsRiseOnFrozenSource(mgFrozen, result.stationCount, before, result.verdict, result.hardGate);
     if (held) heldSpots.push(`${spot.id} ${result.stationCount}/${before}`);
     const prevRise = riseStates.get(spot.id);
     const step = held
@@ -543,7 +555,7 @@ export async function runAnalysis(): Promise<void> {
   }
 
   if (heldSpots.length > 0) {
-    log.info(`[Analyzer] MeteoGalicia sin dato nuevo hace ${mgAgeMin} min, avisos en espera: ${heldSpots.join(', ')}`);
+    log.info(`[Analyzer] MeteoGalicia caída (${mgFresh ?? '?'} estaciones con dato reciente, último hace ${mgAgeMin} min), avisos en espera: ${heldSpots.join(', ')}`);
   }
 
   // Detector summary log (cycle-level — once per 5min poll instead of per-spot)

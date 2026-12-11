@@ -327,6 +327,32 @@ export const MG_FROZEN_MIN = 30;
 /** Share of the spot's stations from before the freeze at or under which it has lost too many. */
 export const STATIONS_LEFT_RATIO = 0.8;
 
+/** Under this share of its usual fresh stations MeteoGalicia counts as down, although some still answer. */
+export const MG_PARTIAL_RATIO = 0.5;
+/** The usual: the fresh-station counts of the last hour of polls in which it was not down. */
+export const MG_REFERENCE_POLLS = 12;
+
+/**
+ * Whether MeteoGalicia is down: no new record for MG_FROZEN_MIN, or fewer than half of its usual stations
+ * with a fresh one. The second is the partial outage of 10-dic (10:20-12:10, 15 of some 157 stations): Cíes
+ * lost its own station, its figure came from the A Guarda buoy in another terral and «Cíes: BUENO» was sent
+ * at 11:14 with 4-5 kt at Cabo Silleiro. Fewer than 3 polls of reference = only the age decides.
+ */
+export function mgIsDown(ageMin: number | null, freshStations: number | null, reference: readonly number[]): boolean {
+  if (ageMin != null && ageMin >= MG_FROZEN_MIN) return true;
+  if (freshStations == null || reference.length < 3) return false;
+  const sorted = [...reference].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return median > 0 && freshStations < MG_PARTIAL_RATIO * median;
+}
+
+/** The next reference: a poll that was down never enters it, so a long outage does not become the usual. */
+export function nextMgReference(reference: readonly number[], freshStations: number | null, down: boolean): number[] {
+  if (down || freshStations == null) return [...reference];
+  return [...reference, freshStations].slice(-MG_REFERENCE_POLLS);
+}
+
 /**
  * Whether a rise waits because the spot's consensus has just lost MeteoGalicia. Losing it moves
  * the figure with no change of wind: Cesantes 3-nov, 8 stations and 5.1 kt, then 4 stations and
@@ -336,13 +362,13 @@ export const STATIONS_LEFT_RATIO = 0.8;
  * MeteoGalicia's keeps its count and does not wait.
  */
 export function holdsRiseOnFrozenSource(
-  mgAgeMin: number | null,
+  mgDown: boolean,
   stationCount: number,
   countBeforeFreeze: number | undefined,
   verdict: Verdict,
   hardGate?: string | null,
 ): boolean {
-  if (mgAgeMin == null || mgAgeMin < MG_FROZEN_MIN || countBeforeFreeze == null) return false;
+  if (!mgDown || countBeforeFreeze == null) return false;
   if (verdict === 'strong' || hardGate) return false;
   return stationCount <= STATIONS_LEFT_RATIO * countBeforeFreeze;
 }
