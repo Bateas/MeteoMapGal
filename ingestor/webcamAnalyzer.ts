@@ -9,6 +9,8 @@
  */
 
 import { createHash } from 'crypto';
+import { mkdir, readdir, rm, writeFile } from 'fs/promises';
+import { join } from 'path';
 import { log } from './logger.js';
 import { SERVER_USER_AGENT } from '../src/config/serverIdentity.js';
 import { batchUpsertWebcamReadings, getPool } from './db.js';
@@ -37,7 +39,11 @@ async function nearbyWeather(lat: number, lon: number): Promise<NearbyWeather[]>
   }
 }
 import { dispatchVisibilityAlert } from './alertDispatcher.js';
-import { RIAS_WEBCAMS, type WebcamStation } from '../src/config/webcams.js';
+import { RIAS_WEBCAMS, EMBALSE_WEBCAMS, type WebcamStation } from '../src/config/webcams.js';
+
+/** The cameras the model looks at: the Rías and, since 12-dic, the interior ones (DGT, valley fog). */
+const ANALYZED_WEBCAMS: WebcamStation[] = [...RIAS_WEBCAMS, ...EMBALSE_WEBCAMS];
+const SECTOR_OF = new Map(ANALYZED_WEBCAMS.map((w) => [w.id, w.sector] as const));
 import { planFogMessages } from './fogSendPlan.js';
 
 // ── Configuration ────────────────────────────────────
@@ -66,6 +72,7 @@ let visionDisabledLogged = false;
 // stations around it left room for fog last time.
 import { shouldAnalyzeCam } from './webcamScheduler.js';
 import type { WebcamScheduleState } from './webcamScheduler.js';
+import { lightForVision, archiveDue, archivePath, expiredDays } from './webcamArchiveLogic.js';
 
 interface WebcamState extends WebcamScheduleState {
   lastResult: WebcamAnalysisResult | null;
@@ -399,6 +406,45 @@ async function analyzeWebcam(webcam: WebcamStation): Promise<WebcamAnalysisResul
   };
 }
 
+// ── Archive of marked cameras (webcamArchiveLogic.ts) ─────
+// Inside the service's own folder, which the unit lets it write. Never stops the analysis.
+
+const ARCHIVE_DIR = process.env.WEBCAM_ARCHIVE_DIR || 'webcam_archive';
+const lastArchivedAt = new Map<string, number>();
+const lastArchivedImage = new Map<string, string>();
+let lastPruneDay = '';
+
+async function archiveMarkedCameras(): Promise<void> {
+  const now = Date.now();
+  for (const cam of ANALYZED_WEBCAMS) {
+    if (!cam.archive) continue;
+    const state = webcamStates.get(cam.id);
+    const fogLook = state != null && state.gateClosed === false;
+    if (!archiveDue({ archive: cam.archive, at: now, lastAt: lastArchivedAt.get(cam.id), fogLook })) continue;
+    try {
+      const res = await fetch(cam.imageUrl, { signal: AbortSignal.timeout(15_000), headers: { 'User-Agent': SERVER_USER_AGENT } });
+      if (!res.ok) { await res.body?.cancel().catch(() => undefined); continue; }
+      const stamp = res.headers.get('last-modified') ?? '';
+      const body = Buffer.from(await res.arrayBuffer());
+      lastArchivedAt.set(cam.id, now);
+      if (body.length < 5000 || (stamp && lastArchivedImage.get(cam.id) === stamp)) continue;   // placeholder, or the same picture
+      lastArchivedImage.set(cam.id, stamp);
+      const { day, file } = archivePath(now, cam.id);
+      await mkdir(join(ARCHIVE_DIR, day), { recursive: true });
+      await writeFile(join(ARCHIVE_DIR, day, file), body);
+    } catch (err) {
+      log.warn(`[Webcam] Archive ${cam.id} failed: ${(err as Error).message}`);
+    }
+  }
+  const today = archivePath(now, 'x').day;
+  if (today !== lastPruneDay) {
+    lastPruneDay = today;
+    try {
+      for (const old of expiredDays(await readdir(ARCHIVE_DIR), today)) await rm(join(ARCHIVE_DIR, old), { recursive: true, force: true });
+    } catch { /* no folder yet: nothing to prune */ }
+  }
+}
+
 // ── Batch analysis (all Rías webcams) ────────────────
 
 export async function runWebcamAnalysis(cycle: number): Promise<WebcamAnalysisResult[]> {
@@ -427,28 +473,30 @@ export async function runWebcamAnalysis(cycle: number): Promise<WebcamAnalysisRe
     return [];
   }
 
-  // Skip analysis at night — cameras show nothing useful, saves Ollama resources
-  const hour = new Date().getHours();
-  if (hour >= 22 || hour < 8) {
-    log.info('[Webcam] Skipping vision analysis — nighttime/dawn (22h-08h)');
+  // Skip analysis without light — cameras show nothing useful, saves Ollama resources. By the sun,
+  // not the clock: 08 h is still dark in December and the morning fog is gone by then in June.
+  if (!lightForVision(Date.now())) {
+    log.info('[Webcam] Skipping vision analysis — no light yet (sun below -3 degrees)');
     return [];
   }
+
+  await archiveMarkedCameras();
 
   // Decide which cams are due this cycle (Layer 2 — schedule). Every camera counts the cycle
   // first, so a camera is looked at every `required` cycles (webcamScheduler.ts).
   const dueCams: WebcamStation[] = [];
-  for (const webcam of RIAS_WEBCAMS) {
+  for (const webcam of ANALYZED_WEBCAMS) {
     const state = webcamStates.get(webcam.id);
     if (state) state.cyclesSinceLastAnalysis++;
     if (shouldAnalyzeCam(state)) dueCams.push(webcam);
   }
 
   if (dueCams.length === 0) {
-    log.info(`[Webcam] All ${RIAS_WEBCAMS.length} cameras within their interval — skipping cycle`);
+    log.info(`[Webcam] All ${ANALYZED_WEBCAMS.length} cameras within their interval — skipping cycle`);
     return [];
   }
 
-  log.info(`[Webcam] Starting vision analysis (${dueCams.length}/${RIAS_WEBCAMS.length} due this cycle)...`);
+  log.info(`[Webcam] Starting vision analysis (${dueCams.length}/${ANALYZED_WEBCAMS.length} due this cycle)...`);
   const results: WebcamAnalysisResult[] = [];
   const gates = new Map<string, ReturnType<typeof fogCorroborated>>();
   const noRoom: string[] = [];
@@ -520,6 +568,11 @@ export async function runWebcamAnalysis(cycle: number): Promise<WebcamAnalysisRe
   for (const p of planFogMessages(results, latest, gates, Date.now())) {
     if (!p.send) {
       log.info(`[Webcam] ${p.camName}: niebla de la camara no enviada — ${p.reason}`);
+      continue;
+    }
+    // Interior cameras feed the map only until their fog verdicts have been checked against the valley.
+    if (SECTOR_OF.get(p.webcamId) !== 'rias') {
+      log.info(`[Webcam] ${p.camName}: niebla de interior, solo para el mapa (sin Telegram)`);
       continue;
     }
     await dispatchVisibilityAlert(p.webcamId, p.spotId, byId.get(p.webcamId)?.description ?? '', p.camName, p.site).catch(err =>

@@ -52,9 +52,17 @@ export interface WebcamStation {
    * camera, 77 % of them with no other site seeing it. Re-check with the camera audit before lifting.
    */
   fogUnreliable?: true;
+  /**
+   * The server keeps its images (ingestor/webcamArchiveLogic.ts): every 10 min in daylight, while the
+   * stations around it leave room for fog or during a terral morning. Kept 30 days. Since 12-dic.
+   */
+  archive?: true;
 }
 
 const MG_IMG_BASE = 'https://www.meteogalicia.gal/datosred/camaras/MeteoGalicia';
+// DGT traffic cameras: one fixed image, refreshed every few minutes. The host moved from
+// `infocar.dgt.es/etraffic/data/camaras/` (302 to an HTML page) to this one.
+const DGT_IMG_BASE = 'https://etraffic.dgt.es/camarasEtraffic';
 
 // ── Rías Baixas cameras (primary — near sailing spots) ──────
 
@@ -209,6 +217,68 @@ export const RIAS_WEBCAMS: WebcamStation[] = [
     sector: 'rias',
     province: 'Pontevedra', concello: 'Baiona',
   },
+  // Rande bridge (AP-9), the outlet of San Simón: the edge of the inner ría fog sits there on terral mornings
+  // and drives the wind in the strait (sailors' account, 12-dic). The three share a site: one piece of fog
+  // evidence. Positions and view directions from that account, not checked on site.
+  {
+    id: 'dgt-rande-sur',
+    name: 'Puente de Rande (DGT)',
+    site: 'rande',
+    source: 'dgt',
+    lat: 42.2850, lon: -8.6590,
+    azimuth: 0, // on the bridge: the ría and the Bocana to the left, San Simón and Cesantes to the right
+    imageUrl: `${DGT_IMG_BASE}/165659.jpg`,
+    refreshInterval: 600,
+    sector: 'rias',
+    nearestSpotId: 'bocana',
+    province: 'Pontevedra', concello: 'Redondela',
+    purpose: 'Fog edge of San Simón and the terral in the strait',
+    archive: true,
+  },
+  {
+    id: 'dgt-rande-redondela',
+    name: 'Rande lado Vigo (DGT)',
+    site: 'rande',
+    source: 'dgt',
+    lat: 42.2810, lon: -8.6480,
+    azimuth: 20, // the ría and the Bocana to the left, Cesantes ahead
+    imageUrl: `${DGT_IMG_BASE}/568.jpg`,
+    refreshInterval: 600,
+    sector: 'rias',
+    nearestSpotId: 'bocana',
+    province: 'Pontevedra', concello: 'Redondela',
+    purpose: 'Fog edge of San Simón and the terral in the strait',
+    archive: true,
+  },
+  {
+    id: 'dgt-rande-ag46',
+    name: 'Rande enlace AG-46 (DGT)',
+    site: 'rande',
+    source: 'dgt',
+    lat: 42.2990, lon: -8.6650,
+    azimuth: 170, // the bridge ahead, the Cesantes side to the left
+    imageUrl: `${DGT_IMG_BASE}/165657.jpg`,
+    refreshInterval: 600,
+    sector: 'rias',
+    nearestSpotId: 'cesantes',
+    province: 'Pontevedra', concello: 'Moaña',
+    purpose: 'Fog edge of San Simón and the terral in the strait',
+    archive: true,
+  },
+  // Pontevedra city, over the Lérez: fog in the city itself (12-dic).
+  {
+    id: 'dgt-ria-pontevedra',
+    name: 'Ría de Pontevedra AP-9 (DGT)',
+    source: 'dgt',
+    lat: 42.4285, lon: -8.6605,
+    azimuth: 0, // the river and the city to the left; not checked on site
+    imageUrl: `${DGT_IMG_BASE}/1272.jpg`,
+    refreshInterval: 600,
+    sector: 'rias',
+    nearestSpotId: 'lourido',
+    province: 'Pontevedra', concello: 'Pontevedra',
+    purpose: 'Fog in Pontevedra city',
+  },
 ];
 
 // ── Costa norte + Costa da Morte (future expansion) ──────
@@ -298,7 +368,6 @@ export const NORTH_WEBCAMS: WebcamStation[] = [
 // to `etraffic.dgt.es/camarasEtraffic/` (verified). The old URL
 // returns 302 to an HTML landing page, breaking the cameras silently.
 // Camera IDs (1187, 557) remain unchanged.
-const DGT_IMG_BASE = 'https://etraffic.dgt.es/camarasEtraffic';
 
 export const EMBALSE_WEBCAMS: WebcamStation[] = [
   {
@@ -325,6 +394,19 @@ export const EMBALSE_WEBCAMS: WebcamStation[] = [
     sector: 'embalse',
     province: 'Ourense', concello: 'Cenlle',
     purpose: 'Fog validation Miño corridor near reservoir',
+  },
+  {
+    id: 'dgt-velle',
+    name: 'Velle N-120 (DGT)',
+    source: 'dgt',
+    lat: 42.3700, lon: -7.8850,
+    azimuth: 0, // the N-120 over the Miño at Velle, Ourense behind; not checked on site
+    imageUrl: `${DGT_IMG_BASE}/561.jpg`,
+    refreshInterval: 600,
+    sector: 'embalse',
+    nearestSpotId: 'velle',
+    province: 'Ourense', concello: 'Ourense',
+    purpose: 'Fog validation Miño valley at Ourense',
   },
 ];
 

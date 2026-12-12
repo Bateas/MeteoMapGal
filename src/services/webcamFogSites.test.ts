@@ -90,7 +90,7 @@ describe('camerasForSector', () => {
     return [...camerasForSector(ALL_WEBCAMS, sectorId, s.center[1], s.center[0], s.radiusKm * 1.5).keys()];
   };
   it('the Embalse counts its road cameras, never a Rias camera', () => {
-    expect(ids('embalse').sort()).toEqual(['dgt-barbantes', 'dgt-ribadavia']);
+    expect(ids('embalse').sort()).toEqual(['dgt-barbantes', 'dgt-ribadavia', 'dgt-velle']);
   });
   it('the Rias count their cameras, not the A Coruna ones nor the Ribadavia road camera', () => {
     const r = ids('rias');
