@@ -9,6 +9,8 @@
  * The terral state comes from the Bocana spot, the only one with the detector: the same morning wind reaches
  * Cesantes and the mouth (Cíes), so their cards ask too.
  */
+import { activeSimParams } from '../config/simulation';
+
 export const TERRAL_ASK_SPOTS: readonly string[] = ['bocana', 'cesantes', 'cies-ria'];
 
 /** Shown on the Bocana card while the detector sees terral. No figure on purpose. */
@@ -16,6 +18,9 @@ export const TERRAL_NOTE = 'Con terral, en el agua suele haber bastante más vie
 
 /** Shown to observers only, above the report, while there is terral. */
 export const TERRAL_ASK = 'Hay terral en la ría. Si estás en el agua, dinos cuántos nudos hay: es el dato que nos falta.';
+
+/** `?simterral`: a terral morning, to review the cards without waiting for one (config/simulation.ts). */
+export const terralSimulated = (search?: string): boolean => activeSimParams(search).includes('simterral');
 
 export const terralOn = (scores: ReadonlyMap<string, { bocana?: { active: boolean } | null }>): boolean =>
   scores.get('bocana')?.bocana?.active === true;

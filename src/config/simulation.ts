@@ -1,13 +1,13 @@
 /**
  * Demo parameters that inject made-up weather: a storm (`?simstrike`, `?simwait`), fog
  * (`?simfog`), rain (`?simrain`), an orange warning (`?simorange`) or a storm surge
- * (`?simsurge`). They exist to review a screen without waiting for the real event, and they
+ * (`?simsurge`) or a terral morning in the Ría de Vigo (`?simterral`). They exist to review a screen without waiting for the real event, and they
  * work in production. A link that carries
  * one shows invented danger as if it were real, so every page with one wears a visible mark
  * (`SimulationBanner`) and hides the share buttons: the picture would outlive the joke.
  * A new `?sim*` parameter goes in this list.
  */
-export const SIM_PARAMS = ['simstrike', 'simwait', 'simfog', 'simrain', 'simorange', 'simsurge', 'simpanorama'] as const;
+export const SIM_PARAMS = ['simstrike', 'simwait', 'simfog', 'simrain', 'simorange', 'simsurge', 'simpanorama', 'simterral'] as const;
 
 function currentSearch(): string {
   try {

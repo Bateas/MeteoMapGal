@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { terralOn, terralAskFor, TERRAL_ASK, TERRAL_NOTE, TERRAL_ASK_SPOTS } from './terralAsk';
+import { terralOn, terralSimulated, terralAskFor, TERRAL_ASK, TERRAL_NOTE, TERRAL_ASK_SPOTS } from './terralAsk';
 
 describe('terralAsk', () => {
   it('reads the terral from the Bocana spot only', () => {
@@ -15,6 +15,13 @@ describe('terralAsk', () => {
     expect(terralAskFor('bocana', false)).toBeNull();
     expect(terralAskFor('castrelo', true)).toBeNull();
     expect(terralAskFor('lourido', true)).toBeNull();
+  });
+
+  it('?simterral turns it on for review, nothing else does', () => {
+    expect(terralSimulated('?simterral=1')).toBe(true);
+    expect(terralSimulated('?simterral')).toBe(true);
+    expect(terralSimulated('?spot=bocana')).toBe(false);
+    expect(terralSimulated('')).toBe(false);
   });
 
   it('never puts a figure in the note or the ask', () => {

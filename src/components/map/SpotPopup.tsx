@@ -18,7 +18,7 @@ import type { SailingSpot } from '../../config/spots';
 import { isBeachSpot } from '../../config/spots';
 import { displayWindKt, displayWindDir, displayVerdict as renderedVerdict, gateWaveText, gateWaveWhere, surfTone, verdictDoubtText, isGusty, GUSTY_LABEL, VERDICT_LINE, windToneOver, fillOf, lineOf } from '../../config/verdictStyles';
 import { SpotReportBox } from '../spot/SpotReportBox';
-import { TERRAL_NOTE, terralAskFor } from '../../services/terralAsk';
+import { TERRAL_NOTE, terralAskFor, terralSimulated } from '../../services/terralAsk';
 import { fetchRecentReports } from '../../api/fieldReportClient';
 import type { RecentReportSummary } from '../../services/fieldReport';
 import { canalizationBand } from '../../services/cesantesCanalizationDetector';
@@ -88,7 +88,7 @@ interface SpotPopupProps {
 export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: SpotPopupProps) {
   const storeScore = useSpotStore((s) => s.scores.get(spot.id));
   // Terral is detected on the Bocana spot and reaches Cesantes and the mouth too (services/terralAsk.ts).
-  const terralNow = useSpotStore((s) => s.scores.get('bocana')?.bocana?.active === true);
+  const terralNow = useSpotStore((s) => s.scores.get('bocana')?.bocana?.active === true) || terralSimulated();
   const score = propScore !== undefined ? propScore : storeScore;
   const selectSpot = useSpotStore((s) => s.selectSpot);
   const favoriteSpotId = useSpotStore((s) => s.favoriteSpotId);
