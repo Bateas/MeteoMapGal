@@ -265,6 +265,21 @@ export const RIAS_WEBCAMS: WebcamStation[] = [
     purpose: 'Fog edge of San Simón and the terral in the strait',
     archive: true,
   },
+  // Vigo, over the ría towards the Bocana and Moaña (12-dic). Position and view not checked on site.
+  {
+    id: 'dgt-candean',
+    name: 'Vigo Candeán AP-9 (DGT)',
+    source: 'dgt',
+    lat: 42.2420, lon: -8.6880,
+    azimuth: 330, // the ría and the Bocana to the left, Moaña and Cangas across
+    imageUrl: `${DGT_IMG_BASE}/168638.jpg`,
+    refreshInterval: 600,
+    sector: 'rias',
+    nearestSpotId: 'bocana',
+    province: 'Pontevedra', concello: 'Vigo',
+    purpose: 'Fog and terral in the Bocana, from Vigo',
+    archive: true,
+  },
   // Pontevedra city, over the Lérez: fog in the city itself (12-dic).
   {
     id: 'dgt-ria-pontevedra',
