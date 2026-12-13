@@ -52,11 +52,6 @@ export interface WebcamStation {
    * camera, 77 % of them with no other site seeing it. Re-check with the camera audit before lifting.
    */
   fogUnreliable?: true;
-  /**
-   * The server keeps its images (ingestor/webcamArchiveLogic.ts): every 10 min in daylight, while the
-   * stations around it leave room for fog or during a terral morning. Kept 30 days. Since 12-dic.
-   */
-  archive?: true;
 }
 
 const MG_IMG_BASE = 'https://www.meteogalicia.gal/datosred/camaras/MeteoGalicia';
@@ -233,7 +228,6 @@ export const RIAS_WEBCAMS: WebcamStation[] = [
     nearestSpotId: 'bocana',
     province: 'Pontevedra', concello: 'Redondela',
     purpose: 'Fog edge of San Simón and the terral in the strait',
-    archive: true,
   },
   {
     id: 'dgt-rande-redondela',
@@ -248,7 +242,6 @@ export const RIAS_WEBCAMS: WebcamStation[] = [
     nearestSpotId: 'bocana',
     province: 'Pontevedra', concello: 'Redondela',
     purpose: 'Fog edge of San Simón and the terral in the strait',
-    archive: true,
   },
   {
     id: 'dgt-rande-ag46',
@@ -263,7 +256,6 @@ export const RIAS_WEBCAMS: WebcamStation[] = [
     nearestSpotId: 'cesantes',
     province: 'Pontevedra', concello: 'Moaña',
     purpose: 'Fog edge of San Simón and the terral in the strait',
-    archive: true,
   },
   // Vigo, over the ría towards the Bocana and Moaña (12-dic). Position and view not checked on site.
   {
@@ -278,7 +270,6 @@ export const RIAS_WEBCAMS: WebcamStation[] = [
     nearestSpotId: 'bocana',
     province: 'Pontevedra', concello: 'Vigo',
     purpose: 'Fog and terral in the Bocana, from Vigo',
-    archive: true,
   },
   // Pontevedra city, over the Lérez: fog in the city itself (12-dic).
   {

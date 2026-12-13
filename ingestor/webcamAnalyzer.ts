@@ -9,8 +9,6 @@
  */
 
 import { createHash } from 'crypto';
-import { mkdir, readdir, rm, writeFile } from 'fs/promises';
-import { join } from 'path';
 import { log } from './logger.js';
 import { SERVER_USER_AGENT } from '../src/config/serverIdentity.js';
 import { batchUpsertWebcamReadings, getPool } from './db.js';
@@ -72,7 +70,7 @@ let visionDisabledLogged = false;
 // stations around it left room for fog last time.
 import { shouldAnalyzeCam } from './webcamScheduler.js';
 import type { WebcamScheduleState } from './webcamScheduler.js';
-import { lightForVision, archiveDue, archivePath, expiredDays } from './webcamArchiveLogic.js';
+import { lightForVision } from './webcamLight.js';
 
 interface WebcamState extends WebcamScheduleState {
   lastResult: WebcamAnalysisResult | null;
@@ -406,45 +404,6 @@ async function analyzeWebcam(webcam: WebcamStation): Promise<WebcamAnalysisResul
   };
 }
 
-// ── Archive of marked cameras (webcamArchiveLogic.ts) ─────
-// Inside the service's own folder, which the unit lets it write. Never stops the analysis.
-
-const ARCHIVE_DIR = process.env.WEBCAM_ARCHIVE_DIR || 'webcam_archive';
-const lastArchivedAt = new Map<string, number>();
-const lastArchivedImage = new Map<string, string>();
-let lastPruneDay = '';
-
-async function archiveMarkedCameras(): Promise<void> {
-  const now = Date.now();
-  for (const cam of ANALYZED_WEBCAMS) {
-    if (!cam.archive) continue;
-    const state = webcamStates.get(cam.id);
-    const fogLook = state != null && state.gateClosed === false;
-    if (!archiveDue({ archive: cam.archive, at: now, lastAt: lastArchivedAt.get(cam.id), fogLook })) continue;
-    try {
-      const res = await fetch(cam.imageUrl, { signal: AbortSignal.timeout(15_000), headers: { 'User-Agent': SERVER_USER_AGENT } });
-      if (!res.ok) { await res.body?.cancel().catch(() => undefined); continue; }
-      const stamp = res.headers.get('last-modified') ?? '';
-      const body = Buffer.from(await res.arrayBuffer());
-      lastArchivedAt.set(cam.id, now);
-      if (body.length < 5000 || (stamp && lastArchivedImage.get(cam.id) === stamp)) continue;   // placeholder, or the same picture
-      lastArchivedImage.set(cam.id, stamp);
-      const { day, file } = archivePath(now, cam.id);
-      await mkdir(join(ARCHIVE_DIR, day), { recursive: true });
-      await writeFile(join(ARCHIVE_DIR, day, file), body);
-    } catch (err) {
-      log.warn(`[Webcam] Archive ${cam.id} failed: ${(err as Error).message}`);
-    }
-  }
-  const today = archivePath(now, 'x').day;
-  if (today !== lastPruneDay) {
-    lastPruneDay = today;
-    try {
-      for (const old of expiredDays(await readdir(ARCHIVE_DIR), today)) await rm(join(ARCHIVE_DIR, old), { recursive: true, force: true });
-    } catch { /* no folder yet: nothing to prune */ }
-  }
-}
-
 // ── Batch analysis (all Rías webcams) ────────────────
 
 export async function runWebcamAnalysis(cycle: number): Promise<WebcamAnalysisResult[]> {
@@ -479,8 +438,6 @@ export async function runWebcamAnalysis(cycle: number): Promise<WebcamAnalysisRe
     log.info('[Webcam] Skipping vision analysis — no light yet (sun below -3 degrees)');
     return [];
   }
-
-  await archiveMarkedCameras();
 
   // Decide which cams are due this cycle (Layer 2 — schedule). Every camera counts the cycle
   // first, so a camera is looked at every `required` cycles (webcamScheduler.ts).
