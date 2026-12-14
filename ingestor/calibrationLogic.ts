@@ -206,8 +206,6 @@ export function directionSector(deg: number): number {
   return Math.round(norm / 45) % 8;
 }
 
-export const SECTOR_NAMES = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'] as const;
-
 function pearson(xs: number[], ys: number[]): number | null {
   const n = xs.length;
   if (n < 2) return null;

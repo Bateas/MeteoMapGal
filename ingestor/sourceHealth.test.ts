@@ -63,7 +63,6 @@ describe('formatHeartbeat', () => {
     const line = formatHeartbeat(countBySource([{ stationId: 'aemet_1701X' }]));
     expect(line).toContain('MG 0');
     expect(line).toContain('AEMET 1');
-    for (const s of POLLED_SOURCES) expect(line).toMatch(/\S/);
     expect(line.split('·')).toHaveLength(POLLED_SOURCES.length);
   });
 });

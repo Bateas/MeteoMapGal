@@ -30,8 +30,7 @@ export interface StaleReporter<K extends ReporterId = number> {
   silentMs: number;
 }
 
-/** Kept as the old names so the buoy call site reads the same. */
-export type StaleBuoy = StaleReporter<number>;
+/** Kept as the old name so the buoy call site reads the same. */
 export type FindStaleBuoysInput = FindStaleInput<number>;
 
 export interface FindStaleInput<K extends ReporterId = number> {

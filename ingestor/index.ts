@@ -410,7 +410,7 @@ async function runCycle(): Promise<void> {
     // Fire-and-forget — Ollama CPU inference takes 6-7min for 12 cameras.
     // MUST NOT block the polling loop (caused 2h freeze in).
     // Failure = vision pipeline down, not transient → log.error.
-    runWebcamAnalysis(cycleCount).catch(err =>
+    runWebcamAnalysis().catch(err =>
       log.error('Webcam analysis failed:', (err as Error).message));
 
     // 6. Check if daily summary should be sent (9:00 AM, once per day)

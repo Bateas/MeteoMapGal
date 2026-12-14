@@ -88,7 +88,7 @@ describe('detectStrikes — the failures of this network', () => {
 
   it('sun at night, and a pyranometer dark at midday while the neighbours see the sun', () => {
     const lit = at('wu_lit', 0, day((i) => (i >= 138 ? { solar: 60 } : {})));
-    const dark = at('wu_INOIA11', 1, day((i, t) => ({ solar: new Date(t).getUTCHours() >= 10 && new Date(t).getUTCHours() < 15 ? 40 : 0 })));
+    const dark = at('wu_INOIA11', 1, day((_i, t) => ({ solar: new Date(t).getUTCHours() >= 10 && new Date(t).getUTCHours() < 15 ? 40 : 0 })));
     const strikes = detectStrikes([lit, dark, at('mg_2', 3), at('mg_3', -4)], DAY, END);
     expect(rulesFor(strikes, 'wu_lit')).toEqual(['solar:sol de noche']);
     expect(rulesFor(strikes, 'wu_INOIA11')).toEqual(['solar:a oscuras']);

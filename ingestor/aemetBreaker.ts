@@ -93,11 +93,6 @@ export function reportSuccess(): void {
   breakerOpenUntil = 0;
 }
 
-/** Test-only: reset module state between cases. */
-export function _resetAemetBreaker(): void {
-  breakerOpenUntil = 0;
-  keyRefusedLoggedAt = 0;
-}
 
 export class AemetBreakerError extends Error {
   name = 'AemetBreakerError' as const;

@@ -48,10 +48,6 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT) {
   log.warn('[Push] disabled (no VAPID keys)');
 }
 
-export function isPushEnabled(): boolean {
-  return pushEnabled;
-}
-
 /** Public VAPID key for the frontend PushManager.subscribe(), or null when
  *  the feature is disabled. */
 export function getVapidPublicKey(): string | null {

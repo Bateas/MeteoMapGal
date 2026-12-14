@@ -406,7 +406,7 @@ async function analyzeWebcam(webcam: WebcamStation): Promise<WebcamAnalysisResul
 
 // ── Batch analysis (all Rías webcams) ────────────────
 
-export async function runWebcamAnalysis(cycle: number): Promise<WebcamAnalysisResult[]> {
+export async function runWebcamAnalysis(): Promise<WebcamAnalysisResult[]> {
   // Called every cycle; scheduling is per camera (shouldAnalyzeCam), so most cameras skip cheaply.
 
   // Periodic cleanup of stale image tracking maps (prevent unbounded growth)

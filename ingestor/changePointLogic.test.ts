@@ -67,7 +67,7 @@ describe('changePointStrikes', () => {
     const cold = new Set(['a', 'b', 'c', 'd', 'e', 'cape']);
     const s = changePointStrikes(
       [...STATIONS, ...Array.from({ length: 4 }, (_, k) => ({ id: `x${k}`, lat: 42.40 + k * 0.004, lon: -8.80, alt: 20 }))],
-      nights((id, night, i) => (cold.has(id) && night === LAST ? { temp: 15 - 4 * (id.charCodeAt(0) % 2 ? 1 : -1) } : {}))
+      nights((id, night) => (cold.has(id) && night === LAST ? { temp: 15 - 4 * (id.charCodeAt(0) % 2 ? 1 : -1) } : {}))
         .concat(NIGHTS.flatMap((night, i) => Array.from({ length: 4 }, (_, k) => ({ stationId: `x${k}`, night, wind: 2, temp: 15 + Math.sin(i * 1.7) * 0.4 })))),
       LAST,
     );

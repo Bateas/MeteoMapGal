@@ -388,15 +388,3 @@ async function refreshMarine(spotId: string): Promise<MarineForecastHour[]> {
   }
 }
 
-/**
- * Fetch marine forecasts for all surf spots. Sequential with 1s delay.
- */
-export async function getAllMarineForecasts(): Promise<Map<string, MarineForecastHour[]>> {
-  const result = new Map<string, MarineForecastHour[]>();
-  for (const { id } of SURF_COORDS) {
-    const data = await getMarineForecast(id);
-    result.set(id, data);
-    await new Promise(r => setTimeout(r, 1000));
-  }
-  return result;
-}
