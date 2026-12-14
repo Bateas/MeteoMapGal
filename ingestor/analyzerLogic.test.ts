@@ -15,7 +15,6 @@ import {
   inferCastreloDirection,
   VERDICT_LABEL,
   ALERT_VERDICTS,
-  LOW_VERDICTS,
   canAlertOnResult,
   MIN_SOURCES_FOR_ALERT,
   opportunityAlertAllowed,
@@ -134,16 +133,6 @@ describe('verdict classification sets', () => {
     expect(ALERT_VERDICTS.has('sailing')).toBe(true);
     expect(ALERT_VERDICTS.has('good')).toBe(true);
     expect(ALERT_VERDICTS.has('strong')).toBe(true);
-  });
-
-  it('LOW_VERDICTS includes calm/light/unknown', () => {
-    expect(LOW_VERDICTS.has('calm')).toBe(true);
-    expect(LOW_VERDICTS.has('light')).toBe(true);
-    expect(LOW_VERDICTS.has('unknown')).toBe(true);
-  });
-
-  it('alert and low sets are disjoint (no verdict in both)', () => {
-    for (const v of ALERT_VERDICTS) expect(LOW_VERDICTS.has(v)).toBe(false);
   });
 
   it('VERDICT_LABEL covers all 6 verdicts', () => {

@@ -442,20 +442,6 @@ export function detectStormShadow(
   };
 }
 
-/**
- * Estimate cloud cover percentage from solar radiation.
- * Useful for feeding into thermal scoring.
- * Returns 0 (clear) to 100 (overcast).
- */
-export function estimateCloudCover(
-  solarRadiation: number,
-  maxExpectedRadiation = 900,
-): number {
-  if (solarRadiation <= 0) return 100;
-  const clearFraction = Math.min(1, solarRadiation / maxExpectedRadiation);
-  return Math.round((1 - clearFraction) * 100);
-}
-
 // ── Geo helpers ───────────────────────────────────────────
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {

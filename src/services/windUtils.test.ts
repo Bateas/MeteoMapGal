@@ -1,11 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   degreesToCardinal,
-  windArrowRotation,
   msToKnots,
-  formatWindSpeed,
   angleDifference,
-  averageWindDirection,
   isDirectionInRange,
   windSpeedColor,
   windStep,
@@ -23,17 +20,6 @@ describe('degreesToCardinal', () => {
   it('handles negative values', () => expect(degreesToCardinal(-90)).toBe('W'));
 });
 
-describe('windArrowRotation', () => {
-  it('adds 180° (arrow points where wind goes TO)', () => {
-    expect(windArrowRotation(0)).toBe(180);
-    expect(windArrowRotation(180)).toBe(0);
-    expect(windArrowRotation(270)).toBe(90);
-  });
-  it('wraps around 360', () => {
-    expect(windArrowRotation(350)).toBe(170);
-  });
-});
-
 describe('msToKnots', () => {
   it('converts 1 m/s to ~1.94 kt', () => {
     expect(msToKnots(1)).toBeCloseTo(1.94384, 3);
@@ -43,17 +29,6 @@ describe('msToKnots', () => {
   });
   it('converts 10 m/s to ~19.4 kt', () => {
     expect(msToKnots(10)).toBeCloseTo(19.4384, 2);
-  });
-});
-
-describe('formatWindSpeed', () => {
-  it('formats null as --', () => {
-    expect(formatWindSpeed(null)).toBe('--');
-  });
-  it('formats 5 m/s as knots', () => {
-    const result = formatWindSpeed(5);
-    expect(result).toMatch(/^\d+\.\d kt$/);
-    expect(result).toBe('9.7 kt');
   });
 });
 
@@ -72,37 +47,6 @@ describe('angleDifference', () => {
   });
   it('is symmetric', () => {
     expect(angleDifference(30, 350)).toBe(angleDifference(350, 30));
-  });
-});
-
-describe('averageWindDirection', () => {
-  it('returns null for empty array', () => {
-    expect(averageWindDirection([])).toBeNull();
-  });
-  it('returns null for all-null array', () => {
-    expect(averageWindDirection([null, null])).toBeNull();
-  });
-  it('returns same value for single direction', () => {
-    expect(averageWindDirection([180])).toBeCloseTo(180, 0);
-  });
-  it('averages opposite directions to NaN-safe result', () => {
-    // N + S → could be E or W, atan2 decides
-    const result = averageWindDirection([0, 180]);
-    expect(result).toBeGreaterThanOrEqual(0);
-    expect(result).toBeLessThan(360);
-  });
-  it('averages NE directions correctly', () => {
-    const result = averageWindDirection([40, 50]);
-    expect(result).toBeCloseTo(45, 0);
-  });
-  it('handles wraparound (350° + 10° → 0°)', () => {
-    const result = averageWindDirection([350, 10]);
-    // Should be close to 0 (north)
-    expect(result! < 10 || result! > 350).toBe(true);
-  });
-  it('filters null values', () => {
-    const result = averageWindDirection([90, null, 90]);
-    expect(result).toBeCloseTo(90, 0);
   });
 });
 

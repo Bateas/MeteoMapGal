@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { describeVsBaseline, severityToBadgeClass,
+import { describeVsBaseline,
   fetchHistoricalBaseline,
 } from './historicalBaselineService';
 
@@ -64,21 +64,6 @@ describe('describeVsBaseline', () => {
     const result = describeVsBaseline(18, baseline, 'kt', 'mes de abril');
     expect(result?.phrase).toContain('kt');
     expect(result?.phrase).toContain('mes de abril');
-  });
-});
-
-describe('severityToBadgeClass', () => {
-  it('returns rose tint for rare', () => {
-    expect(severityToBadgeClass('rare')).toContain('rose');
-  });
-  it('returns amber tint for high', () => {
-    expect(severityToBadgeClass('high')).toContain('amber');
-  });
-  it('returns sky tint for low', () => {
-    expect(severityToBadgeClass('low')).toContain('sky');
-  });
-  it('returns slate tint for typical', () => {
-    expect(severityToBadgeClass('typical')).toContain('slate');
   });
 });
 

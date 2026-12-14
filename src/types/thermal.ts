@@ -49,78 +49,6 @@ export interface ThermalWindRule {
   source: 'historical' | 'manual';
 }
 
-// ── Scoring ──────────────────────────────────────────────
-
-export interface ScoreBreakdown {
-  temperature: number;      // 0-20 (gradient-based, strong predictor)
-  humidity: number;         // 0-20 (AEMET data: strongest discriminator)
-  timeOfDay: number;        // 0-15 (reliable, solar cycle)
-  season: number;           // 0-15 (month-proportional from 7yr data)
-  windDirection: number;    // 0-10 (W dominant 74%, but synoptic can mislead)
-  windSpeed: number;        // 0-10 (thermal = 0→7-12kt ramp)
-  deltaTContext: number;    // 0-10 (ΔT diurnal range, very strong predictor)
-  gustBonus: number;        // 0-5 (strong gusts = established thermal)
-  environmentBonus: number; // 0-5 (clear sky + high radiation)
-}
-
-export interface RuleScore {
-  ruleId: string;
-  score: number;          // 0-100
-  breakdown: ScoreBreakdown;
-  matchedZone: MicroZoneId;
-}
-
-export interface ZoneAlert {
-  zoneId: MicroZoneId;
-  maxScore: number;
-  activeRules: RuleScore[];
-  alertLevel: AlertLevel;
-}
-
-// ── Wind propagation ─────────────────────────────────────
-
-export interface PropagationEvent {
-  sourceZone: MicroZoneId;
-  targetZone: MicroZoneId;
-  /** Direction shift in degrees over the observation window */
-  directionShift: number;
-  /** Estimated minutes until the shift reaches target zone */
-  estimatedArrivalMin: number;
-  /** When the event was detected */
-  detectedAt: Date;
-}
-
-// ── Forecast ─────────────────────────────────────────────
-
-export interface ForecastPoint {
-  timestamp: Date;
-  temperature: number | null;
-  humidity: number | null;
-  windSpeed: number | null;
-  windDirection: number | null;
-  /** Cloud cover percentage (0-100) from Open-Meteo */
-  cloudCover: number | null;
-  /** Shortwave solar radiation (W/m²) — proxy for clear sky / convection driver */
-  solarRadiation: number | null;
-  /** Convective Available Potential Energy (J/kg) — direct thermal indicator */
-  cape: number | null;
-  /** Planetary Boundary Layer height (m) — >1500m = deep mixing, excellent thermals */
-  boundaryLayerHeight: number | null;
-  /** Lifted Index (°C) — negative = unstable. <-2 good thermals, <-6 strong convection */
-  liftedIndex: number | null;
-  /** Convective Inhibition (J/kg) — energy barrier. <50 = thermals develop freely */
-  convectiveInhibition: number | null;
-  /** Visibility (m) — <1000m = fog, <5000m = mist, >10000m = clear */
-  visibility: number | null;
-}
-
-export interface ForecastAlert {
-  ruleId: string;
-  zoneId: MicroZoneId;
-  expectedTime: Date;
-  score: number;
-}
-
 // ── Enhanced atmospheric context ──────────────────────────
 
 /**
@@ -204,33 +132,4 @@ export interface TendencySignal {
   summary: string;
   /** When this signal was computed */
   computedAt: Date;
-}
-
-// ── Historical analysis ──────────────────────────────────
-
-export interface HistoricalPattern {
-  /** Temperature range [min, max] °C */
-  tempRange: [number, number];
-  /** Humidity range [min, max] % */
-  humidityRange: [number, number];
-  /** Hour range [from, to] (0-23) */
-  hourRange: [number, number];
-  /** Wind direction distribution: cardinal → frequency (0-1) */
-  directionDistribution: Record<string, number>;
-  /** Dominant wind direction */
-  dominantDirection: string;
-  /** Frequency of dominant direction (0-1) */
-  dominantFrequency: number;
-  /** Average wind speed when pattern matches (m/s) */
-  avgWindSpeed: number;
-  /** Number of data points in this bucket */
-  sampleCount: number;
-}
-
-export interface HistoricalAnalysisResult {
-  location: { lat: number; lon: number };
-  periodStart: string;
-  periodEnd: string;
-  patterns: HistoricalPattern[];
-  suggestedRules: ThermalWindRule[];
 }

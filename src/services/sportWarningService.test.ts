@@ -1,12 +1,24 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildSportWarningNotice,
-  sportWarningTexts,
   createSimulatedWarning,
   SPORT_WAVE_LIMIT_M,
   SPORT_WIND_LIMIT_KT,
+  type SportWarningNotice,
 } from './sportWarningService';
 import type { MGWarning, MGWarningZone } from '../api/mgWarningsClient';
+
+/** Every user-facing string of a notice, so a test can check what the card may say. */
+function sportWarningTexts(notice: SportWarningNotice): string[] {
+  return [
+    notice.headline,
+    notice.thresholdText,
+    notice.currentText,
+    notice.bindingText,
+    notice.statusText,
+    notice.sourceText,
+  ].filter((t): t is string => typeof t === 'string' && t.length > 0);
+}
 
 const NOW = new Date('2026-07-20T12:00:00Z');
 

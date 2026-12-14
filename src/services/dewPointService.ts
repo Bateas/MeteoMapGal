@@ -35,11 +35,6 @@ export function calculateDewPoint(tempC: number, humidityPct: number): number {
   return (C * gamma) / (B - gamma);
 }
 
-/** Dew point spread = T − Td. When 0, fog/dew forms. */
-export function calculateSpread(tempC: number, humidityPct: number): number {
-  return tempC - calculateDewPoint(tempC, humidityPct);
-}
-
 // ── Trend analysis on real readings ──────────────────────
 
 interface SpreadPoint {

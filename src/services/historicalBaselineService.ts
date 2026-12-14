@@ -134,15 +134,3 @@ export function describeVsBaseline(
   // Within ±25% of average — not actionable, skip
   return null;
 }
-
-// ── Color hint for the badge ───────────────────────────
-
-export function severityToBadgeClass(severity: 'rare' | 'high' | 'typical' | 'low'): string {
-  switch (severity) {
-    case 'rare':    return 'bg-rose-950/60 text-rose-200 border-rose-700/60';
-    case 'high':    return 'bg-amber-950/60 text-amber-200 border-amber-700/60';
-    case 'low':     return 'bg-sky-950/60 text-sky-300 border-sky-700/60';
-    case 'typical':
-    default:        return 'bg-slate-800/60 text-slate-300 border-slate-700/60';
-  }
-}

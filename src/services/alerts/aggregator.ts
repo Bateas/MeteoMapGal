@@ -26,9 +26,9 @@ import { buildRainAlerts } from './rainAlerts';
 import { buildDownburstAlerts } from './downburstAlerts';
 import { applyRainNow, dropFogRiskInRain, type RainNowInput } from './rainNowAlerts';
 
-// ── NAO/AO context helpers ──────────────────────────────────
+// ── NAO context helper ──────────────────────────────────
 
-/** Translate NAO/AO phase into actionable Spanish context for alert details */
+/** Translate the NAO phase into actionable Spanish context for alert details */
 export function naoContext(nao: TeleconnectionIndex | undefined): string | null {
   if (!nao) return null;
   const v = nao.value;
@@ -37,15 +37,6 @@ export function naoContext(nao: TeleconnectionIndex | undefined): string | null 
   if (v < -1.5) return 'NAO muy negativa: bloqueo severo, frío persistente';
   if (v < -0.5) return 'NAO negativa: bloqueo anticiclónico, calmas';
   return null; // neutral — no context worth adding
-}
-
-export function aoContext(ao: TeleconnectionIndex | undefined): string | null {
-  if (!ao) return null;
-  const v = ao.value;
-  if (v < -1.5) return 'AO negativa: irrupciones de aire ártico probables';
-  if (v < -0.5) return 'AO negativa: vórtice polar débil, frío posible';
-  if (v > 1.5) return 'AO positiva: chorro polar fuerte, westerlies activos';
-  return null; // neutral or moderate positive — not notable
 }
 
 /** Append NAO context to pressure trend alerts (enrichment at call site) */

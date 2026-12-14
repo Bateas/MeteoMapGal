@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { calculateDewPoint, calculateSpread, analyzeFog } from './dewPointService';
+import { calculateDewPoint, analyzeFog } from './dewPointService';
 import type { NormalizedReading } from '../types/station';
 import type { HourlyForecast } from '../types/forecast';
 
@@ -68,16 +68,6 @@ describe('calculateDewPoint', () => {
 
   it('clamps humidity at 100% (no super-saturation)', () => {
     expect(calculateDewPoint(15, 150)).toBeCloseTo(calculateDewPoint(15, 100), 1);
-  });
-});
-
-describe('calculateSpread', () => {
-  it('returns 0 at saturation', () => {
-    expect(calculateSpread(15, 100)).toBeCloseTo(0, 1);
-  });
-
-  it('returns positive when air is unsaturated', () => {
-    expect(calculateSpread(20, 50)).toBeGreaterThan(5);
   });
 });
 

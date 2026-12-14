@@ -15,13 +15,11 @@ import {
   deduplicateByCategory,
   enrichPressureAlerts,
   naoContext,
-  aoContext,
 } from './aggregator';
 import type { UnifiedAlert, AlertCategory, AlertSeverity } from './types';
 import type { StormAlert } from '../../types/lightning';
 import type { TeleconnectionIndex } from '../../api/naoClient';
 import type { NormalizedReading } from '../../types/station';
-import type { MicroZoneId, ZoneAlert } from '../../types/thermal';
 
 // ── Helpers ─────────────────────────────────────────────────
 
@@ -49,7 +47,6 @@ function emptySources() {
   return {
     stormAlert: null,
     thermalProfile: null,
-    zoneAlerts: new Map<MicroZoneId, ZoneAlert>(),
     fieldAlerts: null,
   };
 }
@@ -229,9 +226,9 @@ describe('aggregateAllAlerts — gating', () => {
   });
 });
 
-// ── NAO/AO context helpers ──────────────────────────────────
+// ── NAO context helper ──────────────────────────────────
 
-describe('naoContext / aoContext', () => {
+describe('naoContext', () => {
   it('naoContext returns null for undefined input', () => {
     expect(naoContext(undefined)).toBeNull();
   });
@@ -243,11 +240,6 @@ describe('naoContext / aoContext', () => {
   it('naoContext returns positive flow text for value > 0.5', () => {
     const ctx = naoContext({ name: 'NAO', value: 1.0, date: new Date() } as TeleconnectionIndex);
     expect(ctx).toContain('NAO positiva');
-  });
-
-  it('aoContext returns arctic warning for very negative AO', () => {
-    const ctx = aoContext({ name: 'AO', value: -2.0, date: new Date() } as TeleconnectionIndex);
-    expect(ctx).toContain('aire ártico'); // accents in source
   });
 });
 

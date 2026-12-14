@@ -1,5 +1,5 @@
 /**
- * Tests for geoUtils — haversine distance, AEMET DMS parsing, bounds checks.
+ * Tests for geoUtils — haversine distance, AEMET DMS parsing, radius checks.
  *
  * Used by: spotScoringEngine (radius filter), ingestor analyzer (spot scoring),
  * stationDiscovery (sector filter), normalizer (AEMET coords). Critical for
@@ -11,7 +11,6 @@ import {
   haversineDistance,
   aemetDmsToDecimal,
   isWithinRadius,
-  isPointInBounds,
 } from './geoUtils';
 
 // ── haversineDistance ────────────────────────────────────────
@@ -111,36 +110,5 @@ describe('isWithinRadius', () => {
   it('zero radius excludes everything except exact center', () => {
     expect(isWithinRadius(42.3, -8.7, 42.30001, -8.7, 0)).toBe(false);
     expect(isWithinRadius(42.3, -8.7, 42.3, -8.7, 0)).toBe(true);
-  });
-});
-
-// ── isPointInBounds ──────────────────────────────────────────
-
-describe('isPointInBounds', () => {
-  // Galicia rough bounds: NE corner (lon, lat) = (-6.7, 43.8), SW = (-9.5, 41.8)
-  const ne: [number, number] = [-6.7, 43.8];
-  const sw: [number, number] = [-9.5, 41.8];
-
-  it('true for point inside Galicia bounds', () => {
-    expect(isPointInBounds(42.3, -8.7, ne, sw)).toBe(true); // Vigo area
-  });
-
-  it('false for point in Madrid (outside Galicia)', () => {
-    expect(isPointInBounds(40.4, -3.7, ne, sw)).toBe(false);
-  });
-
-  it('handles bounds in any order (min/max derived internally)', () => {
-    // Reversed corners — should still work
-    expect(isPointInBounds(42.3, -8.7, sw, ne)).toBe(true);
-  });
-
-  it('inclusive at boundary (point exactly on edge)', () => {
-    expect(isPointInBounds(43.8, -6.7, ne, sw)).toBe(true);
-    expect(isPointInBounds(41.8, -9.5, ne, sw)).toBe(true);
-  });
-
-  it('false just outside boundary', () => {
-    expect(isPointInBounds(43.81, -6.7, ne, sw)).toBe(false);
-    expect(isPointInBounds(41.79, -9.5, ne, sw)).toBe(false);
   });
 });

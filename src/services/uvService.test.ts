@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   uvCategory,
-  uvColor,
   uvWaterAdjusted,
   isPeakUvHour,
   uvTickerLabel,
@@ -39,20 +38,6 @@ describe('uvCategory — WHO bands', () => {
   it('classifies 11+ as extreme', () => {
     expect(uvCategory(11)).toBe('extreme');
     expect(uvCategory(15)).toBe('extreme');
-  });
-});
-
-describe('uvColor', () => {
-  it('returns slate fallback for null', () => {
-    expect(uvColor(null)).toBe('#94a3b8');
-  });
-
-  it('returns category-specific hex', () => {
-    expect(uvColor(1)).toBe('#4ade80');   // green = low
-    expect(uvColor(4)).toBe('#facc15');   // yellow = moderate
-    expect(uvColor(7)).toBe('#fb923c');   // orange = high
-    expect(uvColor(9)).toBe('#ef4444');   // red = very_high
-    expect(uvColor(12)).toBe('#a855f7');  // purple = extreme
   });
 });
 

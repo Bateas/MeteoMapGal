@@ -258,7 +258,6 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
 };
 
 export const ALERT_VERDICTS: Set<Verdict> = new Set(['sailing', 'good', 'strong']);
-export const LOW_VERDICTS: Set<Verdict> = new Set(['calm', 'light', 'unknown']);
 
 /**
  * Minimum independent wind sources (stations + buoys) before a verdict is

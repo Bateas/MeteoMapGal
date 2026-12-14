@@ -317,18 +317,6 @@ export function buildSportWarningNotice(params: SportWarningParams): SportWarnin
   };
 }
 
-/** Every user-facing string of a notice — used by the UI and by the tests. */
-export function sportWarningTexts(notice: SportWarningNotice): string[] {
-  return [
-    notice.headline,
-    notice.thresholdText,
-    notice.currentText,
-    notice.bindingText,
-    notice.statusText,
-    notice.sourceText,
-  ].filter((t): t is string => typeof t === 'string' && t.length > 0);
-}
-
 // ── Dev simulation ───────────────────────────────────────
 
 export type SportWarningSimCase = 'below' | 'above' | 'missing' | 'red';

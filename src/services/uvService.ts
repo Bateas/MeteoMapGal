@@ -25,22 +25,6 @@ export function uvCategory(uv: number | null | undefined): UvCategory | null {
 }
 
 /**
- * Hex color per WHO category. Same palette as UV index meters worldwide
- * (green / yellow / orange / red / purple) so the badge is visually obvious.
- */
-export function uvColor(uv: number | null | undefined): string {
-  const cat = uvCategory(uv);
-  switch (cat) {
-    case 'low':       return '#4ade80'; // green
-    case 'moderate':  return '#facc15'; // yellow
-    case 'high':      return '#fb923c'; // orange
-    case 'very_high': return '#ef4444'; // red
-    case 'extreme':   return '#a855f7'; // purple
-    default:          return '#94a3b8'; // slate fallback
-  }
-}
-
-/**
  * Water-surface reflection multiplier. ~30% of incoming UV bounces off open
  * water → effective exposure higher for regattistas/surfistas/kayakers than
  * the "official" index suggests. Returns null when input is null.

@@ -28,11 +28,6 @@ export interface MeteoGaliciaObsEntry {
   listaMedidas: MeteoGaliciaMedida[];
 }
 
-/** MeteoGalicia last 10-min response */
-export interface MeteoGaliciaObsResponse {
-  listUltimos10min: MeteoGaliciaObsEntry[];
-}
-
 /** MeteoGalicia parameter codes */
 export const MG_PARAMS = {
   WIND_DIRECTION: 'DV_AVG_10m',

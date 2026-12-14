@@ -13,12 +13,6 @@ export function degreesToCardinal(degrees: number): CardinalDirection {
   return CARDINALS[index];
 }
 
-/** Get wind arrow rotation in degrees. Wind direction from AEMET is "from" direction,
- *  arrow should point where wind is going TO → add 180° */
-export function windArrowRotation(fromDegrees: number): number {
-  return (fromDegrees + 180) % 360;
-}
-
 /**
  * The map's scale, in whole knots (the figure on screen): under 6 calma, under 8 flojo, under 12 navegable, under 18
  * bueno, the rest fuerte. One list for spot, arrow and wind layer: they had their own cuts, so at 6-7 kt the spot was
@@ -87,12 +81,6 @@ export function msToKnots(speed: number): number {
   return speed * 1.94384;
 }
 
-/** Format wind speed for display (input m/s, output knots) */
-export function formatWindSpeed(speedMs: number | null): string {
-  if (speedMs === null) return '--';
-  return `${msToKnots(speedMs).toFixed(1)} kt`;
-}
-
 // ── Pressure & dew point utilities ──────────────────────
 
 // ── Direction utilities ──────────────────────────────────
@@ -112,28 +100,6 @@ export function degToCardinal8(deg: number): string {
 export function angleDifference(a: number, b: number): number {
   const diff = Math.abs(a - b) % 360;
   return diff > 180 ? 360 - diff : diff;
-}
-
-/**
- * Circular mean of wind directions using sin/cos decomposition.
- * Returns null if input is empty or all values are null.
- */
-export function averageWindDirection(directions: (number | null)[]): number | null {
-  const valid = directions.filter((d): d is number => d !== null);
-  if (valid.length === 0) return null;
-
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  let sinSum = 0;
-  let cosSum = 0;
-
-  for (const dir of valid) {
-    sinSum += Math.sin(toRad(dir));
-    cosSum += Math.cos(toRad(dir));
-  }
-
-  const avgRad = Math.atan2(sinSum / valid.length, cosSum / valid.length);
-  const avgDeg = ((avgRad * 180) / Math.PI + 360) % 360;
-  return avgDeg;
 }
 
 /**

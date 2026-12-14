@@ -11,7 +11,6 @@ import {
   buildSolarSnapshots,
   buildWindAnomalies,
   detectStormShadow,
-  estimateCloudCover,
   type SolarSnapshot,
   type WindAnomaly,
   type LightningContext,
@@ -213,21 +212,5 @@ describe('detectStormShadow', () => {
     expect(r!.windContext!.outflowCount).toBe(1);
     expect(r!.lightningNearby).toBe(3);
     expect(r!.center[0]).toBeCloseTo(-8.49, 2); // centroid from wind anomaly
-  });
-});
-
-// ── estimateCloudCover ───────────────
-
-describe('estimateCloudCover', () => {
-  it('full overcast when no radiation', () => {
-    expect(estimateCloudCover(0)).toBe(100);
-  });
-
-  it('clear when radiation at expected max', () => {
-    expect(estimateCloudCover(900)).toBe(0);
-  });
-
-  it('half cover at half radiation', () => {
-    expect(estimateCloudCover(450)).toBe(50);
   });
 });
