@@ -75,7 +75,7 @@ import {
   queryWitnessRain,
 } from './queries.js';
 import { getPool } from './db.js';
-import { clientKeyOf, clampInt, isSpotIdShape, hitBucket, trimOldest, isAllowedPushEndpoint, isValidPushSpotList, parseTimeRange, pruneCache, memoAsync, stripTrailingSlashes, MAX_API_PATH } from './requestGuards.js';
+import { clientKeyOf, clampInt, isSpotIdShape, hitBucket, trimOldest, isAllowedPushEndpoint, isValidPushSpotList, parseTimeRange, memoAsync, stripTrailingSlashes, MAX_API_PATH } from './requestGuards.js';
 import { feedFreshness } from './feedFreshness.js';
 import { parseFieldReport, summarizeRecentReports, RECENT_REPORT_WINDOW_MIN, KT_RANGES, OBSERVER_CODE_RE, type RecentReportSummary, type ObserverReport, type ObserverBeta, type ObserverLabRow } from '../src/services/fieldReport.js';
 import { parseOpinaAnswer } from '../src/services/opinaSurvey.js';
@@ -87,7 +87,6 @@ import { getVapidPublicKey, sendTestPush, logPushStartup, makeRoomForNewSubscrip
 import { EFFIS_ATTRIBUTION, isGalicianProvince, normalizeProvince } from './effisFetcher.js';
 import { corsHeaders, json, error, dbError, parseSearchParams, parseLimit, ALLOWED_ORIGINS } from './httpHelpers.js';
 import { unknownParam, unknownRelayParam } from './routeParams.js';
-import { queryMgAuxLatest, parseMgAuxStationId } from './mgAuxLatest.js';
 import { queryRecentReadings } from './recentReadings.js';
 import { queryTeleconnections } from './teleconnections.js';
 import { queryRecentPrecip } from './recentPrecip.js';
@@ -880,29 +879,6 @@ async function handleFireEvents(
   }
 }
 
-// ── MeteoGalicia 2 m wind (SHADOW, popup of its own station only) ──
-
-/** GET /api/v1/stations/mg-aux-latest?station_id=mg_<id> → last 2 m reading (<= 30 min) or null.
- *  Not validated data: only the station popup reads it (see mgAuxLatest.ts). */
-async function handleMgAuxLatest(
-  params: Record<string, string>,
-  res: http.ServerResponse,
-  origin?: string,
-): Promise<void> {
-  const stationId = parseMgAuxStationId(params.station_id);
-  if (!stationId) {
-    error(res, 'station_id must be mg_<number>', 400, origin);
-    return;
-  }
-  try {
-    const reading = await queryMgAuxLatest(stationId);
-    res.setHeader('Cache-Control', 'public, max-age=60');
-    json(res, { stationId, shadow: true, reading }, 200, origin);
-  } catch (err) {
-    dbError(res, err, 'handleMgAuxLatest', origin);
-  }
-}
-
 /** Every station's precipitation of the last 75 min, so a page that just opened judges the gauges
  *  like one open for an hour (see recentPrecip.ts). */
 /**
@@ -1037,7 +1013,6 @@ const routes: Record<string, RouteHandler> = {
   '/api/v1/stations': handleStations,
   '/api/v1/stations/list': handleStationList,
   '/api/v1/stations/exposure': handleStationExposure,
-  '/api/v1/stations/mg-aux-latest': handleMgAuxLatest,
   '/api/v1/reports/recent': handleRecentReports,
   '/api/v1/readings': handleReadings,
   '/api/v1/readings/latest': handleLatest,
@@ -1068,6 +1043,10 @@ const routes: Record<string, RouteHandler> = {
   // Grouped fire events with commune + burnt hectares (EFFIS)
   '/api/v1/fires/events': handleFireEvents,
   // ── Analytics (Phase 3) — pre-computed rollups from continuous aggregates ──
+  // Kept on purpose with no caller in the web since 3.0.0: lightning-heatmap,
+  // convection-trend and air-quality-trend are the way back for the cut sector
+  // summary panel, and convection-grid for the storm-risk layer, which returns
+  // once it is validated against measured lightning. Not dead code.
   '/api/v1/analytics/lightning-heatmap':  handleAnalyticsLightningHeatmap,
   '/api/v1/analytics/convection-trend':   handleAnalyticsConvectionTrend,
   '/api/v1/analytics/air-quality-trend':  handleAnalyticsAirQualityTrend,
@@ -1075,6 +1054,8 @@ const routes: Record<string, RouteHandler> = {
   '/api/v1/analytics/historical-baseline': handleAnalyticsHistoricalBaseline,
   '/api/v1/analytics/upper-air':          handleAnalyticsUpperAir,
   // ── Magic Window ──
+  // Kept on purpose with no caller since 3.0.0: the banner returns once the
+  // detector is validated. The detector and its table keep running.
   '/api/v1/magic-window/latest':          handleMagicWindowLatest,
   // ── Web Push (lightning-safety channel) ──
   '/api/v1/push/vapid-key':               handlePushVapidKey,

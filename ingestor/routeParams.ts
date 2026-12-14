@@ -20,7 +20,6 @@ export const ROUTE_PARAMS: Record<string, readonly string[] | null> = {
   '/api/v1/stations': [],
   '/api/v1/stations/list': ['source'],
   '/api/v1/stations/exposure': [],
-  '/api/v1/stations/mg-aux-latest': ['station_id'],
   '/api/v1/reports/recent': ['spot'],
   '/api/v1/readings': ['station_id', 'interval', 'limit', 'from', 'to'],
   '/api/v1/readings/latest': ['station_id', 'source'],
