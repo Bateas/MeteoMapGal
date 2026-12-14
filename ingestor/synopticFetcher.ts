@@ -257,16 +257,6 @@ async function batchInsertConvection(rows: ConvectionRow[]): Promise<number> {
 // ── Public entry ─────────────────────────────────────
 
 /**
- * One synoptic cycle: hit Open-Meteo for each sector, persist upper-air +
- * convection. ON CONFLICT DO UPDATE because the same hour gets refined as
- * the model run progresses (e.g. forecast → analysis), and we want the
- * latest authoritative value.
- *
- * The past_hours=6 + forecast_hours=FORECAST_HOURS window means each poll
- * re-reads the last 6 h, so we capture the model's most recent re-analysis
- * of recent past hours (where the data is most accurate), and the next 36 h.
- */
-/**
  * Roughly when the last synoptic cycle ran, for the first run after a start
  * (startupSchedule.ts): each cycle stores the next FORECAST_HOURS hours, so the
  * furthest stored hour minus that span. Read a little early on purpose (the
@@ -285,6 +275,16 @@ export async function lastSynopticRunMs(): Promise<number | null> {
   }
 }
 
+/**
+ * One synoptic cycle: hit Open-Meteo for each sector, persist upper-air +
+ * convection. ON CONFLICT DO UPDATE because the same hour gets refined as
+ * the model run progresses (e.g. forecast → analysis), and we want the
+ * latest authoritative value.
+ *
+ * The past_hours=6 + forecast_hours=FORECAST_HOURS window means each poll
+ * re-reads the last 6 h, so we capture the model's most recent re-analysis
+ * of recent past hours (where the data is most accurate), and the next 36 h.
+ */
 export async function runSynopticCycle(): Promise<void> {
   if (isOpenMeteoBreakerOpen()) {
     log.warn(

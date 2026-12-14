@@ -711,15 +711,6 @@ async function handleMagicWindowLatest(
   }
 }
 
-// ── Fires with lightning attribution ───────────────────
-
-/**
- * Fires of the last `days` annotated with the strikes that may have lit them.
- *
- * Reads `active_fires` (what the 24/7 fetcher has stored) rather than the live
- * FIRMS proxy: the attribution needs our lightning history anyway, and the
- * fetcher polls at the same ~1h cadence as the satellites publish.
- */
 /**
  * Strikes of the last 30 min / 2 h / 24 h for the map (6-oct). The browser used to pull the
  * whole day from meteo2api through our proxy every minute in a storm (1 MB per tab, and one
@@ -744,6 +735,15 @@ async function handleLightningRecent(
   }
 }
 
+// ── Fires with lightning attribution ───────────────────
+
+/**
+ * Fires of the last `days` annotated with the strikes that may have lit them.
+ *
+ * Reads `active_fires` (what the 24/7 fetcher has stored) rather than the live
+ * FIRMS proxy: the attribution needs our lightning history anyway, and the
+ * fetcher polls at the same ~1h cadence as the satellites publish.
+ */
 async function handleFires(
   params: Record<string, string>,
   res: http.ServerResponse,
@@ -879,8 +879,6 @@ async function handleFireEvents(
   }
 }
 
-/** Every station's precipitation of the last 75 min, so a page that just opened judges the gauges
- *  like one open for an hour (see recentPrecip.ts). */
 /**
  * Newest stored METAR per airport (21-oct audit, finding 14). The archive already keeps every
  * report in `metar_reports`; the map read them from aviationweather.gov through our proxy as
@@ -958,6 +956,8 @@ async function handleMeteoPointRain(
   }
 }
 
+/** Every station's precipitation of the last 75 min, so a page that just opened judges the gauges
+ *  like one open for an hour (see recentPrecip.ts). */
 async function handleRecentPrecip(
   _params: Record<string, string>,
   res: http.ServerResponse,

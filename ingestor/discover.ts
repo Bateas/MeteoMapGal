@@ -429,8 +429,7 @@ async function discoverNetatmo(): Promise<NormalizedStation[]> {
 
   const allStations: NormalizedStation[] = [];
 
-  /** Fetch Netatmo stations in a bbox around a point */
-  /** `requiredData` narrows the answer to stations carrying that sensor.
+  /** Fetch Netatmo stations in a bbox around a point. `requiredData` narrows the answer to stations carrying that sensor.
    *  Asking for 'wind' is right inside a sector — the anemometer is what a
    *  verdict needs — but it is also why Netatmo looked so thin everywhere
    *  else: the wind module is a rare add-on, so the cities full of Netatmo

@@ -178,7 +178,6 @@ export async function queryRecentFieldReports(spotId: string, windowMin: number)
   }));
 }
 
-/** List all stations with their last reading time, count, and coordinates */
 /** The Historico station list. Counts and last reading cover the last STATION_STATS_DAYS: until
  *  v2.191.2 it grouped the WHOLE readings hypertable on every cold call (3.8 s on 30-sep, 9.8 s on
  *  21-oct, growing with the table toward the 15 s client limit). The base is the stations table,

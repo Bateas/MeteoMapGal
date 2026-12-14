@@ -392,13 +392,6 @@ async function batchInsertRows(rows: ConvectionGridRow[]): Promise<number> {
 // ── Public entry ────────────────────────────────────────────────────
 
 /**
- * One full convection grid cycle:
- *   1. Generate cell list from GALICIA_GRID
- *   2. Fetch Open-Meteo in batches of 200 coords with 3s spacing
- *   3. Parse per-cell responses into rows
- *   4. Bulk insert with ON CONFLICT DO UPDATE
- */
-/**
  * When the last grid cycle wrote, for the first run after a start
  * (startupSchedule.ts). Bounded by forecast time so it reads recent chunks
  * only. Null with nothing recent stored, or on error.
@@ -415,6 +408,13 @@ export async function lastConvectionGridRunMs(): Promise<number | null> {
   }
 }
 
+/**
+ * One full convection grid cycle:
+ *   1. Generate cell list from GALICIA_GRID
+ *   2. Fetch Open-Meteo in batches of 200 coords with 3s spacing
+ *   3. Parse per-cell responses into rows
+ *   4. Bulk insert with ON CONFLICT DO UPDATE
+ */
 export async function runConvectionGridCycle(): Promise<void> {
   if (isOpenMeteoBreakerOpen()) {
     log.warn(

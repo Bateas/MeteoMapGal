@@ -740,11 +740,6 @@ async function getRecentStrikes(): Promise<ProximityStrike[]> {
 }
 
 /**
- * Assess per-spot lightning risk and dispatch ONE message per sector listing
- * the affected spots — a storm over the ría would otherwise fire the same
- * information five times, once per spot.
- */
-/**
  * LOCAL lightning safety — "rayo a X km de TU spot". Observed strikes (certified source), not a
  * model; the per-spot distance is the signal the sector-wide storm probability structurally
  * cannot give. index.ts runs it right after each lightning poll (every 2 min in a storm, 5 in
@@ -759,6 +754,11 @@ export async function runLightningSafety(): Promise<void> {
   }
 }
 
+/**
+ * Assess per-spot lightning risk and dispatch ONE message per sector listing
+ * the affected spots — a storm over the ría would otherwise fire the same
+ * information five times, once per spot.
+ */
 async function checkLightningProximity(strikes: ProximityStrike[]): Promise<void> {
   if (strikes.length === 0) return; // quiet weather — no heartbeat needed
 
