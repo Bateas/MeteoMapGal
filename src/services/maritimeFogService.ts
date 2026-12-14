@@ -413,8 +413,9 @@ function assessBuoyFogRisk(
     level = 'riesgo';
   }
 
-  // Near-equilibrium: cap at 'riesgo' — advection mechanism is marginal
-  if (isNearEquilibrium && (level === 'critico' || level === 'alto')) {
+  // Near-equilibrium: cap at 'riesgo' — advection mechanism is marginal. Only 'alto' can reach
+  // here while 'critico' stays off (above); if it comes back, cap it here too.
+  if (isNearEquilibrium && level === 'alto') {
     level = 'riesgo';
     notes.push('cap: ΔT negativo limita severidad');
   }

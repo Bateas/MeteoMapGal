@@ -21,8 +21,8 @@
 # baseline. It needs `npm ci` in ingestor/ first (its types come from there).
 set -u
 
-BASELINE=35
-INGESTOR_BASELINE=1
+BASELINE=34
+INGESTOR_BASELINE=0
 CRASH_CODES='TS2304|TS2552|TS2307|TS2305|TS2724|TS2448'
 
 summary() {

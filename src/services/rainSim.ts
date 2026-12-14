@@ -28,10 +28,6 @@ export function simRainMode(): SimRainMode | null {
   } catch { return null; }
 }
 
-export function isSimRain(): boolean {
-  return simRainMode() !== null;
-}
-
 /** Ten frames ending ~5 min before `nowSec`. */
 export function simRainFrames(center: { lon: number; lat: number }, nowSec: number, mode: SimRainMode = 'cerca'): RadarMosaic[] {
   const probe = assembleMosaic([], BLOCK, 0);

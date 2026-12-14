@@ -111,12 +111,6 @@ export interface StormCluster {
   recentStrikePositions: [number, number][];
 }
 
-export interface StormTrackerState {
-  clusters: StormCluster[];
-  /** History of cluster centroids for velocity computation */
-  history: ClusterSnapshot[];
-}
-
 export interface ClusterSnapshot {
   timestamp: number;
   centroids: Array<{ id: string; lat: number; lon: number; strikeCount: number }>;

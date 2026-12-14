@@ -21,8 +21,6 @@
 
 export type Province = 'A Coruña' | 'Lugo' | 'Ourense' | 'Pontevedra';
 
-export const PROVINCES: Province[] = ['A Coruña', 'Lugo', 'Ourense', 'Pontevedra'];
-
 /** Strip accents and case so "A CORUÑA", "A Coruna" and "Coruña" all meet. */
 function fold(raw: string): string {
   return raw

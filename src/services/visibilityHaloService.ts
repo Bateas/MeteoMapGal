@@ -25,27 +25,6 @@ const ALT_BUFFER_M = 50;
 /** Coastal-station altitude cap (meters). Below this, water cells get the halo */
 const COASTAL_ALT_M = 50;
 
-export interface VisibilityHaloInput {
-  stationId: string;
-  name: string;
-  lat: number;
-  lon: number;
-  visibilityKm: number;
-  /** Ground elevation at the station from the DEM tiles (api/demElevation), in meters */
-  stationElevM: number | null;
-}
-
-export interface HaloCell {
-  lng: number;
-  lat: number;
-  /** Width of the cell in degrees (lon) */
-  cellW: number;
-  /** Height of the cell in degrees (lat) */
-  cellH: number;
-  /** 0..1 density bucket */
-  density: number;
-}
-
 /**
  * Compute halo radius (km) for a given visibility reading.
  * Lower visibility → wider halo (denser fog spreads further).

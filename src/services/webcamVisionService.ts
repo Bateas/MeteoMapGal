@@ -493,12 +493,3 @@ function parseVisionResponse(raw: string): ParsedVisionResponse {
     };
   }
 }
-
-// ── Beaufort Utilities (exported for UI) ─────────────────
-
-export function beaufortToKnots(force: number): { min: number; max: number; mid: number } {
-  const entry = BEAUFORT_SCALE[Math.max(0, Math.min(7, force))] ?? BEAUFORT_SCALE[0];
-  return { min: entry.minKt, max: entry.maxKt, mid: (entry.minKt + entry.maxKt) / 2 };
-}
-
-export { BEAUFORT_SCALE };

@@ -45,9 +45,6 @@ export interface ThermalProfile {
 
 // ── Constants ─────────────────────────────────────────────
 
-/** Standard environmental lapse rate (°C per km, negative = cooling with altitude) */
-export const STANDARD_LAPSE_RATE = -6.5;
-
 /**
  * Minimum valid altitude (m). Stations below this are excluded because inland
  * Ourense has no real stations at sea level — altitude=0 from WU means "unknown".
