@@ -15,7 +15,6 @@ import type { SurfWaveEntry } from '../services/surfVerdictEngine';
 import type { HourlyForecast } from '../types/forecast';
 import type { UpperAirLevel } from '../services/synopticRegime';
 
-/** Historical wind speed entry for sparkline */
 /** Points older than this are dropped when rehydrating: the sparkline is
  *  labelled "2h" and must not splice yesterday onto today. Matches MAX_HISTORY
  *  (24 points at five-minute intervals) from the other end. */
