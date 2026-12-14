@@ -1,23 +1,6 @@
 import type { MarkerInstance } from 'react-map-gl/maplibre';
 
 /**
- * Make a react-map-gl <Marker> wrapper a real, named, keyboard button.
- *
- * react-map-gl creates the wrapper <div> itself (document.createElement) and
- * portals the JSX children into it, so JSX props and a synthetic onKeyDown never
- * reach it. MapLibre's Marker.addTo() then stamps role="button" and
- * aria-label="Map marker" ONLY IF they are absent, and never sets tabindex (it
- * only does that in setPopup(), which we do not use). MarkerOptions has no
- * label/role/tabindex option, so the only handle is the Marker ref, whose
- * getElement() is that wrapper.
- *
- * Idempotent: attributes are overwritten and onkeydown is a property (replaced,
- * never stacked), so it is safe on every ref re-attach. It does not touch style
- * (the zIndex from <Marker style>) or pointer events; mouse and touch still go
- * through <Marker onClick>, and MapLibre's own mousedown preventDefault keeps a
- * click from ever focusing the wrapper, so no focus ring appears on tap.
- */
-/**
  * The marker a card was last opened from with the keyboard. A card that peeks on a phone does not take the focus
  * from a tap (the map is still in use), but from Enter or Space it must: the marker re-renders as the selected one,
  * the browser drops the focus to <body>, and a screen reader is left saying nothing (P4, 18-nov). Read once.
@@ -34,6 +17,23 @@ export function takeKeyboardOpener(nowMs = Date.now()): HTMLElement | null {
 /** Keys MapLibre's KeyboardHandler turns into a pan or a zoom. */
 const MAP_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '=', '-', '_']);
 
+/**
+ * Make a react-map-gl <Marker> wrapper a real, named, keyboard button.
+ *
+ * react-map-gl creates the wrapper <div> itself (document.createElement) and
+ * portals the JSX children into it, so JSX props and a synthetic onKeyDown never
+ * reach it. MapLibre's Marker.addTo() then stamps role="button" and
+ * aria-label="Map marker" ONLY IF they are absent, and never sets tabindex (it
+ * only does that in setPopup(), which we do not use). MarkerOptions has no
+ * label/role/tabindex option, so the only handle is the Marker ref, whose
+ * getElement() is that wrapper.
+ *
+ * Idempotent: attributes are overwritten and onkeydown is a property (replaced,
+ * never stacked), so it is safe on every ref re-attach. It does not touch style
+ * (the zIndex from <Marker style>) or pointer events; mouse and touch still go
+ * through <Marker onClick>, and MapLibre's own mousedown preventDefault keeps a
+ * click from ever focusing the wrapper, so no focus ring appears on tap.
+ */
 export function makeMarkerButton(
   marker: MarkerInstance | null,
   label: string,

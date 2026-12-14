@@ -217,16 +217,6 @@ export async function registerWindArrowIcons(
 }
 
 /**
- * GPU-accelerated wind field overlay.
- * Uses a single GeoJSON source + symbol layer instead of 240+ DOM Markers.
- * All arrows are rendered on the GPU — zero JS overhead during pan/zoom.
- *
- * Dynamic offset scaling:
- * As the user zooms in or out, `zoomScale = 2^(11 - zoom)` scales geographic
- * degree offsets so the 6 arrows maintain an optimal ~31px screen radius
- * around the station marker at any zoom level (8 to 16).
- */
-/**
  * Build GeoJSON FeatureCollection containing 6-arrow hex clusters for all eligible wind sources.
  */
 export function buildWindFieldGeoJSON(
@@ -332,6 +322,16 @@ export const WIND_ARROW_ICON_SIZE_COMPACT: maplibregl.ExpressionSpecification = 
   14, ['interpolate', ['linear'], ['get', 'speed'], 0, 0.46, 3, 0.54, 6, 0.66, 10, 0.78],
 ];
 
+/**
+ * GPU-accelerated wind field overlay.
+ * Uses a single GeoJSON source + symbol layer instead of 240+ DOM Markers.
+ * All arrows are rendered on the GPU — zero JS overhead during pan/zoom.
+ *
+ * Dynamic offset scaling:
+ * As the user zooms in or out, `zoomScale = 2^(11 - zoom)` scales geographic
+ * degree offsets so the 6 arrows maintain an optimal ~31px screen radius
+ * around the station marker at any zoom level (8 to 16).
+ */
 export const WindFieldOverlay = memo(function WindFieldOverlay({
   stations,
   readings,
