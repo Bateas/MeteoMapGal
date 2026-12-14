@@ -40,7 +40,6 @@ interface SpotWarningNoticeProps {
   windKt?: number | null;
   /** Override the sector warnings from the store (tests, previews) */
   warnings?: MGWarning[];
-  className?: string;
 }
 
 /** `?simorange=<value>` → which demo case to render */
@@ -73,7 +72,6 @@ export function SpotWarningNotice({
   waveIsModel,
   windKt,
   warnings,
-  className,
 }: SpotWarningNoticeProps) {
   const storeWarnings = useWarningsStore((s) => s.sectorWarnings);
   // User-driven expansion. The safety cases below force the block open
@@ -126,7 +124,7 @@ export function SpotWarningNotice({
   );
 
   return (
-    <div className={`gf-note gf-note--block ${toneClass} ${className ?? ''}`} style={{ display: 'block' }}>
+    <div className={`gf-note gf-note--block ${toneClass}`} style={{ display: 'block' }}>
       {forceOpen ? (
         <div className="flex items-start gf-strong" style={{ gap: 6 }}>
           {headlineRow}

@@ -13,12 +13,6 @@ export function timeAgoEs(ts: Date): string {
   return `hace ${hrs}h`;
 }
 
-/** Direction arrow character from degrees */
-export function dirArrow(deg: number): string {
-  const arrows = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];
-  return arrows[Math.round(deg / 45) % 8];
-}
-
 /** Compass label from azimuth degrees */
 export function azimuthLabel(deg: number): string {
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

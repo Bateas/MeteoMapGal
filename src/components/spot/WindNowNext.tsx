@@ -35,10 +35,6 @@ function measuredWind(spotId: string): Promise<AxisPoint[]> {
   return request;
 }
 
-export function __clearWindNowNextCacheForTests() {
-  cache.clear();
-}
-
 export function WindNowNext({ spotId, forecast, nowKt }: { spotId: string; forecast: HourlyForecast[]; nowKt: number }) {
   const [past, setPast] = useState<AxisPoint[]>([]);
   useEffect(() => {

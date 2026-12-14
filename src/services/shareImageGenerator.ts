@@ -37,7 +37,6 @@ export interface ShareCardData {
   gustKt: number | null;
   airTempC: number | null;
   waterTempC: number | null;
-  waveSummary: string | null;
   summary: string | null;
   /** «entre Navegable y Bueno» when the wind sits on a verdict line. */
   doubt?: string | null;
@@ -73,7 +72,6 @@ export function buildShareData(
   score: SpotScore,
   extras: {
     sectorId: 'embalse' | 'rias';
-    waveSummary?: string | null;
   } = { sectorId: 'rias' },
 ): ShareCardData {
   // Defence in depth. The share button is gated too, but an image is the one
@@ -102,7 +100,6 @@ export function buildShareData(
     gustKt: gust != null ? Math.round(gust) : null,
     airTempC: score.airTemp != null ? Math.round(score.airTemp * 10) / 10 : null,
     waterTempC: score.waterTemp != null ? Math.round(score.waterTemp * 10) / 10 : null,
-    waveSummary: extras.waveSummary ?? null,
     summary: score.summary ?? null,
     doubt: verdictDoubtText(score),
     gusty: isGusty(score),
@@ -216,7 +213,6 @@ export function renderShareCanvas(canvas: HTMLCanvasElement, data: ShareCardData
   const lines: string[] = [];
   if (data.airTempC != null) lines.push(`Aire ${data.airTempC.toFixed(1)}C`);
   if (data.waterTempC != null) lines.push(`Mar ${data.waterTempC.toFixed(1)}C`);
-  if (data.waveSummary) lines.push(`Olas ${data.waveSummary}`);
   if (lines.length > 0) ctx.fillText(fitText(ctx, lines.join('   -   '), CARD_W - PAD * 2), PAD, 520);
 
   // Brand bottom-left
@@ -352,7 +348,6 @@ export function buildShareText(data: ShareCardData): string {
   if (data.gustKt != null && data.windKt != null && data.gustKt >= data.windKt + 5) {
     line1Bits.push(`rachas ${data.gustKt} kt`);
   }
-  if (data.waveSummary) line1Bits.push(`olas ${data.waveSummary}`);
 
   // Line 2: water / air bonus
   const extras: string[] = [];

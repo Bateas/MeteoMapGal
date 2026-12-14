@@ -101,16 +101,6 @@ describe('buildShareData', () => {
     expect(data.airTempC).toBe(19.5);
     expect(data.waterTempC).toBe(16.8);
   });
-
-  it('includes wave summary when provided', () => {
-    const data = buildShareData(SPOT_CESANTES, SCORE_BASE, { sectorId: 'rias', waveSummary: '0.8m 8s SW' });
-    expect(data.waveSummary).toBe('0.8m 8s SW');
-  });
-
-  it('null wave summary when not provided', () => {
-    const data = buildShareData(SPOT_CESANTES, SCORE_BASE, { sectorId: 'rias' });
-    expect(data.waveSummary).toBeNull();
-  });
 });
 
 // ── buildShareFilename ──────────────────────────────────────
@@ -169,12 +159,6 @@ describe('buildShareText', () => {
     // wind kt should be absent in line 1 — but "MeteoMapGal" line is still there
     const firstLine = text.split('\n')[0];
     expect(firstLine).not.toContain('kt');
-  });
-
-  it('includes waveSummary when present', () => {
-    const data = buildShareData(SPOT_CESANTES, SCORE_BASE, { sectorId: 'rias', waveSummary: '1.2m' });
-    const text = buildShareText(data);
-    expect(text).toContain('olas 1.2m');
   });
 
   // The gust lives on SpotScore.gustKt, NOT inside the wind consensus. This

@@ -31,15 +31,12 @@ import {
 interface ShareSpotModalProps {
   spot: SailingSpot;
   score: SpotScore;
-  /** Pre-formatted wave summary, e.g. "0.8m 8s SW". Surf spots only. */
-  waveSummary?: string | null;
   onClose: () => void;
 }
 
 export const ShareSpotModal = memo(function ShareSpotModal({
   spot,
   score,
-  waveSummary,
   onClose,
 }: ShareSpotModalProps) {
   const sectorId = useSectorStore((s) => s.activeSector.id);
@@ -51,7 +48,6 @@ export const ShareSpotModal = memo(function ShareSpotModal({
   // Build the card data once per popup-open
   const data = buildShareData(spot, score, {
     sectorId: sectorId === 'rias' ? 'rias' : 'embalse',
-    waveSummary: waveSummary ?? null,
   });
 
   // Render the canvas after mount, wait for fonts so DM Sans paints right
