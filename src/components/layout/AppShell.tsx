@@ -87,11 +87,6 @@ function CollapsedSidebar({ onExpand }: { onExpand: () => void }) {
 }
 
 /**
- * Nothing on screen and nothing on the way. It has to be worked out here: when every network fails, the
- * discovery returns an empty list, with no error at all, and the map would just stay empty. The wait
- * rides over the moment between the end of the discovery and the start of the first reading.
- */
-/**
  * The dot of Condiciones (the worst colour of its list, official warnings and lightning included) read here
  * and not in AppShell: its eleven store slices re-rendered the whole map tree; measured on 19-nov, about
  * 7 extra renders of the map during start-up. Now only the header or the bottom bar repaints.
@@ -103,6 +98,11 @@ function BottomNavWithConditions() {
   return <MobileBottomNav fieldAlertLevel={useConditionsList().level} />;
 }
 
+/**
+ * Nothing on screen and nothing on the way. It has to be worked out here: when every network fails, the
+ * discovery returns an empty list, with no error at all, and the map would just stay empty. The wait
+ * rides over the moment between the end of the discovery and the start of the first reading.
+ */
 function NoDataNotice({ onRetry }: { onRetry: () => void }) {
   const error = useWeatherStore((s) => s.error);
   const nothingComing = useWeatherStore((s) => s.currentReadings.size === 0 && !s.isLoading);
