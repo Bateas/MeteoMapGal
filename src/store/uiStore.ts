@@ -48,7 +48,6 @@ interface UIState {
   toggleSidebarCollapsed: () => void;
   setFeedbackOpen: (open: boolean) => void;
   setRequestedTab: (tab: string | null) => void;
-  toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
   toggleGuide: () => void;
   setGuideOpen: (open: boolean) => void;
@@ -57,7 +56,6 @@ interface UIState {
   setListHover: (target: { lon: number; lat: number; offsetX?: number } | null) => void;
   setOnboardingStep: (step: number | null) => void;
   completeOnboarding: () => void;
-  resetOnboarding: () => void;
   /** Alpha mode: marks a device of the team; nothing opens behind it today. Persisted. */
   alphaMode: boolean;
   toggleAlphaMode: () => void;
@@ -122,7 +120,6 @@ export const useUIStore = create<UIState>()(
       toggleSidebarCollapsed: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setFeedbackOpen: (open) => set({ feedbackOpen: open }),
       setRequestedTab: (tab) => set({ requestedTab: tab }),
-      toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
       setSidebarOpen: (open) => set({ sidebarOpen: open }),
       toggleGuide: () => set((s) => ({ guideOpen: !s.guideOpen })),
       setGuideOpen: (open) => set({ guideOpen: open }),
@@ -131,7 +128,6 @@ export const useUIStore = create<UIState>()(
       setListHover: (listHover) => set({ listHover }),
       setOnboardingStep: (step) => set({ onboardingStep: step }),
       completeOnboarding: () => set({ onboardingStep: null, onboardingCompleted: true }),
-      resetOnboarding: () => set({ onboardingStep: 0, onboardingCompleted: false }),
       alphaMode: false,
       toggleAlphaMode: () => set((s) => ({ alphaMode: !s.alphaMode })),
       setAlphaMode: (v) => set({ alphaMode: v }),

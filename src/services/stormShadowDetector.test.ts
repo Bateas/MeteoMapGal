@@ -11,7 +11,6 @@ import {
   buildSolarSnapshots,
   buildWindAnomalies,
   detectStormShadow,
-  computeSolarIndex,
   estimateCloudCover,
   type SolarSnapshot,
   type WindAnomaly,
@@ -217,27 +216,7 @@ describe('detectStormShadow', () => {
   });
 });
 
-// ── computeSolarIndex / estimateCloudCover ───────────────
-
-describe('computeSolarIndex', () => {
-  it('returns -1 for no data', () => {
-    expect(computeSolarIndex([])).toBe(-1);
-  });
-
-  it('returns ~100 for full clear sky', () => {
-    const snaps: SolarSnapshot[] = [
-      { stationId: 'a', lat: 42, lon: -8, radiation: 900, previousRadiation: null, dropRate: 0, isShadowed: false, shadowOnsetTime: null },
-    ];
-    expect(computeSolarIndex(snaps)).toBe(100);
-  });
-
-  it('returns ~50 for half radiation', () => {
-    const snaps: SolarSnapshot[] = [
-      { stationId: 'a', lat: 42, lon: -8, radiation: 450, previousRadiation: null, dropRate: 0, isShadowed: false, shadowOnsetTime: null },
-    ];
-    expect(computeSolarIndex(snaps)).toBe(50);
-  });
-});
+// ── estimateCloudCover ───────────────
 
 describe('estimateCloudCover', () => {
   it('full overcast when no radiation', () => {

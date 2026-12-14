@@ -443,22 +443,8 @@ export function detectStormShadow(
 }
 
 /**
- * Compute an aggregate "solar index" for a zone from all stations with solar data.
- * Returns 0 (total shadow) to 100 (full clear sky).
- * Useful for replacing Open-Meteo forecast cloudCover with real data.
- */
-export function computeSolarIndex(
-  snapshots: SolarSnapshot[],
-  maxExpectedRadiation = 900, // Peak summer W/m² in Galicia
-): number {
-  if (snapshots.length === 0) return -1; // No data
-  const avg = snapshots.reduce((sum, s) => sum + s.radiation, 0) / snapshots.length;
-  return Math.round(Math.min(100, (avg / maxExpectedRadiation) * 100));
-}
-
-/**
  * Estimate cloud cover percentage from solar radiation.
- * Inverse of solar index — useful for feeding into thermal scoring.
+ * Useful for feeding into thermal scoring.
  * Returns 0 (clear) to 100 (overcast).
  */
 export function estimateCloudCover(

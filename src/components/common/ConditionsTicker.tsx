@@ -12,7 +12,7 @@
  * Reads from existing stores: no fetches of its own.
  */
 import { memo, useEffect, useMemo } from 'react';
-import { useSpot } from '../../store/typedSelectors';
+import { useSpotStore } from '../../store/spotStore';
 import { useSectorStore } from '../../store/sectorStore';
 import { isCoastalSector } from '../../config/sectors';
 import { useRainNowStore } from '../../store/rainNowStore';
@@ -74,7 +74,7 @@ export function joinWarningTypes(a: string, b: string): string {
 }
 
 export const ConditionsTicker = memo(function ConditionsTicker({ simple = false }: ConditionsTickerProps) {
-  const scores = useSpot.use.scores();
+  const scores = useSpotStore((s) => s.scores);
   const sector = useSectorStore((s) => s.activeSector);
   const sectorId = sector.id;
   const forecastHourly = useForecastStore((s) => s.hourly);
@@ -96,7 +96,7 @@ export const ConditionsTicker = memo(function ConditionsTicker({ simple = false 
   const meteoTide = useMeteoTide(isCoastalSector(sectorId) ? COAST_TIDE_STATION : undefined);
   // The open spot card paints its own «Agua N cm…» line when its spot has a tide station and that
   // gauge reads a notable level: the same two conditions as SpotTideSummary, asked of the same hook.
-  const openSpotId = useSpot((st) => st.activeSpotId);
+  const openSpotId = useSpotStore((st) => st.activeSpotId);
   const cardTide = useMeteoTide(cardTideStation(openSpotId));
   const cardSaysTide = !!cardTide && cardTide.level !== 'none';
   const aloft = useAloft();

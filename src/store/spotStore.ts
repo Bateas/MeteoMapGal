@@ -55,12 +55,8 @@ interface SpotState {
   sectorForecast: HourlyForecast[];
   /** Per-spot thermal precursor results (keyed by spot.id) */
   thermalPrecursors: Map<string, ThermalPrecursorResult>;
-  /** Last thermal precursor computation timestamp */
-  precursorsFetchedAt: number;
   /** Per-spot webcam vision results (keyed by spot.id) */
   webcamVision: Map<string, WebcamVisionResult>;
-  /** Last webcam vision analysis timestamp */
-  visionAnalyzedAt: number;
   /** Per-surf-spot wave forecast + THE surf verdict (keyed by spot.id). Written
    *  only by useSurfMarineData; marker, list, popup and ticker only read it. */
   surfWaveCache: Map<string, SurfWaveEntry>;
@@ -108,9 +104,7 @@ export const useSpotStore = create<SpotState & SpotActions>()(
         windowsFetchedAt: 0,
         sectorForecast: [],
         thermalPrecursors: new Map(),
-        precursorsFetchedAt: 0,
         webcamVision: new Map(),
-        visionAnalyzedAt: 0,
         surfWaveCache: new Map(),
         spotForecasts: new Map(),
         upperAir: null,
@@ -168,10 +162,10 @@ export const useSpotStore = create<SpotState & SpotActions>()(
           set({ sectorForecast }, undefined, 'setSectorForecast'),
 
         setThermalPrecursors: (thermalPrecursors) =>
-          set({ thermalPrecursors, precursorsFetchedAt: Date.now() }, undefined, 'setThermalPrecursors'),
+          set({ thermalPrecursors }, undefined, 'setThermalPrecursors'),
 
         setWebcamVision: (webcamVision) =>
-          set({ webcamVision, visionAnalyzedAt: Date.now() }, undefined, 'setWebcamVision'),
+          set({ webcamVision }, undefined, 'setWebcamVision'),
 
         setSurfWave: (spotId, data) => {
           const next = new Map(useSpotStore.getState().surfWaveCache);
