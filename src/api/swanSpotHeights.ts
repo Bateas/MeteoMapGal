@@ -41,7 +41,8 @@ export function swanHeightsFor(spots: SailingSpot[], base?: string, nowMs = Date
   return out;
 }
 
-/** Waits for a refresh in progress (the server's cycle wants the fresh value on its first run). */
+/** Waits for a refresh in progress, then answers like swanHeightsFor. Only the tests use it, to wait for the
+ *  answer: the app and the server read swanHeightsFor. */
 export async function settledSwanHeights(spots: SailingSpot[], base?: string): Promise<Map<string, number>> {
   swanHeightsFor(spots, base);
   if (inFlight) await inFlight;

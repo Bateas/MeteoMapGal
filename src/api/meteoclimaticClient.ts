@@ -2,10 +2,6 @@ import type { MeteoclimaticRawStation } from '../types/meteoclimatic';
 import { METEOCLIMATIC_REGIONS } from '../types/meteoclimatic';
 import { METEOCLIMATIC } from '../config/apiEndpoints';
 
-/**
- * Parse a Meteoclimatic XML feed into structured station data.
- * Uses DOMParser to handle the XML response.
- */
 /** Decode HTML entities (e.g. &ntilde; → ñ) that some XML feeds leave unresolved. */
 const ENTITY_MAP: Record<string, string> = {
   '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'",
@@ -20,6 +16,10 @@ function decodeEntities(text: string): string {
   return text.replace(/&[a-zA-Z]+;/g, (m) => ENTITY_MAP[m] ?? m);
 }
 
+/**
+ * Parse a Meteoclimatic XML feed into structured station data.
+ * Uses DOMParser to handle the XML response.
+ */
 function parseXmlFeed(xmlText: string): MeteoclimaticRawStation[] {
   const parser = new DOMParser();
   const doc = parser.parseFromString(xmlText, 'text/xml');

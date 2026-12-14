@@ -71,11 +71,6 @@ export interface MetarEntry {
 }
 
 /**
- * Map the raw API payload to `VisibilityReading[]`. Null-safe on every
- * field: a station missing coords, timestamp or a trustworthy visibility
- * is dropped entirely rather than half-filled.
- */
-/**
  * Whether a METAR's PRESENT weather is precipitation without fog. Only the body counts: the trend
  * (TEMPO/BECMG/NOSIG) and remarks are forecast or recent weather (RE...), and «VC» is the vicinity,
  * not the station. Fog or mist reported with the rain (FG/BR) keeps it a fog candidate.
@@ -89,6 +84,11 @@ export function metarPrecipWithoutFog(rawOb: string | undefined): boolean {
   return precip && !fog;
 }
 
+/**
+ * Map the raw API payload to `VisibilityReading[]`. Null-safe on every
+ * field: a station missing coords, timestamp or a trustworthy visibility
+ * is dropped entirely rather than half-filled.
+ */
 export function metarToVisibilityReadings(payload: unknown): VisibilityReading[] {
   if (!Array.isArray(payload)) return [];
 
