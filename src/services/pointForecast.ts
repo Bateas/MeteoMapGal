@@ -196,7 +196,6 @@ export function warningTypeEs(type: string): string {
   return TYPE_ES.find(([re]) => re.test(type))?.[1] ?? type;
 }
 
-/** Official warnings not yet over in exactly these zones, soonest first; one line per kind and zone. */
 /** Echo that counts as rain over a point: the cut of the rain layer, and only a recent frame. */
 const RADAR_RAIN_DBZ = 20;
 const RADAR_MAX_AGE_MIN = 25;
@@ -226,6 +225,7 @@ export function panoramaWithLiveGauge<T extends { state: string; text: string }>
   return { ...status, text: `${gauge.name} acaba de medir lluvia (${fmtMm(gauge.mmPerHour)} mm/h), aún sin comparar con el WRF.` };
 }
 
+/** Official warnings not yet over in exactly these zones, soonest first; one line per kind and zone. */
 export function warningsForZones(warnings: MGWarning[], zones: string[], now: Date): ZoneWarning[] {
   const wanted = zones.map((z) => z.toLowerCase());
   const best = new Map<string, ZoneWarning & { startMs: number }>();

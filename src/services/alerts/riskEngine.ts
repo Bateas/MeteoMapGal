@@ -32,6 +32,11 @@ export function colorFromSeverity(severity: AlertSeverity): 'green' | 'yellow' |
 
 // ── Composite risk index ─────────────────────────────────────
 
+/** Severity rank for comparison (higher = more severe) */
+const SEVERITY_RANK: Record<AlertSeverity, number> = {
+  info: 0, moderate: 1, high: 2, critical: 3,
+};
+
 /**
  * Compute composite risk from all active alerts.
  *
@@ -40,11 +45,6 @@ export function colorFromSeverity(severity: AlertSeverity): 'green' | 'yellow' |
  * ones (thermal x1.0). The final score is normalized by dividing by the
  * HIGHEST weight among active alerts, so the weight hierarchy is preserved.
  */
-/** Severity rank for comparison (higher = more severe) */
-const SEVERITY_RANK: Record<AlertSeverity, number> = {
-  info: 0, moderate: 1, high: 2, critical: 3,
-};
-
 export function computeCompositeRisk(alerts: UnifiedAlert[]): CompositeRisk {
   if (alerts.length === 0) {
     return { score: 0, severity: 'info', color: 'green', activeCount: 0 };

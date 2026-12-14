@@ -647,10 +647,6 @@ export function signatureOptions(
   };
 }
 
-/**
- * Build UnifiedAlert[] from maritime fog assessment.
- * Only emits alerts if risk is riesgo or above.
- */
 /** Rain that rules fog out: at least this much in one interval reading of a gauge (drizzle in fog
  *  stays below it), on two gauges, or a METAR reporting precipitation without fog or mist. */
 const RAIN_VETO_MM = 0.5;
@@ -682,6 +678,10 @@ export function activeRainVeto(
   return false;
 }
 
+/**
+ * Build UnifiedAlert[] from maritime fog assessment.
+ * Only emits alerts if risk is riesgo or above.
+ */
 export function buildMaritimeFogAlerts(
   buoys: BuoyReading[],
   stationReadings: Map<string, NormalizedReading>,

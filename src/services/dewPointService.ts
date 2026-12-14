@@ -110,8 +110,7 @@ function calculateSpreadTrend(series: SpreadPoint[]): number | null {
  *
  * @param allReadings - Map of stationId → reading history (from weatherStore)
  * @param now - current time (for testability)
- */
-/**
+ *
  * Enhanced fog analysis: cross-references real station readings with
  * Open-Meteo forecast for improved confidence and earlier ETA predictions.
  *

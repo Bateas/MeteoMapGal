@@ -70,16 +70,6 @@ export function checkFrost(forecast: HourlyForecast[], center?: [number, number]
 // ── Rain / hail detection ────────────────────────────────
 
 /**
- * Check rain and hail risk in the forecast window.
- * Hail: CAPE > 1000 + heavy precipitation.
- *
- * Uses TWO time windows:
- * - Imminent (0-3h): lower thresholds, more aggressive alerts
- * - Extended (3-12h): higher thresholds, only alerts for heavy rain or hail
- *
- * Beyond 12h: no alerts (too uncertain for actionable info).
- */
-/**
  * Rain level of a block of forecast hours on its own, for the 48 h timeline: the imminent rules of
  * checkRainHail (hail -> critico; > 10 mm or > 2 mm with > 70 % -> alto; > 1 mm or > 70 % -> riesgo)
  * applied to those hours, whenever they fall. checkRainHail measures from NOW and ignores what lies
@@ -99,6 +89,16 @@ export function rainLevelForHours(hours: HourlyForecast[]): AlertLevel {
   return 'none';
 }
 
+/**
+ * Check rain and hail risk in the forecast window.
+ * Hail: CAPE > 1000 + heavy precipitation.
+ *
+ * Uses TWO time windows:
+ * - Imminent (0-3h): lower thresholds, more aggressive alerts
+ * - Extended (3-12h): higher thresholds, only alerts for heavy rain or hail
+ *
+ * Beyond 12h: no alerts (too uncertain for actionable info).
+ */
 export function checkRainHail(forecast: HourlyForecast[]): RainAlert {
   const noAlert: RainAlert = {
     level: 'none', maxPrecip: 0, maxProbability: 0, rainAccum6h: 0,

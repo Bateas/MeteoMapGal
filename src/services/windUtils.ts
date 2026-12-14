@@ -20,11 +20,6 @@ export function windArrowRotation(fromDegrees: number): number {
 }
 
 /**
- * Color for wind speed visualization — tuned for inland reservoir conditions.
- * More color resolution in the 3–17 kt range where most sailing action happens.
- * Input: speed in m/s. Thresholds shown in approximate knots.
- */
-/**
  * The map's scale, in whole knots (the figure on screen): under 6 calma, under 8 flojo, under 12 navegable, under 18
  * bueno, the rest fuerte. One list for spot, arrow and wind layer: they had their own cuts, so at 6-7 kt the spot was
  * blue beside a green arrow, and at 12 kt gold beside a lime one.

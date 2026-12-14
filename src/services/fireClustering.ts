@@ -106,12 +106,6 @@ export function isFireActive(cluster: FireCluster, now = Date.now()): boolean {
 // ── Public API ────────────────────────────────────────────
 
 /**
- * Group hotspot detections into fires.
- *
- * @param fires    Filtered FIRMS detections (see `filterRealFires`)
- * @param radiusKm Grouping radius; the result is stable across 1-3 km
- */
-/**
  * How wide to group fires for DRAWING, given the zoom.
  *
  * The physical radius above (2km) answers "how many fires are there" and must
@@ -136,6 +130,12 @@ export function fireDisplayRadiusKm(zoom: number): number {
   return 15;
 }
 
+/**
+ * Group hotspot detections into fires.
+ *
+ * @param fires    Filtered FIRMS detections (see `filterRealFires`)
+ * @param radiusKm Grouping radius; the result is stable across 1-3 km
+ */
 export function clusterFires(
   fires: ActiveFire[],
   radiusKm = FIRE_CLUSTER_RADIUS_KM,

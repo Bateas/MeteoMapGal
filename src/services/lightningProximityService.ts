@@ -236,7 +236,6 @@ export function assessLightningWait(
   return out.sort((a, b) => b.untilMs - a.untilMs);
 }
 
-/** One human line per spot for alerts/UI: "Cesantes: rayo a 6km (5 en 20min, acercandose ~15min)" */
 /** Strikes in the window within OPPORTUNITY_STORM_KM of a point: a storm close enough that an
  *  opportunity alert («sal a navegar») must not go out. Null when there is none. */
 export function stormNearPoint(
@@ -258,6 +257,7 @@ export function stormNearPoint(
   return count >= OPPORTUNITY_STORM_MIN_STRIKES ? { count, nearestKm: Math.round(nearest) } : null;
 }
 
+/** One human line per spot for alerts/UI: "Cesantes: rayo a 6km (5 en 20min, acercandose ~15min)" */
 export function formatRiskLine(r: SpotLightningRisk): string {
   const kmTxt = r.nearestKm < 1 ? '<1km' : `${Math.round(r.nearestKm)}km`;
   let extra = `${r.count25} en ${LIGHTNING_WINDOW_MIN}min`;

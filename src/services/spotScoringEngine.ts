@@ -481,13 +481,13 @@ const PROVISIONAL_MIN_WIND_SOURCES = 2;   // <2 wind contributions = thin consen
 const PROVISIONAL_FRESH_RATIO = 0.4;      // <40% of stations with a fresh reading = clearly partial set
 const PROVISIONAL_MIN_STATIONS = 8;       // ratio is meaningless for tiny station lists
 
-/** Weighted median — entries with higher weight (corroborated) set the reference */
 /** Is a direction inside a clockwise arc from `from` to `to` (degrees, wrapping through north)? */
 export function dirInArc(dir: number, from: number, to: number): boolean {
   const d = ((dir % 360) + 360) % 360;
   return from <= to ? d >= from && d <= to : d >= from || d <= to;
 }
 
+/** Weighted median — entries with higher weight (corroborated) set the reference */
 function computeWeightedMedian(entries: { speedKt: number; weight: number }[]): number {
   const sorted = [...entries].sort((a, b) => a.speedKt - b.speedKt);
   const totalWeight = sorted.reduce((sum, e) => sum + e.weight, 0);
@@ -1823,11 +1823,6 @@ export function localGustKt(
 // ── Public API ───────────────────────────────────────────────
 
 /**
- * Score all spots with current data.
- * Returns a Map of spotId → SpotScore.
- * Accepts spots array to support multiple sectors.
- */
-/**
  * Marks the wind verdicts provisional while a coastal sector's buoys have not
  * arrived yet. They load a few seconds after the stations, and a ria scored
  * without them reads 2-6 kt low (no over-water source, no free-stream direction
@@ -1847,6 +1842,11 @@ export function markProvisionalUntilBuoys(
   return out;
 }
 
+/**
+ * Score all spots with current data.
+ * Returns a Map of spotId → SpotScore.
+ * Accepts spots array to support multiple sectors.
+ */
 export function scoreAllSpots(
   spots: SailingSpot[],
   stations: NormalizedStation[],

@@ -19,18 +19,6 @@ interface SunTimes {
 }
 
 /**
- * Calculate sunrise, sunset and thermal window for a given date.
- * Based on NOAA solar calculator equations.
- * @param date — target day (defaults to today)
- * @param center — [lon, lat] for the calculation (defaults to MAP_CENTER)
- */
-/**
- * Height of the sun above the horizon (degrees; negative below it) at an instant and place.
- * NOAA's general solar position formulas (a fraction of a degree, plenty to tell night, dawn and
- * midday). Thresholds on solar radiation should be relative to this, not absolute: on the eclipse
- * of 12-ago every fixed W/m2 threshold mistook the evening for a storm shadow.
- */
-/**
  * Global radiation under a clean sky (Haurwitz), W/m2, for a sun height in degrees. What a pyranometer
  * reads when nothing is in the way: ~320 at 20 degrees, ~940 with the sun at 65. A reading is «sun
  * blocked» or «sunny» only against this, never against a fixed number.
@@ -61,6 +49,12 @@ export function solarAzimuthDeg(ms: number, lat: number, lon: number): number {
   return hourAngle > 0 ? (az + 180) % 360 : (540 - az) % 360;
 }
 
+/**
+ * Height of the sun above the horizon (degrees; negative below it) at an instant and place.
+ * NOAA's general solar position formulas (a fraction of a degree, plenty to tell night, dawn and
+ * midday). Thresholds on solar radiation should be relative to this, not absolute: on the eclipse
+ * of 12-ago every fixed W/m2 threshold mistook the evening for a storm shadow.
+ */
 export function solarElevationDeg(ms: number, lat: number, lon: number): number {
   const d = new Date(ms);
   const startOfYear = Date.UTC(d.getUTCFullYear(), 0, 1);
@@ -77,6 +71,12 @@ export function solarElevationDeg(ms: number, lat: number, lon: number): number 
   return 90 - Math.acos(Math.max(-1, Math.min(1, cosZenith))) / DEG;
 }
 
+/**
+ * Calculate sunrise, sunset and thermal window for a given date.
+ * Based on NOAA solar calculator equations.
+ * @param date — target day (defaults to today)
+ * @param center — [lon, lat] for the calculation (defaults to MAP_CENTER)
+ */
 export function getSunTimes(date: Date = new Date(), center?: [number, number]): SunTimes {
   const [LON, LAT] = center ?? DEFAULT_CENTER;
   const year = date.getFullYear();
