@@ -97,23 +97,12 @@ export default defineConfig(({ mode }) => {
         // NOT a credential leak. Single shared Cesantes station, no per-user auth.
         headers: { 'X-Auth': process.env.SKYX_AUTH || 'a21bd737-a714-4a5c-9b08-e7d3d2693a51' },
       },
-      '/noaa-api': {
-        target: 'https://ftp.cpc.ncep.noaa.gov',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/noaa-api/, ''),
-        secure: true,
-      },
       '/api/v1': {
         // Dev: point to production via env var DEV_API_TARGET (e.g. https://meteomapgal.com)
         // or local ingestor http://APP_HOST:3001. Defaults to placeholder for security.
         target: env.DEV_API_TARGET || 'http://REDACTED_APP_HOST:3001',
         changeOrigin: true,
         secure: true,
-      },
-      '/lmstudio-api': {
-        target: `http://${process.env.LMSTUDIO_HOST || 'localhost'}:1234`,
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/lmstudio-api/, ''),
       },
       '/swan-api': {
         target: 'https://thredds-meteo.cesga.es',

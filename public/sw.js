@@ -35,20 +35,12 @@ function reloadStaleClient(clientId, pathname) {
 // API proxy paths — always network, never cache
 const API_PATHS = [
   '/meteogalicia-api', '/meteoclimatic-api',
-  '/netatmo-api', '/netatmo-auth',
   '/ihm-api', '/skyx-api',
-  '/noaa-api', '/swan-api', '/api/webhook', '/api/v1',
+  '/swan-api', '/api/webhook', '/api/v1',
 ];
 
 // Tile CDN domains — cache-then-network for fast map loads
 const TILE_DOMAINS = [
-  'tile.openstreetmap.org',
-  'basemaps.cartocdn.com',
-  'a.basemaps.cartocdn.com',
-  'b.basemaps.cartocdn.com',
-  'c.basemaps.cartocdn.com',
-  'd.basemaps.cartocdn.com',
-  'tms-ign-base.idee.es',
   'www.ign.es',
   's3.amazonaws.com', // terrain DEM tiles
 ];
