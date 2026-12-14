@@ -31,13 +31,6 @@ export interface TideStation {
   lon: number;
 }
 
-export interface TideData {
-  station: TideStation;
-  date: string;
-  points: TidePoint[];
-  fetchedAt: Date;
-}
-
 // ── Rías Baixas tide stations (IHM IDs) ──────────────────
 // Cover all 3 Rías: Vigo, Pontevedra, Arousa (sector center -8.68, 42.30, r=40km)
 

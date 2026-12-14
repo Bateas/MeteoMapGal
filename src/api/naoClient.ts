@@ -79,5 +79,3 @@ export async function fetchTeleconnections(): Promise<TeleconnectionIndex[]> {
   }
   return cache.data.filter((i) => isFreshIndex(i));
 }
-
-export function __clearTeleconnectionsForTests(): void { cache = null; }

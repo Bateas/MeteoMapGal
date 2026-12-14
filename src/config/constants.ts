@@ -12,13 +12,3 @@ export const MAX_HISTORY_ENTRIES = 576;
 
 /** Umbral de datos obsoletos (minutos) */
 export const STALE_THRESHOLD_MIN = 30;
-export const OFFLINE_THRESHOLD_MIN = 60;
-
-/** Vista inicial del mapa */
-export const INITIAL_VIEW_STATE = {
-  longitude: MAP_CENTER[0],
-  latitude: MAP_CENTER[1],
-  zoom: 11,
-  pitch: 50,
-  bearing: -15,
-} as const;

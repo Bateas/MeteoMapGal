@@ -7,7 +7,7 @@
  * so the edge cache answers most of them). Any failure is "no data", which
  * means no veto — the boosts behave as before the regime existed.
  */
-import { upperWindAt, type UpperAirLevel, type UpperWind } from '../services/synopticRegime';
+import type { UpperAirLevel } from '../services/synopticRegime';
 
 /** The sector's 850 hPa hours: the last 3 and every stored hour ahead (the API returns the
  *  future rows too). Null on any failure. */
@@ -19,12 +19,4 @@ export async function fetchUpperAirLevels(
   if (!res.ok) return null;
   const body = (await res.json()) as { levels?: UpperAirLevel[] };
   return body.levels ?? [];
-}
-
-export async function fetchUpperWindNow(
-  sector: string,
-  signal?: AbortSignal,
-): Promise<UpperWind | null> {
-  const levels = await fetchUpperAirLevels(sector, signal);
-  return levels ? upperWindAt(levels, Date.now()) : null;
 }

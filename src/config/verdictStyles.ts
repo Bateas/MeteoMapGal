@@ -189,15 +189,6 @@ export function gateWaveWhere(score: VerdictSource | undefined | null): string |
   return buoy ? `en ${buoy}, mar abierto` : 'mar abierto';
 }
 
-/** The figure a surface prints beside the label: the sea height for a wave gate, the wind
- *  otherwise («3,0 m» / «12kt»), or null when there is nothing firm to print. */
-export function verdictFigure(score: VerdictSource | undefined | null): string | null {
-  const wave = gateWaveText(score);
-  if (wave) return wave;
-  const kt = displayWindKt(score);
-  return kt != null ? `${Math.round(kt)}kt` : null;
-}
-
 /**
  * The wind figure a surface should show, or null when it should show none.
  *

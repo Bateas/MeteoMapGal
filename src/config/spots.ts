@@ -1010,10 +1010,4 @@ export function spotFitsSector(spotId: string, sectorId: string): boolean {
   return spotId === '' || getSpotsForSector(sectorId).some((s) => s.id === spotId);
 }
 
-/** Default spot per sector */
-export function getDefaultSpotId(sectorId: string): SpotId {
-  if (sectorId === 'embalse') return 'castrelo';
-  return 'cesantes'; // Rías default
-}
-
 export const DEFAULT_SPOT_ID = 'cesantes';

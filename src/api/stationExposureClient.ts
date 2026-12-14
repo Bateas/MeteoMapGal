@@ -38,8 +38,3 @@ export function fetchStationExposure(): Promise<StationExposureMap> {
   cached = { at: Date.now(), promise };
   return promise;
 }
-
-/** Tests only: the module cache outlives a test. */
-export function __clearStationExposureCacheForTests(): void {
-  cached = null;
-}

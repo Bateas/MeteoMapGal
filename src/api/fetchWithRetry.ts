@@ -68,25 +68,3 @@ export async function fetchWithRetry(
   // Should never reach here, but TypeScript needs it
   throw new Error(`[${label}] All ${maxRetries + 1} attempts failed for ${url}`);
 }
-
-/**
- * Convenience: fetch JSON with retry.
- * Returns parsed JSON or null on failure (logs warning, never throws).
- */
-export async function fetchJsonWithRetry<T = unknown>(
-  url: string,
-  options: FetchWithRetryOptions = {},
-): Promise<T | null> {
-  const label = options.label ?? 'Fetch';
-  try {
-    const res = await fetchWithRetry(url, options);
-    if (!res.ok) {
-      console.warn(`[${label}] ${res.status} ${res.statusText} — ${url}`);
-      return null;
-    }
-    return await res.json() as T;
-  } catch (err) {
-    console.warn(`[${label}] Failed: ${err instanceof Error ? err.message : err}`);
-    return null;
-  }
-}

@@ -55,5 +55,3 @@ export function fetchRecentPrecip(): Promise<Map<string, NormalizedReading[]>> {
   last = { at: Date.now(), answer };
   return answer;
 }
-
-export function __clearRecentPrecipForTests(): void { last = null; }

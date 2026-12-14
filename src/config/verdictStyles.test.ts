@@ -21,7 +21,7 @@ import {
   DIR_VARIABLE_BELOW,
 } from './verdictStyles';
 import { surfTone, windToneOver, fillOf, hexOf } from './verdictStyles';
-import { verdictFigure, gateWaveWhere, gateWaveText, verdictDoubt, verdictDoubtText } from './verdictStyles';
+import { gateWaveWhere, gateWaveText, verdictDoubt, verdictDoubtText } from './verdictStyles';
 import type { SpotVerdict } from '../services/spotScoringEngine';
 
 describe('displayVerdict', () => {
@@ -135,25 +135,25 @@ describe('spot closed by the sea (wave hard gate)', () => {
   };
   it('names the sea, not the wind', () => {
     expect(verdictLabel(cies)).toBe('Oleaje');
-    expect(verdictFigure(cies)).toBe('3,0 m');
+    expect(gateWaveText(cies)).toBe('3,0 m');
     expect(gateWaveWhere(cies)).toBe('en Cabo Silleiro, mar abierto');
   });
   it('prefers the sea AT the spot: SWAN there, or the estimate from the buoy', () => {
     const swan = { ...cies, waves: { ...cies.waves, localHeight: 2.08, localSource: 'swan' as const } };
-    expect(verdictFigure(swan)).toBe('2,1 m');
+    expect(gateWaveText(swan)).toBe('2,1 m');
     expect(gateWaveWhere(swan)).toBe('en la zona, según el modelo');
     const est = { ...cies, waves: { ...cies.waves, localHeight: 2.04, localSource: 'estimate' as const } };
-    expect(verdictFigure(est)).toBe('≈2,0 m');
+    expect(gateWaveText(est)).toBe('≈2,0 m');
     expect(gateWaveWhere(est)).toBe('estimada desde Cabo Silleiro');
   });
   it('leaves a wind gate and a normal verdict as they were', () => {
     expect(verdictLabel({ ...cies, hardGateKind: 'wind' })).toBe('Fuerte');
-    expect(verdictFigure({ ...cies, hardGateKind: null })).toBe('4kt');
+    expect(gateWaveText({ ...cies, hardGateKind: null })).toBeNull();
     expect(gateWaveText({ ...cies, hardGateKind: 'wind' })).toBeNull();
   });
   it('a provisional score stays «Calculando…»', () => {
     expect(verdictLabel({ ...cies, provisional: true })).toBe('Calculando…');
-    expect(verdictFigure({ ...cies, provisional: true })).toBeNull();
+    expect(gateWaveText({ ...cies, provisional: true })).toBeNull();
   });
 });
 

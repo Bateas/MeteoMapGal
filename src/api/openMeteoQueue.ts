@@ -156,8 +156,3 @@ export function openMeteoFetch(
     drain();
   });
 }
-
-/** Current queue depth (for debugging) */
-export function openMeteoQueueDepth(): number {
-  return pending.length;
-}

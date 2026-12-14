@@ -50,27 +50,6 @@ export interface HourlyReading {
   total_precip: number | null;
 }
 
-export interface StationStats {
-  station_id: string;
-  source: string;
-  count: number;
-  first_reading: string;
-  last_reading: string;
-  avg_temp: number | null;
-  min_temp: number | null;
-  max_temp: number | null;
-  avg_humidity: number | null;
-  avg_wind: number | null;
-  max_gust: number | null;
-  avg_pressure: number | null;
-  total_precip: number | null;
-}
-
-export interface HealthInfo {
-  status: 'ok' | 'error';
-  db_connected: boolean;
-}
-
 // ── Helpers ────────────────────────────────────────────
 
 async function fetchJson<T>(path: string, params?: Record<string, string>): Promise<T> {
@@ -118,11 +97,6 @@ async function fetchJson<T>(path: string, params?: Record<string, string>): Prom
 }
 
 // ── API Functions ──────────────────────────────────────
-
-/** Health check: whether the API reaches the database */
-export async function fetchHealth(): Promise<HealthInfo> {
-  return fetchJson<HealthInfo>(`${BASE}/health`);
-}
 
 /** List all stations with last reading time and count */
 export async function fetchHistoryStations(): Promise<HistoryStation[]> {
@@ -300,26 +274,4 @@ export async function fetchBuoyReadings(
     }
   );
   return data.readings;
-}
-
-/** Get aggregate statistics for a station over a period */
-export async function fetchStationStats(
-  stationId: string,
-  from?: string,
-  to?: string
-): Promise<StationStats | null> {
-  try {
-    const data = await fetchJson<{ stats: StationStats }>(
-      `${BASE}/stats`,
-      {
-        station_id: stationId,
-        ...(from ? { from } : {}),
-        ...(to ? { to } : {}),
-      }
-    );
-    return data.stats;
-  } catch (err) {
-    console.debug('[History] stats fetch failed', err);
-    return null;
-  }
 }
