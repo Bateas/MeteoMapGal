@@ -17,5 +17,6 @@ Allow: /assets/
 Allow: /index.html
 Allow: /manifest.json
 Allow: /favicon.svg
+Allow: /favicon.ico
 
-# Sitemap not applicable (SPA)
+Sitemap: https://meteomapgal.com/sitemap.xml

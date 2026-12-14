@@ -26,7 +26,8 @@ describe('source maps are never published', () => {
 
   it('the deploy removes them from the web root right after copying the build', async () => {
     const script = await read('tools/meteomap-update.sh');
-    const copy = script.indexOf('cp -r dist/* "$WWW/"');
+    // dist/. (not dist/*) so dot folders such as /.well-known are copied too.
+    const copy = script.indexOf('cp -r dist/. "$WWW/"');
     const clean = script.indexOf(`find "$WWW" -type f -name '*.map' -delete`);
     expect(copy).toBeGreaterThan(0);
     expect(clean).toBeGreaterThan(copy);

@@ -250,7 +250,8 @@ if [ "$FRONTEND_CHANGED" = true ] || [ "$VERSION_BUMPED" = true ] || [ "$ROOT_PK
     rm -rf node_modules/.vite dist
     npm run build
     echo "📂 Copying dist → $WWW..."
-    cp -r dist/* "$WWW/"
+    # dist/. and not dist/*: the glob skips dot folders, and /.well-known/security.txt lives in one.
+    cp -r dist/. "$WWW/"
     # Source maps never go out: they rebuild the original code with its comments (security
     # audit 28-oct). They stay in dist/ for debugging. This also removes the ones earlier
     # deploys left; the web server answers 404 to any .map anyway.

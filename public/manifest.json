@@ -2,6 +2,7 @@
   "name": "MeteoMapGal — Meteo interactivo para Galicia",
   "short_name": "MeteoMapGal",
   "description": "Monitorización meteorológica en tiempo real para Galicia",
+  "id": "/",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#141618",
