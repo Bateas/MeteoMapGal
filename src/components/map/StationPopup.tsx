@@ -159,7 +159,7 @@ export const StationPopup = memo(function StationPopup({ station, reading }: Sta
       {reading ? (
         <>
           <div className="gf-big">
-            <WindCompass direction={reading.windDirection} speed={reading.windSpeed} size={56} ink hideLabel />
+            <WindCompass direction={reading.windDirection} speed={reading.windSpeed} size={56} />
             <span key={speedKt != null ? speedKt.toFixed(0) : ''} className={speedKt != null && !isStale ? 'gf-figure gf-figchip' : 'gf-figure'}
               style={speedKt != null && !isStale ? toneChip(speedKt) : undefined}>{speedKt != null ? speedKt.toFixed(0) : '–'}</span>
             <span className="gf-side">
