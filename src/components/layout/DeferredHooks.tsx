@@ -14,7 +14,6 @@ import { useSpotScoring } from '../../hooks/useSpotScoring';
 import { useSpotTrendSeed } from '../../hooks/useSpotTrendSeed';
 import { useUserSpotScoring } from '../../hooks/useUserSpotScoring';
 import { useSailingWindows } from '../../hooks/useSailingWindows';
-import { useWebcamVision } from '../../hooks/useWebcamVision';
 import { useAirQuality } from '../../hooks/useAirQuality';
 import { useActiveFires } from '../../hooks/useActiveFires';
 import { useIcaData } from '../../hooks/useIcaData';
@@ -40,7 +39,6 @@ export function DeferredHooks({ teleconnectionsRef }: { teleconnectionsRef: Reac
   useObserverGreeting();
   useUserSpotScoring();
   useSailingWindows();
-  useWebcamVision();
   useAirQuality();
   useActiveFires();
   useIcaData();
