@@ -50,6 +50,16 @@ describe('the open sheet and what floats over the top of the map', () => {
     expect(maxHeight).toContain('- var(--map-stack-h, 0px)');
   });
 
+  // 15-dic, desktop: three official warnings and a fire made the strip four lines tall, and the docked card,
+  // fixed 12 px from the top of the map, lost its head under it (spot and station cards alike).
+  it('the docked card on desktop starts below the warnings strip and takes it off its height', () => {
+    const rule = css.split('\n').find((line) => line.startsWith('.gf-dock {')) ?? '';
+    expect(/top:\s*([^;]+);/.exec(rule)?.[1]).toBe('calc(12px + var(--ticker-h, 0px))');
+    expect(/max-height:\s*([^;]+);/.exec(rule)?.[1]).toContain('- var(--ticker-h, 0px)');
+    const narrow = css.split('\n').find((line) => line.startsWith('[data-narrow] .gf-dock {')) ?? '';
+    expect(/max-height:\s*([^;]+);/.exec(narrow)?.[1]).toContain('- var(--ticker-h, 0px)');
+  });
+
   it('peeking keeps its own height: only the open sheet reaches that far up', () => {
     const peek = css.split('\n').find((line) => line.startsWith('.gf-sheetwrap[data-detent="peek"] .gf-sheet')) ?? '';
     expect(peek).toContain('var(--gf-peek');

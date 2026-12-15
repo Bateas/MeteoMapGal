@@ -6,11 +6,13 @@
  */
 
 /* ── Shell: docked to the corner of the map on desktop, clear of the tools at the bottom ── */
-.gf-dock { position: absolute; z-index: 35; top: 12px; left: 12px; display: flex; width: min(360px, calc(100% - 24px)); max-height: calc(100% - 76px); border: 1px solid var(--g-hair); border-top: 2px solid var(--g-rule); border-radius: 4px; box-shadow: var(--g-shadow-lg); }
+/* Below the warnings strip, which floats over the top of the map (--ticker-h): with three warnings and a fire
+   the strip covered the head of the card (15-dic). The sheet on a phone had it since 25-nov. */
+.gf-dock { position: absolute; z-index: 35; top: calc(12px + var(--ticker-h, 0px)); left: 12px; display: flex; width: min(360px, calc(100% - 24px)); max-height: calc(100% - 76px - var(--ticker-h, 0px)); border: 1px solid var(--g-hair); border-top: 2px solid var(--g-rule); border-radius: 4px; box-shadow: var(--g-shadow-lg); }
 .gf-dock:focus { outline: none; }
 .gf-dock:focus-visible { outline: 2px solid var(--g-ink); outline-offset: -2px; }
 /* On a narrow map the notices need the top: the card goes to the bottom (WeatherMap sets the attribute) */
-[data-narrow] .gf-dock { top: auto; bottom: calc(var(--map-tools-h, 40px) + 24px); max-height: 50%; }
+[data-narrow] .gf-dock { top: auto; bottom: calc(var(--map-tools-h, 40px) + 24px); max-height: min(50%, calc(100% - var(--ticker-h, 0px) - var(--map-tools-h, 40px) - 36px)); }
 .gf-body { flex: 1; min-width: 0; overflow-x: hidden; overflow-y: auto; padding: 14px 16px 10px; }
 
 /* ── Shell: bottom sheet on a phone ── */
