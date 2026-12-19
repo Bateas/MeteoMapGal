@@ -434,6 +434,48 @@ export function hourlyReadingOutlived(
 }
 
 /**
+ * Once an hourly reading has been dropped for a spot, it stays dropped for its whole life.
+ * The fresh witnesses come and go cycle by cycle (a MeteoClimatic station reports every 15 min
+ * and is «fresh» in some cycles and not in others), so judging the same reading again every
+ * 5 min made it enter and leave the consensus. 19-dic, Castrelo: Ribadavia's 15.9 kt was out at
+ * 05:45 (strongest fresh witness 4.1 kt) and in at 05:50 (a fresh 8.6 kt), and the spot jumped
+ * CALMA 6 kt <-> BUENO 16 kt 17 times from 03:40 to 06:05 (104 of 353 cycles that day); an
+ * approximate replay of that night cut the changes from 33 to 7.
+ * Only «dropped» is remembered: a reading that still counts is asked again every cycle, so it
+ * can leave once the fresh stations calm down (the 22-oct case this rule exists for) but can
+ * never come back, and a spot changes at most once per reading. Remembering «counts» too would
+ * freeze a lucky first cycle for up to 2.5 h (an AEMET reading lives 240 min).
+ * The key carries the value, so a reading the source corrects is judged afresh, and so is a new
+ * reading of the station. Per spot, because each spot has its own witnesses. The memory lives in
+ * the module, so the map and the server each keep their own (a reload or a restart judges again);
+ * entries are dropped 6 h after the decision.
+ */
+const OUTLIVED_MEMORY_MS = 6 * 3_600_000;
+const OUTLIVED_MEMORY_PRUNE_AT = 500;
+const outlivedMemory = new Map<string, number>();
+
+export function hourlyReadingOutlivedOnce(
+  spotId: string, stationId: string, readingTimeMs: number,
+  ageMin: number, speedKt: number, freshWitnessKt: number[], nowMs = Date.now(),
+): boolean {
+  const key = `${spotId}|${stationId}|${readingTimeMs}|${Math.round(speedKt * 10)}`;
+  if (outlivedMemory.has(key)) return true;
+  const outlived = hourlyReadingOutlived(stationId, ageMin, speedKt, freshWitnessKt);
+  if (outlived && Number.isFinite(readingTimeMs)) {
+    if (outlivedMemory.size >= OUTLIVED_MEMORY_PRUNE_AT) {
+      for (const [k, atMs] of outlivedMemory) if (nowMs - atMs > OUTLIVED_MEMORY_MS) outlivedMemory.delete(k);
+    }
+    outlivedMemory.set(key, nowMs);
+  }
+  return outlived;
+}
+
+/** Tests only: forget every judged reading. */
+export function __resetHourlyOutlivedMemoryForTests(): void {
+  outlivedMemory.clear();
+}
+
+/**
  * The most a gust can plausibly reach on this coast. Above it, a cup
  * anemometer is throwing a spike rather than measuring weather — the SkyX has
  * produced peaks up to 97kt while its neighbours sat in single digits.
@@ -678,7 +720,7 @@ function computeSpotWindConsensus(
   const freeDir = freeStreamDirection(buoyData);
   const ageMinOf = (r: NormalizedReading) => (Date.now() - r.timestamp.getTime()) / 60_000;
   // Fresh witnesses, calm included: they decide whether an old hourly reading still counts
-  // (hourlyReadingOutlived).
+  // (hourlyReadingOutlived, judged once per reading: hourlyReadingOutlivedOnce).
   const freshKt = stationData.filter(({ station, reading }) =>
     reading.windSpeed !== null && !isWindBlacklisted(station.id) && ageMinOf(reading) < FRESH_WITNESS_MAX_MIN)
     .map(({ reading }) => msToKnots(reading.windSpeed!));
@@ -689,7 +731,7 @@ function computeSpotWindConsensus(
     const speedKt = msToKnots(reading.windSpeed);
     if (speedKt < 1) continue;
     const ageMin = ageMinOf(reading);
-    if (hourlyReadingOutlived(station.id, ageMin, speedKt, freshKt)) continue;
+    if (hourlyReadingOutlivedOnce(spot.id, station.id, reading.timestamp.getTime(), ageMin, speedKt, freshKt)) continue;
     const isPreferred = preferredSet.has(station.id);
     const proximityBoost = isPreferred ? (distKm <= 2 ? 3.0 : distKm <= 5 ? 2.0 : 1.5) : 1.0;
     const distWeight = proximityBoost / (distKm + 1);

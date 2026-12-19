@@ -1,8 +1,8 @@
 // An hourly reading that has outlived its hour (hourlyReadingOutlived).
 // 22-oct 19:47, Castrelo: Ribadavia's 18:00 value (17.3 kt, 107 min old, preferred at 1.7 km)
 // held NAVEG 9 kt while every fresh station read 0.6-5.4 kt.
-import { describe, it, expect } from 'vitest';
-import { scoreAllSpots, hourlyReadingOutlived } from './spotScoringEngine';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { scoreAllSpots, hourlyReadingOutlived, hourlyReadingOutlivedOnce, __resetHourlyOutlivedMemoryForTests } from './spotScoringEngine';
 import type { NormalizedStation, NormalizedReading } from '../types/station';
 import { EMBALSE_SPOTS } from '../config/spots';
 
@@ -28,6 +28,8 @@ const RIB = { id: 'aemet_1701X', st: { id: 'aemet_1701X', name: 'RIBADAVIA', lat
 function score(entries: { st: NormalizedStation; rd: NormalizedReading }[]) {
   return scoreAllSpots([castrelo], entries.map((e) => e.st), new Map(entries.map((e) => [e.st.id, e.rd])), []).get('castrelo')!;
 }
+
+beforeEach(() => __resetHourlyOutlivedMemoryForTests());
 
 describe('hourlyReadingOutlived', () => {
   it('drops an old hourly reading three times above every fresh witness', () => {
@@ -90,5 +92,66 @@ describe('Castrelo: an old Ribadavia reading against fresh stations', () => {
       { st: station('mg_prado', 0.03, 0.02, 'meteogalicia'), rd: reading('mg_prado', 1.8, 90, 8) },
     ]);
     expect(s.wind!.contributions.some((c) => c.name === 'RIBADAVIA')).toBe(true);
+  });
+});
+
+// 19-dic, Castrelo: the same Ribadavia reading (15.9 kt) was out at 05:45 and in at 05:50 because
+// a MeteoClimatic station was «fresh» in one cycle and not in the next.
+describe('hourlyReadingOutlivedOnce: one verdict per reading', () => {
+  const T = Date.UTC(2026, 11, 19, 3, 0);
+
+  it('keeps «out» when a stronger witness turns up later for the same reading', () => {
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 105, 15.9, [4.1, 3.9])).toBe(true);
+    expect(hourlyReadingOutlived('aemet_1701X', 110, 15.9, [8.6, 4.1, 3.9])).toBe(false);
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 110, 15.9, [8.6, 4.1, 3.9])).toBe(true);
+  });
+
+  it('drops a reading that still counted once the witnesses calm down (22-oct), and never brings it back', () => {
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 100, 15.9, [8.6, 4.1])).toBe(false);
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 105, 15.9, [4.1, 3.9])).toBe(true);
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 110, 15.9, [8.6, 4.1])).toBe(true);
+  });
+
+  it('judges afresh a reading the source corrects (same time, other value)', () => {
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 105, 15.9, [4.1, 3.9])).toBe(true);
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 110, 9.0, [4.1, 3.9])).toBe(false);
+  });
+
+  it('judges a new reading of the station afresh', () => {
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 105, 15.9, [4.1, 3.9])).toBe(true);
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T + 3_600_000, 100, 15.9, [8.6, 4.1])).toBe(false);
+  });
+
+  it('does not remember a reading the rule could not decide yet', () => {
+    // Within its hour: kept, and asked again later.
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 80, 15.9, [4.1, 3.9])).toBe(false);
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 105, 15.9, [4.1, 3.9])).toBe(true);
+  });
+
+  it('does not remember while there are fewer than two fresh witnesses', () => {
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 105, 15.9, [3.9])).toBe(false);
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 110, 15.9, [4.1, 3.9])).toBe(true);
+  });
+
+  it('keeps a separate verdict per spot', () => {
+    expect(hourlyReadingOutlivedOnce('castrelo', 'aemet_1701X', T, 105, 15.9, [4.1, 3.9])).toBe(true);
+    expect(hourlyReadingOutlivedOnce('velle', 'aemet_1701X', T, 105, 15.9, [8.6, 4.1])).toBe(false);
+  });
+
+  it('never remembers a reading from a 10-minute network', () => {
+    expect(hourlyReadingOutlivedOnce('castrelo', 'mg_19032', T, 105, 15.9, [4.1, 3.9])).toBe(false);
+  });
+});
+
+describe('Castrelo: the spot no longer flips with the same Ribadavia reading', () => {
+  it('stays without Ribadavia when an 8.6 kt MeteoClimatic reading turns fresh a cycle later', () => {
+    const rib = reading(RIB.id, 15.9, 225, 105);
+    const prado = { st: station('mg_prado', 0.03, 0.02, 'meteogalicia'), rd: reading('mg_prado', 4.1, 230, 6) };
+    const leiro = { st: station('mg_leiro', 0.06, -0.04, 'meteogalicia'), rd: reading('mg_leiro', 3.9, 200, 7) };
+    const first = score([{ st: RIB.st, rd: rib }, prado, leiro]);
+    expect(first.wind!.contributions.some((c) => c.name === 'RIBADAVIA')).toBe(false);
+    const mc = { st: station('mc_b', -0.02, 0.05, 'meteoclimatic'), rd: reading('mc_b', 8.6, 240, 3) };
+    const second = score([{ st: RIB.st, rd: rib }, prado, leiro, mc]);
+    expect(second.wind!.contributions.some((c) => c.name === 'RIBADAVIA')).toBe(false);
   });
 });
