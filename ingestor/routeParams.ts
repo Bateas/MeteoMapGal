@@ -39,6 +39,7 @@ export const ROUTE_PARAMS: Record<string, readonly string[] | null> = {
   '/api/v1/webcam-vision': ['hours'],
   '/api/v1/fires': ['days'],
   '/api/v1/lightning/recent': ['minutes'],
+  '/api/v1/safety/wind': [],
   '/api/v1/metar/latest': [],
   '/api/v1/fires/events': ['days', 'galicia', 'province'],
   '/api/v1/analytics/lightning-heatmap': ['from', 'to', 'minStrikes'],

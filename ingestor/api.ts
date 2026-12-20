@@ -75,6 +75,7 @@ import {
   queryWitnessRain,
 } from './queries.js';
 import { getPool } from './db.js';
+import { assessWindSafetyNow } from './windSafetyNow.js';
 import { clientKeyOf, clampInt, isSpotIdShape, hitBucket, trimOldest, isAllowedPushEndpoint, isValidPushSpotList, parseTimeRange, memoAsync, stripTrailingSlashes, MAX_API_PATH } from './requestGuards.js';
 import { feedFreshness } from './feedFreshness.js';
 import { parseFieldReport, summarizeRecentReports, RECENT_REPORT_WINDOW_MIN, KT_RANGES, OBSERVER_CODE_RE, type RecentReportSummary, type ObserverReport, type ObserverBeta, type ObserverLabRow } from '../src/services/fieldReport.js';
@@ -147,6 +148,8 @@ function timeRangeOr400(
 // hard a client polls.
 const cachedStations = memoAsync(5 * 60_000, queryStations);
 const cachedHealth = memoAsync(60_000, queryHealth);
+// The strong-wind alert of now (windSafetyNow.ts): the rows change every 5 min; a minute is plenty.
+const cachedWindSafety = memoAsync(60_000, () => assessWindSafetyNow());
 // Reads the stations table, not readings, so it is cheap; memoised all the same because every
 // visitor's station discovery asks for it.
 const cachedStationList = memoAsync(5 * 60_000, queryStationList);
@@ -160,6 +163,20 @@ async function handleHealth(
 ): Promise<void> {
   const health = await cachedHealth();
   json(res, health, health.status === 'ok' ? 200 : 503, origin);
+}
+
+/** The strong-wind safety alert as it stands now, for the spot card: the same rule and rows as
+ *  the push and the Telegram message (windSafetyNow.ts). Only areas with a level. */
+async function handleWindSafety(
+  _params: Record<string, string>,
+  res: http.ServerResponse,
+  origin?: string
+): Promise<void> {
+  try {
+    json(res, { areas: await cachedWindSafety() }, 200, origin, 'public, max-age=60');
+  } catch (err) {
+    dbError(res, err, 'handleWindSafety', origin);
+  }
 }
 
 async function handleStations(
@@ -1038,6 +1055,8 @@ const routes: Record<string, RouteHandler> = {
   // Active fires + the lightning that may have started them (satellite hotspots)
   '/api/v1/fires': handleFires,
   '/api/v1/lightning/recent': handleLightningRecent,
+  // The strong-wind safety alert of now, for the spot card (the push and Telegram send the same)
+  '/api/v1/safety/wind': handleWindSafety,
   // Newest stored airport METAR (visibility for the fog pipeline)
   '/api/v1/metar/latest': handleMetarLatest,
   // Grouped fire events with commune + burnt hectares (EFFIS)

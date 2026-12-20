@@ -52,6 +52,8 @@ import { waterTempLabel } from '../../services/buoyUtils';
 import { timeAgoEs } from '../spot/spotColors';
 import { SpotTideSummary } from '../spot/SpotTideSummary';
 import { SpotWarningNotice } from '../spot/SpotWarningNotice';
+import { useSpotWindSafety } from '../../hooks/useSpotWindSafety';
+import { windSafetyCardText } from '../../services/windSafetyCard';
 import { SpotPushOptIn } from '../spot/SpotPushOptIn';
 import { SpotHistoryChart } from '../spot/SpotHistoryChart';
 import { Cell } from '../spot/Cell';
@@ -117,6 +119,8 @@ export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: Spo
     () => mgWarningsAt(sectorWarnings, { lat: spot.center[1], lon: spot.center[0] }),
     [sectorWarnings, spot.center],
   );
+  // The strong-wind safety alert that covers this spot (the same as the push and Telegram).
+  const windSafety = useSpotWindSafety(spot.id);
   const clock = useMinuteClock();
   const dismiss = useCallback(() => selectSpot(''), [selectSpot]);
   const titleId = useId();
@@ -555,6 +559,12 @@ export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: Spo
         {score?.hasStormAlert && (
           <div className="gf-alert" role="alert"><WeatherIcon id="alert-triangle" size={15} /> Alerta de tormenta activa</div>
         )}
+        {/* The strong-wind alert the push and Telegram send (/api/v1/safety/wind): a phone that rang
+            «Viento fuerte - Castrelo» opens a card that says it too. ?simwind=<spotId> for a demo. */}
+        {windSafety && (() => {
+          const t = windSafetyCardText(windSafety);
+          return <div className="gf-alert" role="alert" data-level={windSafety.level}><WeatherIcon id="wind" size={15} /> <span><b>{t.title}.</b> {t.detail}</span></div>;
+        })()}
         {spot.caution && (
           <div className="gf-notes gf-notes--now">
             <Note icon="alert-triangle" tone="alto">{spot.caution}</Note>
