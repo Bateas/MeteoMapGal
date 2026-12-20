@@ -23,7 +23,7 @@ import {
   isWindArea, WIND_EPISODE_GAP_MS, WIND_REOPEN_MAX_MS, WIND_HISTORY_MIN, WIND_MAX_ALTITUDE_M, WIND_AVISO_GUST_KT,
   SINGLE_SOURCE_GUST_STATIONS, type WindEpisode,
 } from './windSafetyLogic.js';
-import { dispatchLightningPush, logPushStartup } from './pushDispatcher.js';
+import { dispatchLightningPush, dispatchWindPush, logPushStartup } from './pushDispatcher.js';
 import {
   assessSpotLightningRisk,
   formatRiskLine,
@@ -738,6 +738,9 @@ async function checkStrongWind(readings: StationReading[], buoys: BuoyWind[], no
     if (episode) windEpisodes.set(a.area, episode); else windEpisodes.delete(a.area);
     if (!due || !a.level || !episode) continue;
     const { title, message } = formatWindSafetyMessage(a, nowMs);
+    // Fire-and-forget: push IO never blocks the cycle. Same episode as Telegram; its own cooldown
+    // keeps a retry (Telegram down, night silence held) from ringing twice.
+    void dispatchWindPush({ ...a, level: a.level }, a.spotIds, (id) => SAFETY_SPOTS.find((s) => s.id === id)?.name ?? id);
     if (await dispatchWindSafetyAlert(a.sector, a.level, title, message, a.area)) episode.sentLevel = a.level;
   }
 }

@@ -315,6 +315,18 @@ describe('wind areas', () => {
     const arousaSent = episodesFromSends([{ key: 'wind:arousa', atMs: NOW - 60 * 60_000, level: 'peligro' }], NOW);
     expect(windAlertDue(arousaSent.get('vigo'), vigo.level, NOW).due).toBe(true);
   });
+
+  it('the push goes to the spots near the gusts, strongest first, twins included', () => {
+    const spots = safetySpots();
+    const all = assessStrongWind(spots, [
+      station('A Lanzada', 42.43, -8.87, 25, 41), station('Ons', 42.38, -8.93, 26, 38),
+    ], [], NOW);
+    const pont = all.find((a) => a.area === 'pontevedra')!;
+    // The message names A Lanzada once; the push reaches whoever follows the sail or the surf spot.
+    expect(pont.spotIds).toContain('lanzada');
+    expect(pont.spotIds).toContain('surf-lanzada');
+    expect(all.find((a) => a.area === 'vigo')!.spotIds).toEqual([]);
+  });
 });
 
 describe('inland: one station checked against the water may speak alone if it repeats (19-dic, Ribadavia)', () => {

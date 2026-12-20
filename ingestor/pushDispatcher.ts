@@ -8,8 +8,10 @@
  *   peligro — strikes <10km: "sal del agua". The only push that ignores
  *             night silence, because it is an immediate safety call.
  *
- * Nothing else pushes through this channel: no verdicts, no wind, no daily
- * summary — and the storm predictor (%) NEVER reaches it.
+ * The one other push is the strong-wind SAFETY alert (windSafetyLogic: measured gusts of 35 kt
+ * or more, the same episode and text as Telegram), to whoever follows a spot near those gusts.
+ * Nothing else pushes through this channel: no verdicts, no «good wind», no daily summary — and
+ * the storm predictor (%) NEVER reaches it.
  *
  * Structure: pure decision/payload functions (unit-tested) + an IO layer
  * (web-push + push_subscriptions table). The IO layer NEVER throws into the
@@ -171,6 +173,66 @@ export function buildPushPayload(
   };
 }
 
+// ── Strong wind (pure) ─────────────────────────────────
+
+/** What the wind push needs from a WindSafetyAssessment (windSafetyLogic.ts). */
+export interface WindPushInput {
+  area: string;
+  sector: string;
+  level: PushLevel;
+  singleSource: boolean;
+  evidence: { name: string; gustKt: number }[];
+}
+
+/** A retry of the same episode (Telegram down, a restart) must not ring the phone again; a new
+ *  episode starts after WIND_EPISODE_GAP_MS without wind, the same two hours. */
+export const WIND_PUSH_COOLDOWN_MS = 2 * 60 * 60_000;
+
+/**
+ * One wind push per browser and area, named after the first spot it follows in `spotIds` (the
+ * strongest gust first): someone who follows Cíes and Patos gets one notification, not two.
+ * Returns endpoint → spot id.
+ */
+export function pickWindPushSpots(
+  subs: { endpoint: string; spot_ids: string[] }[],
+  spotIds: readonly string[],
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const sub of subs) {
+    const first = spotIds.find((id) => sub.spot_ids.includes(id));
+    if (first) out.set(sub.endpoint, first);
+  }
+  return out;
+}
+
+/** Wind follows the Telegram night silence for BOTH levels: that alert waits for the morning too,
+ *  and nobody is on the water at 3 a.m. */
+export function shouldSendWindPush(
+  state: PushSendState,
+  key: string,
+  level: PushLevel,
+  now: Date = new Date(),
+): boolean {
+  const h = now.getHours();
+  if (h >= PUSH_NIGHT_START || h < PUSH_NIGHT_END) return false;
+  const prev = state.get(key);
+  return !(prev && now.getTime() - prev.at < WIND_PUSH_COOLDOWN_MS && LEVEL_RANK[level] <= LEVEL_RANK[prev.level]);
+}
+
+/** Lock-screen text: the place followed, the measured gusts, nothing else. */
+export function buildWindPushPayload(spotName: string, spotId: string, a: WindPushInput): PushPayload {
+  const shown = a.evidence.slice(0, 2).map((e) => `${Math.round(e.gustKt)} kt en ${e.name}`);
+  let body = `Rachas de ${shown.join(' y ')}.`;
+  if (a.singleSource) body += ' Lo mide una estación, en dos lecturas seguidas.';
+  if (a.level === 'peligro') body += ' Peligroso para embarcaciones ligeras.';
+  return {
+    title: a.level === 'peligro' ? `VIENTO MUY FUERTE - ${spotName}` : `Viento fuerte - ${spotName}`,
+    body,
+    url: `/?sector=${a.sector}&spot=${spotId}`,
+    tag: `wind-${a.area}`,
+  };
+}
+
 // ── IO layer ───────────────────────────────────────────
 
 interface SubscriptionRow {
@@ -198,6 +260,45 @@ async function removeSubscription(endpoint: string): Promise<void> {
     'DELETE FROM push_subscriptions WHERE endpoint = $1',
     [endpoint],
   );
+}
+
+/**
+ * Send one notification to one subscription and keep its health columns. Returns null when it was
+ * delivered, else the error for the aggregated log line. Never throws.
+ */
+async function deliver(sub: SubscriptionRow, payload: string, ttl: number): Promise<string | null> {
+  const db = getPool();
+  try {
+    await webpush.sendNotification(
+      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+      payload,
+      { TTL: ttl, urgency: 'high' },
+    );
+    // Success clears the failure streak so an intermittently flaky
+    // endpoint never creeps toward the pruning threshold.
+    await db.query(
+      'UPDATE push_subscriptions SET last_ok = NOW(), fail_count = 0 WHERE endpoint = $1',
+      [sub.endpoint],
+    ).catch(() => undefined);
+    return null;
+  } catch (err) {
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status === 404 || status === 410) {
+      // The push service says the subscription is gone — prune it.
+      await removeSubscription(sub.endpoint).catch(() => undefined);
+      return `HTTP ${status} gone (removed)`;
+    }
+    const upd = await db.query<{ fail_count: number }>(
+      'UPDATE push_subscriptions SET fail_count = fail_count + 1 WHERE endpoint = $1 RETURNING fail_count',
+      [sub.endpoint],
+    ).catch(() => null);
+    const fails = upd?.rows[0]?.fail_count ?? 0;
+    if (fails > MAX_FAIL_COUNT) {
+      await removeSubscription(sub.endpoint).catch(() => undefined);
+      return `HTTP ${status ?? '?'} (fail_count ${fails} — removed)`;
+    }
+    return `HTTP ${status ?? '?'} (fail_count ${fails})`;
+  }
 }
 
 /**
@@ -239,39 +340,11 @@ export async function dispatchLightningPush(
       const key = `${sub.endpoint}|${spotId}`;
       if (!shouldSendPush(sendState, key, risk.level)) continue;
 
-      try {
-        await webpush.sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          payload,
-          { TTL: ttl, urgency: 'high' },
-        );
+      const error = await deliver(sub, payload, ttl);
+      if (error) errors.push(error);
+      else {
         markPushSent(sendState, key, risk.level);
         sent++;
-        // Success clears the failure streak so an intermittently flaky
-        // endpoint never creeps toward the pruning threshold.
-        await db.query(
-          'UPDATE push_subscriptions SET last_ok = NOW(), fail_count = 0 WHERE endpoint = $1',
-          [sub.endpoint],
-        ).catch(() => undefined);
-      } catch (err) {
-        const status = (err as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) {
-          // The push service says the subscription is gone — prune it.
-          await removeSubscription(sub.endpoint).catch(() => undefined);
-          errors.push(`HTTP ${status} gone (removed)`);
-        } else {
-          const upd = await db.query<{ fail_count: number }>(
-            'UPDATE push_subscriptions SET fail_count = fail_count + 1 WHERE endpoint = $1 RETURNING fail_count',
-            [sub.endpoint],
-          ).catch(() => null);
-          const fails = upd?.rows[0]?.fail_count ?? 0;
-          if (fails > MAX_FAIL_COUNT) {
-            await removeSubscription(sub.endpoint).catch(() => undefined);
-            errors.push(`HTTP ${status ?? '?'} (fail_count ${fails} — removed)`);
-          } else {
-            errors.push(`HTTP ${status ?? '?'} (fail_count ${fails})`);
-          }
-        }
       }
     }
 
@@ -287,6 +360,55 @@ export async function dispatchLightningPush(
   } catch (err) {
     // NEVER propagate into the analyzer polling loop.
     log.warn(`[Push] dispatch failed for ${spotId}: ${(err as Error).message}`);
+  }
+}
+
+/** Delivery state of the wind pushes, keyed `${endpoint}|wind:${area}`. */
+const windSendState: PushSendState = new Map();
+const TTL_WIND_S = 1800;
+
+/**
+ * The strong-wind safety alert of one area, to every browser that follows one of `spotIds` (the
+ * spots near the gusts, strongest first). The analyzer calls it when the episode is due on
+ * Telegram; the cooldown keeps a retry of the same episode from ringing twice. Never throws.
+ */
+export async function dispatchWindPush(
+  a: WindPushInput,
+  spotIds: readonly string[],
+  nameOf: (spotId: string) => string,
+): Promise<void> {
+  if (!pushEnabled || spotIds.length === 0) return;
+  try {
+    const db = getPool();
+    const result = await db.query<SubscriptionRow & { spot_ids: string[] }>(
+      'SELECT endpoint, p256dh, auth, spot_ids FROM push_subscriptions WHERE spot_ids && $1::text[]',
+      [spotIds],
+    );
+    if (result.rows.length === 0) return;
+    const pick = pickWindPushSpots(result.rows, spotIds);
+    let sent = 0;
+    const errors: string[] = [];
+    for (const sub of result.rows) {
+      const spotId = pick.get(sub.endpoint);
+      if (!spotId) continue;
+      if (!isAllowedPushEndpoint(sub.endpoint)) {
+        await removeSubscription(sub.endpoint).catch(() => undefined);
+        errors.push('host not allowed (removed)');
+        continue;
+      }
+      const key = `${sub.endpoint}|wind:${a.area}`;
+      if (!shouldSendWindPush(windSendState, key, a.level)) continue;
+      const error = await deliver(sub, JSON.stringify(buildWindPushPayload(nameOf(spotId), spotId, a)), TTL_WIND_S);
+      if (error) errors.push(error);
+      else {
+        markPushSent(windSendState, key, a.level);
+        sent++;
+      }
+    }
+    if (sent > 0) log.ok(`[Push] viento ${a.level} enviado a ${sent} subs (${a.area})`);
+    if (errors.length > 0) log.warn(`[Push] ${errors.length} delivery error(s) for wind ${a.area}: ${errors.slice(0, 5).join(', ')}`);
+  } catch (err) {
+    log.warn(`[Push] wind dispatch failed for ${a.area}: ${(err as Error).message}`);
   }
 }
 
@@ -329,7 +451,7 @@ export async function sendTestPush(endpoint: string): Promise<TestPushResult> {
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
       JSON.stringify({
         title: 'Prueba de aviso - MeteoMapGal',
-        body: 'Asi te avisaremos si hay tormenta cerca de tu spot.',
+        body: 'Asi te avisaremos si hay tormenta o viento fuerte cerca de tu spot.',
         url: '/',
         tag: 'push-test',
       } satisfies PushPayload),

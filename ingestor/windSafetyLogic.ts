@@ -130,6 +130,9 @@ export interface WindSafetyAssessment {
   evidence: WindEvidence[];
   /** Spots within WIND_NEAR_SPOT_KM of that evidence, without naming the same place twice. */
   spots: string[];
+  /** Every spot of the area near that evidence, strongest gust first, twins included: the push
+   *  goes to whoever follows any of them (a surfer at A Lanzada follows the surf spot, not the sail one). */
+  spotIds: string[];
 }
 
 function fresh(time: string | Date | undefined, nowMs: number, maxAgeMin = WIND_MAX_AGE_MIN): boolean {
@@ -254,7 +257,7 @@ export function assessStrongWind(
         if (named.some((n) => haversineDistance(n.lat, n.lon, s.lat, s.lon) <= 2)) continue; // A Lanzada and its surf twin
         named.push(s);
       }
-      out.push({ sector, area, level: areaLevel, singleSource: singleSource && areaLevel != null, evidence: areaEvidence, spots: named.map((s) => s.name) });
+      out.push({ sector, area, level: areaLevel, singleSource: singleSource && areaLevel != null, evidence: areaEvidence, spots: named.map((s) => s.name), spotIds: ranked.map((x) => x.s.id) });
     }
   }
   return out;

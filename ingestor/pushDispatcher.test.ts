@@ -15,7 +15,12 @@ import {
   shouldNotifyRisk,
   PUSH_COOLDOWN_MS,
   makeRoomForNewSubscription,
+  buildWindPushPayload,
+  pickWindPushSpots,
+  shouldSendWindPush,
+  WIND_PUSH_COOLDOWN_MS,
   type PushSendState,
+  type WindPushInput,
 } from './pushDispatcher.js';
 import type { SpotLightningRisk } from '../src/services/lightningProximityService.js';
 
@@ -178,5 +183,55 @@ describe('makeRoomForNewSubscription — a full store never locks new browsers o
   it('returns false when there is no such subscription: nothing is dropped', async () => {
     const db = { query: async () => ({ rowCount: 0 }) };
     expect(await makeRoomForNewSubscription(db)).toBe(false);
+  });
+});
+
+describe('strong-wind push', () => {
+  const ribadavia: WindPushInput = {
+    area: 'embalse', sector: 'embalse', level: 'aviso', singleSource: true,
+    evidence: [{ name: 'Ribadavia', gustKt: 36.4 }],
+  };
+  const vigo: WindPushInput = {
+    area: 'vigo', sector: 'rias', level: 'peligro', singleSource: false,
+    evidence: [{ name: 'Cíes', gustKt: 53 }, { name: 'Porto de Vigo', gustKt: 52.2 }, { name: 'Cabo Udra', gustKt: 50 }],
+  };
+
+  it('the lock screen says where, how much and, inland, that one station measures it', () => {
+    const p = buildWindPushPayload('Castrelo', 'castrelo', ribadavia);
+    expect(p.title).toBe('Viento fuerte - Castrelo');
+    expect(p.body).toBe('Rachas de 36 kt en Ribadavia. Lo mide una estación, en dos lecturas seguidas.');
+    expect(p.url).toBe('/?sector=embalse&spot=castrelo');
+    // Its own tag: a wind alert does not replace a lightning one on the phone.
+    expect(p.tag).toBe('wind-embalse');
+  });
+
+  it('peligro names two gusts at most and says why it matters', () => {
+    const p = buildWindPushPayload('Cíes', 'cies-ria', vigo);
+    expect(p.title).toBe('VIENTO MUY FUERTE - Cíes');
+    expect(p.body).toBe('Rachas de 53 kt en Cíes y 52 kt en Porto de Vigo. Peligroso para embarcaciones ligeras.');
+  });
+
+  it('one push per browser and area, named after its spot with the strongest gust', () => {
+    const pick = pickWindPushSpots([
+      { endpoint: 'a', spot_ids: ['cesantes', 'cies-ria'] },
+      { endpoint: 'b', spot_ids: ['castrelo'] },
+      { endpoint: 'c', spot_ids: ['vao'] },
+    ], ['cies-ria', 'centro-ria', 'cesantes']);
+    expect([...pick]).toEqual([['a', 'cies-ria']]);
+  });
+
+  it('silent at night at both levels, like the Telegram alert', () => {
+    const state: PushSendState = new Map();
+    expect(shouldSendWindPush(state, 'k', 'peligro', NIGHT)).toBe(false);
+    expect(shouldSendWindPush(state, 'k', 'aviso', DAY)).toBe(true);
+  });
+
+  it('a retry of the same episode does not ring again; the step to peligro does', () => {
+    const state: PushSendState = new Map();
+    markPushSent(state, 'k', 'aviso', DAY);
+    const later = new Date(DAY.getTime() + WIND_PUSH_COOLDOWN_MS - 60_000);
+    expect(shouldSendWindPush(state, 'k', 'aviso', later)).toBe(false);
+    expect(shouldSendWindPush(state, 'k', 'peligro', later)).toBe(true);
+    expect(shouldSendWindPush(state, 'k', 'aviso', new Date(DAY.getTime() + WIND_PUSH_COOLDOWN_MS))).toBe(true);
   });
 });
