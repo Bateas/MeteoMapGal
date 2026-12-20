@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   assessStrongWind, windAlertDue, formatWindSafetyMessage, episodesFromSends, reopenFromHistory, windLogDue, windLogState, WIND_LOG_HEARTBEAT_MS,
-  WIND_EPISODE_GAP_MS, type SafetySpot,
+  WIND_EPISODE_GAP_MS, windAreaOf, windMaxAgeMin, safetySpots, SINGLE_SOURCE_GUST_STATIONS, type SafetySpot, type WindArea,
 } from './windSafetyLogic';
 import type { BuoyWind, StationReading } from './analyzerLogic';
 
@@ -27,20 +27,41 @@ function buoy(id: number, name: string, lat: number, lon: number, meanKt: number
   return { station_id: id, station_name: name, lat, lon, time: recent, wind_speed: meanKt * KT, wind_gust: gustKt * KT, wind_dir: 190 };
 }
 
-const rias = (readings: StationReading[], buoys: BuoyWind[] = []) =>
-  assessStrongWind(SPOTS, readings, buoys, NOW).find((a) => a.sector === 'rias')!;
+const inArea = (area: WindArea, readings: StationReading[], buoys: BuoyWind[] = []) =>
+  assessStrongWind(SPOTS, readings, buoys, NOW).find((a) => a.area === area)!;
+/** Ons and A Lanzada: the Pontevedra area. */
+const rias = (readings: StationReading[], buoys: BuoyWind[] = []) => inArea('pontevedra', readings, buoys);
+const names = (a: { evidence: { name: string }[] }) => a.evidence.map((e) => e.name);
 
 describe('assessStrongWind — measured gusts, two sources, near a spot', () => {
-  it('the front of 29-sep: Ons and Cabo Udra with 44 kt gusts is PELIGRO, and names the spots nearby', () => {
-    const a = rias(
+  it('the front of 29-sep: Ons and Cabo Udra with 44 kt gusts is PELIGRO, one message per area with its own stations', () => {
+    const all = assessStrongWind(SPOTS,
       [station('Ons', 42.38, -8.93, 29, 44, { station_id: 'mg_10126' }), station('Cabo Udra', 42.34, -8.83, 28, 44)],
-      [buoy(4272, 'Ons', 42.38, -8.94, 29, 43)],
-    );
-    expect(a.level).toBe('peligro');
-    expect(a.evidence.map((e) => e.name)).toEqual(['Ons', 'Cabo Udra']);
-    expect(a.spots).toContain('A Lanzada');
-    expect(a.spots).toContain('Liméns');
-    expect(a.spots).not.toContain('Lanzada Surf'); // same place, named once
+      [buoy(4272, 'Ons', 42.38, -8.94, 29, 43)], NOW);
+    const pv = all.find((a) => a.area === 'pontevedra')!;
+    expect(pv.level).toBe('peligro');
+    expect(names(pv)).toEqual(['Ons']);
+    expect(pv.spots).toEqual(['A Lanzada']); // Lanzada Surf is the same place, named once
+    const vigo = all.find((a) => a.area === 'vigo')!;
+    expect(vigo.level).toBe('peligro');
+    expect(names(vigo)).toEqual(['Cabo Udra']);
+    expect(vigo.spots).toEqual(['Liméns']);
+  });
+
+  it('the two sources are counted over all the Rías; an area alone with one still gets its message (24-nov: Sálvora and Ons)', () => {
+    const pv = rias([station('Ons', 42.38, -8.93, 24, 36)]);
+    expect(pv.level).toBeNull();
+    const all = assessStrongWind(SPOTS, [station('Ons', 42.38, -8.93, 24, 36), station('Vigo-Navia', 42.214, -8.756, 26, 38)], [], NOW);
+    expect(all.find((a) => a.area === 'pontevedra')!.level).toBe('aviso');
+    expect(all.find((a) => a.area === 'vigo')!.level).toBe('aviso');
+  });
+
+  it('peligro reaches an area only with a peligro gust of its own', () => {
+    const all = assessStrongWind(SPOTS, [
+      station('Ons', 42.38, -8.93, 30, 45), station('Sálvora', 42.46, -8.95, 30, 44), station('Vigo-Navia', 42.214, -8.756, 26, 37),
+    ], [], NOW);
+    expect(all.find((a) => a.area === 'pontevedra')!.level).toBe('peligro');
+    expect(all.find((a) => a.area === 'vigo')!.level).toBe('aviso');
   });
 
   describe('one anemometer is one source, also under two networks (config/stationCopies.ts)', () => {
@@ -49,17 +70,17 @@ describe('assessStrongWind — measured gusts, two sources, near a spot', () => 
     const naviaMc = (extra: Partial<StationReading> = {}) => station('Vigo-Navia MC', 42.214, -8.757, 26, 38, { station_id: 'mc_ESGAL3600000036212A', ...extra });
 
     it('the two copies alone are not the two sources of an aviso', () => {
-      expect(rias([navia(), naviaMc()]).level).toBeNull();
+      expect(inArea('vigo', [navia(), naviaMc()]).level).toBeNull();
     });
 
     it('a second instrument still makes it', () => {
-      const a = rias([navia(), naviaMc(), station('Cabo Udra', 42.34, -8.83, 24, 36)]);
+      const a = inArea('vigo', [navia(), naviaMc(), station('Cabo Udra', 42.34, -8.83, 24, 36)]);
       expect(a.level).toBe('aviso');
       expect(a.evidence.map((e) => e.name).sort()).toEqual(['Cabo Udra', 'Vigo-Navia']);
     });
 
     it('the copy speaks when it is newer by more than a cycle of the primary', () => {
-      const a = rias([navia({ time: new Date(NOW - 40 * 60_000) }), naviaMc(), station('Cabo Udra', 42.34, -8.83, 24, 36)]);
+      const a = inArea('vigo', [navia({ time: new Date(NOW - 40 * 60_000) }), naviaMc(), station('Cabo Udra', 42.34, -8.83, 24, 36)]);
       expect(a.evidence.map((e) => e.name).sort()).toEqual(['Cabo Udra', 'Vigo-Navia MC']);
     });
   });
@@ -78,7 +99,8 @@ describe('assessStrongWind — measured gusts, two sources, near a spot', () => 
       expect(rias([], [onsCopy]).level).toBeNull();
       const a = rias([station('Cabo Udra', 42.34, -8.83, 28, 37)], [onsCopy]);
       expect(a.level).toBe('aviso');
-      expect(a.evidence.map((e) => e.name).sort()).toEqual(['Boya Ons', 'Cabo Udra']);
+      expect(names(a)).toEqual(['Boya Ons']); // Cabo Udra is near the Vigo spots, not these
+      expect(names(inArea('vigo', [station('Cabo Udra', 42.34, -8.83, 28, 37)], [onsCopy]))).toEqual(['Cabo Udra']);
     });
 
     it('a real buoy still counts next to a station', () => {
@@ -115,7 +137,7 @@ describe('assessStrongWind — measured gusts, two sources, near a spot', () => 
 
   it('each sector is judged by its own spots', () => {
     const all = assessStrongWind(SPOTS, [station('Ons', 42.38, -8.93, 30, 45), station('Cabo Udra', 42.34, -8.83, 28, 44)], [], NOW);
-    expect(all.find((a) => a.sector === 'embalse')!.level).toBeNull();
+    expect(all.find((a) => a.area === 'embalse')!.level).toBeNull();
   });
 });
 
@@ -156,11 +178,11 @@ describe('formatWindSafetyMessage', () => {
   it('gives the measured figures with their source, and only the danger level carries advice', () => {
     const a = rias([station('Ons', 42.38, -8.93, 29, 44), station('Cabo Udra', 42.34, -8.83, 28, 44)]);
     const { title, message } = formatWindSafetyMessage(a);
-    expect(title).toBe('VIENTO MUY FUERTE — Rías Baixas');
+    expect(title).toBe('VIENTO MUY FUERTE — Pontevedra y A Lanzada');
     expect(message).toContain('Ons: rachas 44 kt (media 29)');
     expect(message).toContain('Condiciones peligrosas');
     const aviso = formatWindSafetyMessage(rias([station('Ons', 42.38, -8.93, 24, 36), station('Cabo Udra', 42.34, -8.83, 22, 37)]));
-    expect(aviso.title).toBe('Viento fuerte — Rías Baixas');
+    expect(aviso.title).toBe('Viento fuerte — Pontevedra y A Lanzada');
     expect(aviso.message).not.toContain('Condiciones peligrosas');
     // Informs, never authorises
     expect(`${message} ${aviso.message}`).not.toMatch(/puedes|permitido|apto|v[ií]a libre|sal a navegar/i);
@@ -180,16 +202,20 @@ describe('formatWindSafetyMessage', () => {
     const at = (h: number, m: number) => new Date(Date.UTC(2026, 10, 24, h - 1, m)); // local = UTC+1 in November
     const now = at(12, 14).getTime();
     const spots: SafetySpot[] = [...SPOTS, { id: 'castineiras', name: 'Castiñeiras', lat: 42.528255, lon: -9.001197, sector: 'rias' }];
-    const a = assessStrongWind(spots, [
+    const all = assessStrongWind(spots, [
       station('Sálvora-Pazo', 42.4714, -9.0059, 26, 41, { time: at(10, 50) }),
       station('Ons', 42.38, -8.93, 22, 39, { station_id: 'mg_10126', time: at(12, 0) }),
-    ], [], now).find((x) => x.sector === 'rias')!;
+      station('Monte Louro', 42.47, -8.99, 22, 39, { time: at(12, 10) }),
+    ], [], now);
+    const a = all.find((x) => x.area === 'arousa')!;
     expect(a.level).toBe('aviso'); // the old reading still counts as a source
     const { message } = formatWindSafetyMessage(a, now);
     expect(message).toContain('\nMedido:\n');
     expect(message).not.toContain('Medido ahora');
     expect(message).toContain('Sálvora-Pazo: rachas 41 kt (media 26), a las 10:50');
-    expect(message).toContain('Ons: rachas 39 kt (media 22), ahora');
+    expect(message).toContain('Monte Louro: rachas 39 kt (media 22), ahora');
+    const pv = formatWindSafetyMessage(all.find((x) => x.area === 'pontevedra')!, now).message;
+    expect(pv).toContain('Medido ahora:\nOns: rachas 39 kt (media 22)\n');
   });
 
   it('a reading without a time is never given an hour', () => {
@@ -202,25 +228,26 @@ describe('assessStrongWind — names the most exposed spots first (first live al
   it('orders the spots by the strongest gust near them, not by config order', () => {
     const spots: SafetySpot[] = [
       { id: 'bocana', name: 'Bocana', lat: 42.265, lon: -8.7, sector: 'rias' },
-      { id: 'lanzada', name: 'A Lanzada', lat: 42.4493, lon: -8.8795, sector: 'rias' },
+      { id: 'limens', name: 'Liméns', lat: 42.2575, lon: -8.8143, sector: 'rias' },
     ];
     const a = assessStrongWind(spots, [
-      station('Cangas-Porto', 42.26, -8.78, 21, 36),   // near Bocana
-      station('A Lanzada', 42.45, -8.88, 31, 44),      // at A Lanzada
-    ], [], NOW).find((x) => x.sector === 'rias')!;
-    expect(a.spots).toEqual(['A Lanzada', 'Bocana']);
+      station('Cangas-Porto', 42.26, -8.78, 21, 36),   // near both
+      station('Cíes', 42.22, -8.90, 31, 44),           // near Liméns only
+    ], [], NOW).find((x) => x.area === 'vigo')!;
+    expect(a.spots).toEqual(['Liméns', 'Bocana']);
   });
 });
 
 describe('episodesFromSends — a restart in the middle of a gale does not announce it again', () => {
   it('reopens the episode of a recent send, ignores old ones and other alerts', () => {
     const eps = episodesFromSends([
-      { key: 'wind:rias', atMs: NOW - 20 * 60_000, level: 'peligro' },
+      { key: 'wind:vigo', atMs: NOW - 20 * 60_000, level: 'peligro' },
+      { key: 'wind:rias', atMs: NOW - 10 * 60_000, level: 'aviso' }, // one episode for all the Rías, before 3.0.59
       { key: 'wind:embalse', atMs: NOW - WIND_EPISODE_GAP_MS - 60_000, level: 'aviso' },
       { key: 'spot:cies-ria', atMs: NOW - 5 * 60_000, level: 'moderate' },
     ], NOW);
-    expect([...eps.keys()]).toEqual(['rias']);
-    expect(windAlertDue(eps.get('rias'), 'peligro', NOW).due).toBe(false);
+    expect([...eps.keys()]).toEqual(['vigo']);
+    expect(windAlertDue(eps.get('vigo'), 'peligro', NOW).due).toBe(false);
     expect(windAlertDue(eps.get('embalse'), 'aviso', NOW).due).toBe(true);
   });
 });
@@ -228,7 +255,7 @@ describe('episodesFromSends — a restart in the middle of a gale does not annou
 describe('reopenFromHistory — a gale announced hours ago that is still blowing is not announced again', () => {
   const H = 60 * 60_000;
   const at = (ms: number) => new Date(ms);
-  const sends = [{ key: 'wind:rias', atMs: NOW - 4.5 * H, level: 'peligro' }];
+  const sends = [{ key: 'wind:pontevedra', atMs: NOW - 4.5 * H, level: 'peligro' }];
   const gale = (t: number) => [
     station('Ons', 42.38, -8.93, 30, 46, { time: at(t) }),
     station('Cabo Udra', 42.34, -8.83, 33, 42, { time: at(t) }),
@@ -240,27 +267,104 @@ describe('reopenFromHistory — a gale announced hours ago that is still blowing
 
   it('29-sep: announced at 12:06, still 44-49 kt at the 16:41 restart → the episode stays open, no resend', () => {
     const eps = reopenFromHistory(sends, new Set(), SPOTS, [...gale(NOW - 3 * H), ...gale(NOW - 10 * 60_000)], [], NOW);
-    expect(eps.get('rias')?.sentLevel).toBe('peligro');
-    expect(windAlertDue(eps.get('rias'), 'peligro', NOW).due).toBe(false);
+    expect(eps.get('pontevedra')?.sentLevel).toBe('peligro');
+    expect(windAlertDue(eps.get('pontevedra'), 'peligro', NOW).due).toBe(false);
   });
 
   it('the wind stopped for the whole gap → no episode, a new gale is announced', () => {
     const eps = reopenFromHistory(sends, new Set(), SPOTS, [...gale(NOW - 4 * H), ...calm(NOW - 150 * 60_000), ...calm(NOW - 10 * 60_000)], [], NOW);
     expect(eps.size).toBe(0);
-    expect(windAlertDue(eps.get('rias'), 'peligro', NOW).due).toBe(true);
+    expect(windAlertDue(eps.get('pontevedra'), 'peligro', NOW).due).toBe(true);
   });
 
   it('the episode ends at the last step the replay saw the gale, with the latest row of each source', () => {
     const eps = reopenFromHistory(sends, new Set(), SPOTS, [...gale(NOW - 95 * 60_000), ...calm(NOW - 25 * 60_000)], [], NOW);
-    const ep = eps.get('rias')!;
+    const ep = eps.get('pontevedra')!;
     expect(NOW - ep.lastActiveMs).toBe(30 * 60_000);   // steps of 10 min: the calm rows take over at -25 min
   });
 
   it('leaves alone a sector already reopened, other alerts and sends older than a day', () => {
     const readings = gale(NOW - 10 * 60_000);
-    expect(reopenFromHistory(sends, new Set(['rias']), SPOTS, readings, [], NOW).size).toBe(0);
+    expect(reopenFromHistory(sends, new Set(['pontevedra']), SPOTS, readings, [], NOW).size).toBe(0);
     expect(reopenFromHistory([{ key: 'spot:cies-ria', atMs: NOW - 3 * H, level: 'moderate' }], new Set(), SPOTS, readings, [], NOW).size).toBe(0);
-    expect(reopenFromHistory([{ key: 'wind:rias', atMs: NOW - 25 * H, level: 'peligro' }], new Set(), SPOTS, readings, [], NOW).size).toBe(0);
+    expect(reopenFromHistory([{ key: 'wind:pontevedra', atMs: NOW - 25 * H, level: 'peligro' }], new Set(), SPOTS, readings, [], NOW).size).toBe(0);
+  });
+});
+
+describe('wind areas', () => {
+  it('every spot of the config falls in the area of its ría', () => {
+    const by: Record<string, string[]> = {};
+    for (const s of safetySpots()) (by[windAreaOf(s)] ??= []).push(s.id);
+    expect(by.vigo?.sort()).toEqual(['bocana', 'centro-ria', 'cesantes', 'cies-ria', 'limens', 'surf-patos', 'vao']);
+    expect(by.pontevedra?.sort()).toEqual(['lanzada', 'lourido', 'surf-lanzada']);
+    expect(by.arousa?.sort()).toEqual(['castineiras', 'illa-arousa', 'surf-corrubedo']);
+    expect(by.embalse?.sort()).toEqual(['belesar', 'castrelo', 'velle']);
+  });
+
+  it('19-dic: the Vigo gusts of 52-53 kt get a message of their own while Arousa already had one', () => {
+    const spots = safetySpots();
+    const all = assessStrongWind(spots, [
+      station('Cíes', 42.22, -8.90, 30, 53), station('Porto de Vigo', 42.24, -8.72, 25, 52),
+      station('Ribeira', 42.55, -8.99, 28, 41),
+    ], [], NOW);
+    const vigo = all.find((a) => a.area === 'vigo')!;
+    expect(vigo.level).toBe('peligro');
+    expect(names(vigo)).toEqual(['Cíes', 'Porto de Vigo']);
+    expect(formatWindSafetyMessage(vigo).title).toBe('VIENTO MUY FUERTE — Ría de Vigo');
+    // A send for Arousa does not cover Vigo: each area is its own episode.
+    const arousaSent = episodesFromSends([{ key: 'wind:arousa', atMs: NOW - 60 * 60_000, level: 'peligro' }], NOW);
+    expect(windAlertDue(arousaSent.get('vigo'), vigo.level, NOW).due).toBe(true);
+  });
+});
+
+describe('inland: one station checked against the water may speak alone if it repeats (19-dic, Ribadavia)', () => {
+  const at = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 19, h, m)); // UTC; local is UTC+1
+  const now = at(7, 35).getTime(); // the 06:00 reading arrives about 95 min late
+  const riba = (t: Date, meanKt: number, gustKt: number, id = 'aemet_1701X') =>
+    station('Ribadavia', 42.2858, -8.1418, meanKt, gustKt, { station_id: id, time: t, altitude: 112 });
+  const inland = (readings: StationReading[], history: StationReading[]) =>
+    assessStrongWind(SPOTS, readings, [], now, history).find((a) => a.area === 'embalse')!;
+
+  it('Ribadavia is on the list, with the comparison that put it there', () => {
+    expect(SINGLE_SOURCE_GUST_STATIONS.get('aemet_1701X')).toMatch(/0\.76/);
+  });
+
+  it('an hourly reading counts up to its cadence plus 90 min; a 10-min one keeps 90', () => {
+    expect(windMaxAgeMin('aemet_1701X')).toBe(150);
+    expect(windMaxAgeMin('mg_19032')).toBe(90);
+  });
+
+  it('36 kt at 06:00 after 37 kt at 05:00 → aviso, saying it is one station, with both readings', () => {
+    const a = inland([riba(at(6), 17, 36)], [riba(at(5), 19, 37), riba(at(6), 17, 36)]);
+    expect(a.level).toBe('aviso');
+    expect(a.singleSource).toBe(true);
+    const { title, message } = formatWindSafetyMessage(a, now);
+    expect(title).toBe('Viento fuerte — Interior');
+    expect(message).toContain('Ribadavia: rachas 36 kt (media 17), a las 07:00; antes 37 kt a las 06:00');
+    expect(message).toContain('Cerca de: Castrelo');
+    expect(message).toContain('Lo mide una sola estación, en dos lecturas seguidas.');
+  });
+
+  it('never peligro alone, however strong', () => {
+    expect(inland([riba(at(6), 17, 44)], [riba(at(5), 19, 45)]).level).toBe('aviso');
+  });
+
+  it('no repeat, or a gap of more than one reading, or a weak reading before → nothing', () => {
+    expect(inland([riba(at(6), 17, 36)], []).level).toBeNull();
+    expect(inland([riba(at(6), 17, 36)], [riba(at(4), 19, 37)]).level).toBeNull();
+    expect(inland([riba(at(6), 17, 36)], [riba(at(5), 15, 30)]).level).toBeNull();
+    expect(inland([riba(at(6), 17, 36)], [riba(at(5), 4, 37)]).level).toBeNull(); // a spike in a weak mean
+  });
+
+  it('a station that is not on the list does not speak alone, whatever its network', () => {
+    const prado = (t: Date, g: number) => riba(t, 17, g, 'mg_19032');
+    expect(inland([prado(at(7, 20), 36)], [prado(at(7, 10), 37)]).level).toBeNull();
+  });
+
+  it('in the Rías one station never speaks alone, repeated or not', () => {
+    const ons = (t: number, g: number) => station('Ons', 42.38, -8.93, 30, g, { time: new Date(t) });
+    const a = assessStrongWind(SPOTS, [ons(NOW - 10 * 60_000, 45)], [], NOW, [ons(NOW - 20 * 60_000, 46)]).find((x) => x.area === 'pontevedra')!;
+    expect(a.level).toBeNull();
   });
 });
 

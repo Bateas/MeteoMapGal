@@ -522,7 +522,8 @@ export async function dispatchLightningAlert(
 // ── Strong wind alerts (SAFETY, measured gusts) ───────
 
 /**
- * Dispatch a strong-wind safety alert for a sector (windSafetyLogic.ts decides when).
+ * Dispatch a strong-wind safety alert for an area (windSafetyLogic.ts decides when). `sector` stays
+ * in the payload as it was; `area` (a ría or the interior) is the episode and cooldown key.
  * Night silence applies to both levels: nobody is launching at 3 AM, and the caller re-invokes
  * every cycle, so an episode still going on at 7 AM is announced then.
  *
@@ -533,18 +534,20 @@ export async function dispatchWindSafetyAlert(
   level: 'aviso' | 'peligro',
   title: string,
   message: string,
+  area: string = sector,
 ): Promise<boolean> {
   if (isNightTime()) return false;
   const ok = await postWebhook({
     type: 'wind-safety',
     sector,
+    zone: area,
     level,
     text: message,
     severity: level === 'peligro' ? 'high' : 'moderate',
     title,
     message,
-  }, `wind:${sector}`);
-  if (ok) log.ok(`Wind safety alert: ${sector} ${level.toUpperCase()}`);
+  }, `wind:${area}`);
+  if (ok) log.ok(`Wind safety alert: ${area} ${level.toUpperCase()}`);
   return ok;
 }
 

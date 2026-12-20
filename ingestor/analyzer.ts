@@ -20,7 +20,8 @@ import { freshPortWind, inInteriorZone, INTERIOR_SOLAR_MAX_AGE_MS, PORT_VIGO_STA
 import { displayWindKt } from '../src/config/verdictStyles.js';
 import {
   assessStrongWind, windAlertDue, formatWindSafetyMessage, episodesFromSends, reopenFromHistory, windLogState, windLogDue, safetySpots,
-  WIND_EPISODE_GAP_MS, WIND_REOPEN_MAX_MS, WIND_MAX_AGE_MIN, WIND_MAX_ALTITUDE_M, type WindEpisode,
+  isWindArea, WIND_EPISODE_GAP_MS, WIND_REOPEN_MAX_MS, WIND_HISTORY_MIN, WIND_MAX_ALTITUDE_M, WIND_AVISO_GUST_KT,
+  SINGLE_SOURCE_GUST_STATIONS, type WindEpisode,
 } from './windSafetyLogic.js';
 import { dispatchLightningPush, logPushStartup } from './pushDispatcher.js';
 import {
@@ -654,7 +655,7 @@ const windEpisodes = new Map<string, WindEpisode>();
  *  episode already, and a new one is announced as usual. */
 export function seedWindEpisodes(sends: PastSend[], nowMs = Date.now()): number {
   let n = 0;
-  for (const [sector, ep] of episodesFromSends(sends, nowMs)) { windEpisodes.set(sector, ep); n++; }
+  for (const [area, ep] of episodesFromSends(sends, nowMs)) { windEpisodes.set(area, ep); n++; }
   return n;
 }
 
@@ -662,10 +663,10 @@ export function seedWindEpisodes(sends: PastSend[], nowMs = Date.now()): number 
  *  the readings show still blowing stays open (reopenFromHistory). Reads the last gap plus the
  *  freshness window, only when some sector needs it. Returns how many episodes were reopened. */
 export async function reopenWindEpisodesFromHistory(sends: PastSend[], nowMs = Date.now()): Promise<number> {
-  const needed = sends.some((s) => s.key.startsWith('wind:') && !windEpisodes.has(s.key.slice(5))
+  const needed = sends.some((s) => s.key.startsWith('wind:') && isWindArea(s.key.slice(5)) && !windEpisodes.has(s.key.slice(5))
     && nowMs - s.atMs > WIND_EPISODE_GAP_MS && nowMs - s.atMs <= WIND_REOPEN_MAX_MS);
   if (!needed) return 0;
-  const minutes = Math.round(WIND_EPISODE_GAP_MS / 60_000) + WIND_MAX_AGE_MIN;
+  const minutes = Math.round(WIND_EPISODE_GAP_MS / 60_000) + WIND_HISTORY_MIN;
   try {
     const db = getPool();
     const altitude = await stationAltitudeSql();
@@ -690,29 +691,54 @@ export async function reopenWindEpisodesFromHistory(sends: PastSend[], nowMs = D
       station_name: BUOY_NAMES[r.station_id] ?? `Boya ${r.station_id}`,
     }));
     const reopened = reopenFromHistory(sends, new Set(windEpisodes.keys()), SAFETY_SPOTS, st.rows, buoys, nowMs);
-    for (const [sector, ep] of reopened) windEpisodes.set(sector, ep);
+    for (const [area, ep] of reopened) windEpisodes.set(area, ep);
     return reopened.size;
   } catch (err) {
     log.warn(`Strong wind episode replay failed: ${(err as Error).message}`);
     return 0;
   }
 }
-/** Last state logged per sector (windLogDue): the log says when it changes, plus an hourly heartbeat. */
+/** Last state logged per area (windLogDue): the log says when it changes, plus an hourly heartbeat. */
 const lastWindLog = new Map<string, { state: string; atMs: number }>();
 
+/** Earlier rows of the stations that may count alone, read only when one of them has a strong gust
+ *  now (most cycles: no query). */
+async function singleSourceHistory(readings: StationReading[]): Promise<StationReading[]> {
+  const ids = readings
+    .filter((r) => SINGLE_SOURCE_GUST_STATIONS.has(r.station_id) && r.wind_gust != null && r.wind_gust * 1.94384 >= WIND_AVISO_GUST_KT)
+    .map((r) => r.station_id);
+  if (ids.length === 0) return [];
+  const altitude = await stationAltitudeSql();
+  const res = await getPool().query<StationReading>(`
+    SELECT r.station_id, r.time, r.wind_speed, r.wind_gust, r.wind_dir,
+           s.latitude, s.longitude, s.name, s.source, ${altitude} AS altitude,
+           NULL::float8 AS temperature, NULL::float8 AS humidity
+      FROM readings r JOIN stations s ON s.station_id = r.station_id
+     WHERE r.station_id = ANY($1) AND r.time > NOW() - ($2::int * INTERVAL '1 minute')
+       AND r.wind_gust IS NOT NULL`,
+    [ids, WIND_HISTORY_MIN]);
+  return res.rows;
+}
+
 async function checkStrongWind(readings: StationReading[], buoys: BuoyWind[], nowMs: number): Promise<void> {
-  for (const a of assessStrongWind(SAFETY_SPOTS, readings, buoys, nowMs)) {
+  let history: StationReading[] = [];
+  try {
+    history = await singleSourceHistory(readings);
+  } catch (err) {
+    log.warn(`Strong wind history failed: ${(err as Error).message}`);
+  }
+  for (const a of assessStrongWind(SAFETY_SPOTS, readings, buoys, nowMs, history)) {
     const state = windLogState(a);
-    if (windLogDue(lastWindLog.get(a.sector), state, nowMs)) {
+    if (windLogDue(lastWindLog.get(a.area), state, nowMs)) {
       const detail = a.evidence.map((e) => `${e.name} ${Math.round(e.gustKt)}/${Math.round(e.meanKt)}`).join(', ');
-      log.info(`[Viento fuerte] ${a.sector}: ${state}${detail ? ` — ${detail}` : ''}`);
-      lastWindLog.set(a.sector, { state, atMs: nowMs });
+      log.info(`[Viento fuerte] ${a.area}: ${state}${a.singleSource ? ' (una estación que repite)' : ''}${detail ? ` — ${detail}` : ''}`);
+      lastWindLog.set(a.area, { state, atMs: nowMs });
     }
-    const { due, episode } = windAlertDue(windEpisodes.get(a.sector), a.level, nowMs);
-    if (episode) windEpisodes.set(a.sector, episode); else windEpisodes.delete(a.sector);
+    const { due, episode } = windAlertDue(windEpisodes.get(a.area), a.level, nowMs);
+    if (episode) windEpisodes.set(a.area, episode); else windEpisodes.delete(a.area);
     if (!due || !a.level || !episode) continue;
     const { title, message } = formatWindSafetyMessage(a, nowMs);
-    if (await dispatchWindSafetyAlert(a.sector, a.level, title, message)) episode.sentLevel = a.level;
+    if (await dispatchWindSafetyAlert(a.sector, a.level, title, message, a.area)) episode.sentLevel = a.level;
   }
 }
 
