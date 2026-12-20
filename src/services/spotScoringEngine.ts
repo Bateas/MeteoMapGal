@@ -222,7 +222,7 @@ function selectStationsForSpot(
     // silently excluded every AEMET station from every spot, forever, because
     // an hourly network is never that fresh.
     const ageMin = (now - reading.timestamp.getTime()) / 60_000;
-    if (ageMin > staleGateMinFor(s.id) && !keptWithLateSource(s.id, ageMin, lateSources.get(sourceOf(s.id)))) continue;
+    if (ageMin > staleGateForStation(s.id) && !keptWithLateSource(s.id, ageMin, lateSources.get(sourceOf(s.id)))) continue;
 
     const distKm = fastDistanceKm(s.lat, s.lon, spotLat, spotLon);
     const isPreferred = preferredSet.has(s.id);
@@ -356,6 +356,60 @@ export function staleGateMinFor(stationIdOrSource: string): number {
   // have, and still drops a station that has genuinely stopped. IPMA lands on
   // the same 240min.
   return cadence * STALE_CYCLES + cadence;
+}
+
+/**
+ * A 10-minute station that drops to one reading an hour is hourly while it lasts, not gone. On the
+ * night of 18-dic MeteoGalicia sent A Lanzada (mg_19069) once an hour for 16 hours, 10-21 min late,
+ * and Ons the same from 23 h. The 40-min gate above counted each reading for about 25 minutes of its
+ * hour: for the rest the spot showed «BUENO 13-14 kt» while the station measured 21-24 (108 cycles,
+ * 100 of them open, 25 jumps of 6 kt or more, measured by replaying each cycle).
+ * The engine remembers when it last saw each station's reading change. A station whose last change
+ * came HOURLY_MODE_GAP_MIN to HOURLY_MODE_GAP_MAX_MIN after the one before keeps its reading up to
+ * HOURLY_MODE_GATE_MIN, an hour plus the lag. The next 10-minute reading ends it; a station that
+ * stops after an hourly reading still leaves at 90 min. Its weight is not touched: an hour-old wind
+ * still weighs what an hour-old reading of a 10-minute network weighs (freshnessMulFor).
+ * The memory lives in the module, so the map and the server each keep their own: after a reload or a
+ * restart the first hourly reading is judged as before, and hourly mode starts with the second.
+ */
+export const HOURLY_MODE_GAP_MIN = 45;
+export const HOURLY_MODE_GAP_MAX_MIN = 80;
+export const HOURLY_MODE_GATE_MIN = 90;
+const CADENCE_MEMORY_MS = 6 * 3_600_000;
+const CADENCE_MEMORY_PRUNE_AT = 3000;
+const stationCadence = new Map<string, { lastMs: number; gapMin: number | null; seenMs: number }>();
+
+/** Note each station's reading time, to tell a 10-minute station that has gone hourly. */
+export function noteReadingTimes(readings: Map<string, NormalizedReading>, nowMs: number): void {
+  for (const [id, r] of readings) {
+    if (sourceCadenceMin(id) >= 60) continue;
+    const t = r.timestamp.getTime();
+    if (!Number.isFinite(t)) continue;
+    const prev = stationCadence.get(id);
+    if (!prev) stationCadence.set(id, { lastMs: t, gapMin: null, seenMs: nowMs });
+    else if (t > prev.lastMs) stationCadence.set(id, { lastMs: t, gapMin: (t - prev.lastMs) / 60_000, seenMs: nowMs });
+    else prev.seenMs = nowMs;
+  }
+  if (stationCadence.size > CADENCE_MEMORY_PRUNE_AT) {
+    for (const [id, e] of stationCadence) if (nowMs - e.seenMs > CADENCE_MEMORY_MS) stationCadence.delete(id);
+  }
+}
+
+/** Whether a 10-minute station's last reading came about an hour after the one before. */
+export function inHourlyMode(stationId: string): boolean {
+  const gap = stationCadence.get(stationId)?.gapMin;
+  return gap != null && gap >= HOURLY_MODE_GAP_MIN && gap <= HOURLY_MODE_GAP_MAX_MIN;
+}
+
+/** The stale gate of one station: its network's, or HOURLY_MODE_GATE_MIN while it reports hourly. */
+export function staleGateForStation(stationId: string): number {
+  const gate = staleGateMinFor(stationId);
+  return inHourlyMode(stationId) ? Math.max(gate, HOURLY_MODE_GATE_MIN) : gate;
+}
+
+/** Tests only. */
+export function __resetStationCadenceForTests(): void {
+  stationCadence.clear();
 }
 
 /**
@@ -2044,6 +2098,7 @@ export function scoreAllSpots(
     stations.length >= PROVISIONAL_MIN_STATIONS &&
     freshReadingCount < stations.length * PROVISIONAL_FRESH_RATIO;
 
+  noteReadingTimes(readings, Date.now());
   const lateSources = lateSourceAges(readings, Date.now());
 
   for (const spot of spots) {
