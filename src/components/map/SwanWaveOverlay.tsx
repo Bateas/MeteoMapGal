@@ -7,7 +7,7 @@
  *
  * Features:
  *   - Layer `hs` = significant wave height (Hm0), ~250m grid
- *   - TIME slider: from now to +48h (hourly steps)
+ *   - TIME slider: from now to +48h (hourly steps), stopping at the last hour of the run in force
  *   - Toggle: «Oleaje (modelo)» in the layers menu. It is a model and the screen says so.
  *
  * Three states of its server. Checking: nothing on screen and no request to anyone, or the first ten
@@ -25,6 +25,7 @@ import { useUIStore } from '../../store/uiStore';
 import { fetchMarineData } from '../../api/marineClient';
 import { useTileBreaker } from '../../hooks/useTileBreaker';
 import { useMapInk } from '../../hooks/useMapInk';
+import { lastModelHour } from '../../services/swanTimeRange';
 
 // ── Open-Meteo Marine fallback — used when CESGA SWAN is down ──
 // 6 strategic sample points covering Rías Baixas. Drawn as colored dots so
@@ -55,7 +56,9 @@ const SWAN_WMS_BASE =
   + '&TRANSPARENT=true'
   + '&COLORSCALERANGE=0,3';
 
-const HOUR_STEPS = 48; // to +48h from now
+const HOUR_STEPS = 48; // to +48h from now, or less when the run in force ends sooner
+
+const SWAN_CAPABILITIES = '/swan-api/thredds/wms/SWAN/agg/SWAN_agg_best.ncd?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities';
 
 /** What the WMS draws with COLORSCALERANGE=0,3, for the legend */
 const WAVE_SCALE = 'linear-gradient(to right, #0a0a5c, #1e3a8a, #0ea5e9, #22d3ee, #4ade80, #facc15, #f97316, #ef4444)';
@@ -91,11 +94,16 @@ function SwanWaveOverlayInner() {
   // most of them refused. Now the slider moves at once and the tiles follow
   // only when it stops.
   const [appliedHour, setAppliedHour] = useState(0);
-  useEffect(() => {
-    const t = setTimeout(() => setAppliedHour(hourOffset), 400);
-    return () => clearTimeout(t);
-  }, [hourOffset]);
   const [server, setServer] = useState<'checking' | 'up' | 'down'>('checking');
+  // Last hour the model has (see swanTimeRange). Past it the tiles answer 400, the breaker took the
+  // layer down and the slider went with it, with no way back (20-dic).
+  const [maxHour, setMaxHour] = useState(HOUR_STEPS);
+  // The run ends sooner than the slider, or the hours pass while the layer is open: the last hour with data.
+  const shownHour = Math.min(hourOffset, maxHour);
+  useEffect(() => {
+    const t = setTimeout(() => setAppliedHour(shownHour), 400);
+    return () => clearTimeout(t);
+  }, [shownHour]);
   // Tiles that keep failing take the layer down for a while (see the hook).
   const tilesBlocked = useTileBreaker('swan-wave');
 
@@ -119,9 +127,25 @@ function SwanWaveOverlayInner() {
         + `&TIME=${time}`;
     };
 
+    // After the tile, and only if it worked: how far ahead the run goes. Unreadable = keep +48 h.
+    const readRange = () => {
+      fetch(SWAN_CAPABILITIES, { signal: AbortSignal.timeout(10_000) })
+        .then((r) => (r.ok ? r.text() : null))
+        .then((xml) => {
+          if (!alive || xml == null) return;
+          const h = lastModelHour(xml, Date.now(), HOUR_STEPS);
+          if (h != null) setMaxHour(h);
+        })
+        .catch(() => { /* keep the last limit */ });
+    };
+
     const doCheck = () => {
       fetch(buildTestTile(), { signal: AbortSignal.timeout(10_000) })
-        .then((r) => { if (alive) setServer(r.ok ? 'up' : 'down'); })
+        .then((r) => {
+          if (!alive) return;
+          setServer(r.ok ? 'up' : 'down');
+          if (r.ok) readRange();
+        })
         .catch(() => { if (alive) setServer('down'); });
     };
 
@@ -266,11 +290,11 @@ function SwanWaveOverlayInner() {
         <div className="g-theme gc-popover gc-mapbar gc-wavepanel" role="group" aria-label="Oleaje (modelo)">
           <div className="gc-wavepanel-head">
             <b>Oleaje (modelo)</b>
-            <span className="gc-num">{formatOffset(hourOffset)}</span>
+            <span className="gc-num">{formatOffset(shownHour)}</span>
           </div>
-          <input type="range" min={0} max={HOUR_STEPS} step={1} value={hourOffset} onChange={handleSlider}
-            aria-label="Hora de la previsión de oleaje" aria-valuetext={formatOffset(hourOffset)} />
-          <div className="gc-wavepanel-ticks"><span>Ahora</span><span>+24 h</span><span>+48 h</span></div>
+          <input type="range" min={0} max={maxHour} step={1} value={shownHour} onChange={handleSlider}
+            aria-label="Hora de la previsión de oleaje" aria-valuetext={formatOffset(shownHour)} />
+          <div className="gc-wavepanel-ticks"><span>Ahora</span><span>{formatOffset(Math.round(maxHour / 2))}</span><span>{formatOffset(maxHour)}</span></div>
           <div className="gc-wavepanel-rule" />
           <div className="gc-note">Altura de ola (m)</div>
           <i className="gc-wavepanel-bar" style={{ background: WAVE_SCALE }} />
@@ -282,9 +306,9 @@ function SwanWaveOverlayInner() {
       {isMobile && isActive && (
         <div className="g-theme gc-popover gc-wavepanel gc-wavepanel--side" role="group" aria-label="Oleaje (modelo)">
           <b>Oleaje<br />(modelo)</b>
-          <span className="gc-num">{formatOffset(hourOffset)}</span>
-          <input type="range" min={0} max={HOUR_STEPS} step={1} value={hourOffset} onChange={handleSlider}
-            aria-label="Hora de la previsión de oleaje" aria-valuetext={formatOffset(hourOffset)}
+          <span className="gc-num">{formatOffset(shownHour)}</span>
+          <input type="range" min={0} max={maxHour} step={1} value={shownHour} onChange={handleSlider}
+            aria-label="Hora de la previsión de oleaje" aria-valuetext={formatOffset(shownHour)}
             style={{ writingMode: 'vertical-lr', direction: 'rtl' }} />
           <span>3 m</span>
           <i className="gc-wavepanel-bar" style={{ background: WAVE_SCALE_UP }} />

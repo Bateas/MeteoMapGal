@@ -79,3 +79,37 @@ describe('SwanWaveOverlay: three states of its server', () => {
     }
   });
 });
+
+describe('SwanWaveOverlay: the slider stops where the model ends', () => {
+  const CAPS = '<Dimension name="time" units="unknown">2026-12-01T00:00:00.000Z/2026-12-22T00:00:00.000Z/PT1H</Dimension>';
+  let answers: Array<(r: unknown) => void>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-20T11:45:00Z'));
+    useSectorStore.getState().switchSector('rias');
+    useMapStyleStore.setState({ showSwan: true });
+    useUIStore.setState({ isMobile: false });
+    answers = [];
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((res) => { answers.push(res); })));
+  });
+
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+  it('20-dic: the run ended at +37 h, so the slider ends there and stays on screen', async () => {
+    render(<SwanWaveOverlay />);
+    await act(async () => { answers[0]({ ok: true }); });
+    await act(async () => { answers[1]({ ok: true, text: async () => CAPS }); });
+    const slider = screen.getByRole('slider', { name: 'Hora de la previsión de oleaje' });
+    expect(slider.getAttribute('max')).toBe('37');
+    expect(screen.getByText('+37 h')).toBeInTheDocument();
+    expect(screen.queryByText('+48 h')).toBeNull();
+  });
+
+  it('unreadable range: keeps +48 h, as before', async () => {
+    render(<SwanWaveOverlay />);
+    await act(async () => { answers[0]({ ok: true }); });
+    await act(async () => { answers[1]({ ok: false }); });
+    expect(screen.getByRole('slider', { name: 'Hora de la previsión de oleaje' }).getAttribute('max')).toBe('48');
+  });
+});
