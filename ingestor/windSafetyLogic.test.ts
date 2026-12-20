@@ -43,6 +43,27 @@ describe('assessStrongWind — measured gusts, two sources, near a spot', () => 
     expect(a.spots).not.toContain('Lanzada Surf'); // same place, named once
   });
 
+  describe('one anemometer is one source, also under two networks (config/stationCopies.ts)', () => {
+    // Vigo-Navia reaches us as MeteoGalicia and as MeteoClimatic: two rows, one instrument.
+    const navia = (extra: Partial<StationReading> = {}) => station('Vigo-Navia', 42.214, -8.756, 26, 38, { station_id: 'mg_10514', ...extra });
+    const naviaMc = (extra: Partial<StationReading> = {}) => station('Vigo-Navia MC', 42.214, -8.757, 26, 38, { station_id: 'mc_ESGAL3600000036212A', ...extra });
+
+    it('the two copies alone are not the two sources of an aviso', () => {
+      expect(rias([navia(), naviaMc()]).level).toBeNull();
+    });
+
+    it('a second instrument still makes it', () => {
+      const a = rias([navia(), naviaMc(), station('Cabo Udra', 42.34, -8.83, 24, 36)]);
+      expect(a.level).toBe('aviso');
+      expect(a.evidence.map((e) => e.name).sort()).toEqual(['Cabo Udra', 'Vigo-Navia']);
+    });
+
+    it('the copy speaks when it is newer by more than a cycle of the primary', () => {
+      const a = rias([navia({ time: new Date(NOW - 40 * 60_000) }), naviaMc(), station('Cabo Udra', 42.34, -8.83, 24, 36)]);
+      expect(a.evidence.map((e) => e.name).sort()).toEqual(['Cabo Udra', 'Vigo-Navia MC']);
+    });
+  });
+
   describe('one anemometer is one source (9-nov: «Ons» and «Boya Ons»)', () => {
     const ons = (extra: Partial<StationReading> = {}) => station('Ons', 42.38, -8.93, 27, 39, { station_id: 'mg_10126', ...extra });
     const onsCopy = buoy(4272, 'Ons', 42.38, -8.94, 27, 39);

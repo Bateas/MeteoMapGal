@@ -37,6 +37,7 @@ import { assessRainVeto, type RainVeto } from './rainVeto';
 import { assessSynopticRegime, type RegimeVeto, type UpperWind } from './synopticRegime';
 import { precipSamplesFromHistory, type PrecipSample } from './precipSemantics';
 import { getStationBiasAt } from '../config/stationBiases';
+import { instrumentExcluded, keepOnePerInstrument } from '../config/stationCopies';
 import { isDirVariable } from '../config/verdictStyles';
 import { settleVerdict, verdictRank, VERDICT_CLEAR_MARGIN_KT, type VerdictHoldState } from './verdictHold';
 
@@ -205,7 +206,7 @@ function selectStationsForSpot(
   const now = Date.now();
 
   for (const s of stations) {
-    if (excludeSet.has(s.id)) continue;
+    if (instrumentExcluded(s.id, excludeSet)) continue;
     const reading = readings.get(s.id);
     if (!reading) continue;
     if (reading.windSpeed === null) continue; // Direction is optional (SkyX, some Netatmo)
@@ -226,7 +227,15 @@ function selectStationsForSpot(
     }
   }
 
-  return result;
+  // The same anemometer under two networks counts once (config/stationCopies.ts): the primary
+  // is kept unless the copy is newer by more than one cycle, and the copy stands in when the
+  // primary is stale or missing.
+  return keepOnePerInstrument(result, (r) => r.station.id, (r) => r.reading.timestamp.getTime(), sourceCadenceMin);
+}
+
+/** The publishing cycle of a station's network, in minutes. */
+export function sourceCadenceMin(stationIdOrSource: string): number {
+  return SOURCE_CADENCE_MIN[sourceOf(stationIdOrSource)] ?? DEFAULT_CADENCE_MIN;
 }
 
 /**

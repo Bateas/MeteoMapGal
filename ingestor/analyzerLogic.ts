@@ -16,9 +16,10 @@ import { assessSynopticRegime, type UpperWind } from '../src/services/synopticRe
 import type { ThermalVeto } from '../src/services/cesantesCanalizationDetector.js';
 import type { PrecipSample } from '../src/services/precipSemantics.js';
 import { detectBocana, bocanaFigureKt } from '../src/services/bocanaDetector.js';
-import { isWindBlacklisted, getSourceQuality, freshnessMulFor, staleGateMinFor, spotGustKt, WATER_LEVEL_MAX_ALTITUDE_M } from '../src/services/spotScoringEngine.js';
+import { isWindBlacklisted, getSourceQuality, freshnessMulFor, staleGateMinFor, spotGustKt, WATER_LEVEL_MAX_ALTITUDE_M, sourceCadenceMin } from '../src/services/spotScoringEngine.js';
 import { isBuoyFresh, isLandStationCopy, BUOY_STALE_MAX_MIN, trustedBuoyWindDir, LAND_STATION_BUOY_COPIES } from '../src/services/buoyUtils.js';
 import { getStationBiasAt } from '../src/config/stationBiases.js';
+import { instrumentExcluded, keepOnePerInstrument } from '../src/config/stationCopies.js';
 import type { BuoyReading } from '../src/api/buoyClient.js';
 import { sunHour } from '../src/services/localTime.js';
 
@@ -585,12 +586,13 @@ export function selectNearbyStations(spot: SpotDef, readings: StationReading[]):
   const nearby: { r: StationReading; distKm: number }[] = [];
   for (const r of readings) {
     if (r.latitude === 0 || r.longitude === 0) continue;
-    if (excludeSet.has(r.station_id)) continue;
+    if (instrumentExcluded(r.station_id, excludeSet)) continue;
     const distKm = haversineDistance(spot.lat, spot.lon, r.latitude, r.longitude);
     if (!preferredSet.has(r.station_id) && distKm > spot.radiusKm) continue;
     nearby.push({ r, distKm });
   }
-  return nearby;
+  // The same anemometer under two networks counts once, as in the map (config/stationCopies.ts).
+  return keepOnePerInstrument(nearby, (n) => n.r.station_id, (n) => (n.r.time ? new Date(n.r.time).getTime() : 0), sourceCadenceMin);
 }
 
 /**

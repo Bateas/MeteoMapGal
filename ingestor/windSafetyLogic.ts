@@ -16,7 +16,8 @@
  * 35 kt on 3 days, 40 kt only on the front of 29-sep.
  */
 import { haversineDistance } from '../src/services/geoUtils.js';
-import { isWindBlacklisted, WATER_LEVEL_MAX_ALTITUDE_M } from '../src/services/spotScoringEngine.js';
+import { isWindBlacklisted, WATER_LEVEL_MAX_ALTITUDE_M, sourceCadenceMin } from '../src/services/spotScoringEngine.js';
+import { keepOnePerInstrument } from '../src/config/stationCopies.js';
 import { LAND_STATION_BUOY_COPIES } from '../src/services/buoyUtils.js';
 import { getSpotsForSector } from '../src/config/spots.js';
 import type { BuoyWind, StationReading } from './analyzerLogic.js';
@@ -109,11 +110,17 @@ export function assessStrongWind(
     const evidence: WindEvidence[] = [];
     const measuredBy = new Set<string>();
 
+    const usable: (StationReading & { wind_speed: number; wind_gust: number })[] = [];
     for (const r of readings) {
       if (r.wind_speed == null || r.wind_gust == null) continue;
       if (r.altitude == null || r.altitude > WIND_MAX_ALTITUDE_M[sector]) continue;
       if (!r.latitude || !r.longitude || isWindBlacklisted(r.station_id)) continue;
       if (!fresh(r.time, nowMs) || !nearSpot(sectorSpots, r.latitude, r.longitude)) continue;
+      usable.push(r as StationReading & { wind_speed: number; wind_gust: number });
+    }
+    // One anemometer published by MeteoGalicia and by MeteoClimatic is one source, not the two
+    // the rule asks for (config/stationCopies.ts), as with the buoy copies below.
+    for (const r of keepOnePerInstrument(usable, (x) => x.station_id, (x) => readingAtMs(x.time) ?? 0, sourceCadenceMin)) {
       const meanKt = r.wind_speed * MS_TO_KT;
       const gustKt = r.wind_gust * MS_TO_KT;
       if (gustKt < WIND_AVISO_GUST_KT || !plausible(meanKt, gustKt)) continue;
