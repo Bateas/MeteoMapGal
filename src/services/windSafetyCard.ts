@@ -43,7 +43,6 @@ export function windSafetyCardText(a: WindSafetyArea): { title: string; detail: 
   });
   let detail = `Rachas de ${shown.join(' y ')}.`;
   if (a.singleSource) detail += ' Lo mide una sola estación.';
-  if (a.level === 'peligro') detail += ' Peligroso para embarcaciones ligeras.';
   return { title: a.level === 'peligro' ? 'Viento muy fuerte medido cerca' : 'Viento fuerte medido cerca', detail };
 }
 

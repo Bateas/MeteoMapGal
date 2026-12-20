@@ -224,7 +224,6 @@ export function buildWindPushPayload(spotName: string, spotId: string, a: WindPu
   const shown = a.evidence.slice(0, 2).map((e) => `${Math.round(e.gustKt)} kt en ${e.name}`);
   let body = `Rachas de ${shown.join(' y ')}.`;
   if (a.singleSource) body += ' Lo mide una estación, en dos lecturas seguidas.';
-  if (a.level === 'peligro') body += ' Peligroso para embarcaciones ligeras.';
   return {
     title: a.level === 'peligro' ? `VIENTO MUY FUERTE - ${spotName}` : `Viento fuerte - ${spotName}`,
     body,

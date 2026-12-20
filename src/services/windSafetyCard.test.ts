@@ -26,10 +26,10 @@ describe('the spot card says what the push says', () => {
     });
   });
 
-  it('peligro: two gusts at most, the hour only when known, and why it matters', () => {
+  it('peligro: two gusts at most, the hour only when known, no advice', () => {
     expect(windSafetyCardText(vigo)).toEqual({
       title: 'Viento muy fuerte medido cerca',
-      detail: 'Rachas de 53 kt en Cíes a las 12:00 y 52 kt en Porto de Vigo. Peligroso para embarcaciones ligeras.',
+      detail: 'Rachas de 53 kt en Cíes a las 12:00 y 52 kt en Porto de Vigo.',
     });
   });
 

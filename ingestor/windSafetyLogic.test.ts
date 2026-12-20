@@ -175,15 +175,15 @@ describe('formatWindSafetyMessage', () => {
     expect(message.replace(/\\[_*`[]/g, '')).not.toMatch(/[_`[]/);
   });
 
-  it('gives the measured figures with their source, and only the danger level carries advice', () => {
+  it('gives the measured figures with their source and no advice, at either level', () => {
     const a = rias([station('Ons', 42.38, -8.93, 29, 44), station('Cabo Udra', 42.34, -8.83, 28, 44)]);
     const { title, message } = formatWindSafetyMessage(a);
     expect(title).toBe('VIENTO MUY FUERTE — Pontevedra y A Lanzada');
     expect(message).toContain('Ons: rachas 44 kt (media 29)');
-    expect(message).toContain('Condiciones peligrosas');
+    expect(message).not.toMatch(/peligros|embarcaci/i);
     const aviso = formatWindSafetyMessage(rias([station('Ons', 42.38, -8.93, 24, 36), station('Cabo Udra', 42.34, -8.83, 22, 37)]));
     expect(aviso.title).toBe('Viento fuerte — Pontevedra y A Lanzada');
-    expect(aviso.message).not.toContain('Condiciones peligrosas');
+    expect(aviso.message).not.toMatch(/peligros|embarcaci/i);
     // Informs, never authorises
     expect(`${message} ${aviso.message}`).not.toMatch(/puedes|permitido|apto|v[ií]a libre|sal a navegar/i);
   });

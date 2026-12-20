@@ -405,6 +405,5 @@ export function formatWindSafetyMessage(a: WindSafetyAssessment, nowMs?: number)
   let message = `*${title}*\n${someOld ? 'Medido' : 'Medido ahora'}:\n${lines.join('\n')}`;
   if (a.spots.length > 0) message += `\nCerca de: ${a.spots.slice(0, 5).join(', ')}`;
   if (a.singleSource) message += '\nLo mide una sola estación, en dos lecturas seguidas.';
-  if (a.level === 'peligro') message += '\nCondiciones peligrosas para embarcaciones ligeras.';
   return { title, message };
 }

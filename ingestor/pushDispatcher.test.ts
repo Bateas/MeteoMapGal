@@ -205,10 +205,10 @@ describe('strong-wind push', () => {
     expect(p.tag).toBe('wind-embalse');
   });
 
-  it('peligro names two gusts at most and says why it matters', () => {
+  it('peligro names two gusts at most, no advice', () => {
     const p = buildWindPushPayload('Cíes', 'cies-ria', vigo);
     expect(p.title).toBe('VIENTO MUY FUERTE - Cíes');
-    expect(p.body).toBe('Rachas de 53 kt en Cíes y 52 kt en Porto de Vigo. Peligroso para embarcaciones ligeras.');
+    expect(p.body).toBe('Rachas de 53 kt en Cíes y 52 kt en Porto de Vigo.');
   });
 
   it('one push per browser and area, named after its spot with the strongest gust', () => {
