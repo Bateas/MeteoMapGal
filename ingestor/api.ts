@@ -1039,6 +1039,7 @@ const routes: Record<string, RouteHandler> = {
   '/api/v1/readings/recent': handleRecentReadings,
   '/api/v1/teleconnections': handleTeleconnections,
   '/api/v1/readings/compare': handleCompare,
+  // No caller in the web since the dead-code cleanup of 14-dic; kept as a read-only query.
   '/api/v1/stats': handleStats,
   // Buoy endpoints
   '/api/v1/buoys': handleBuoyStations,
