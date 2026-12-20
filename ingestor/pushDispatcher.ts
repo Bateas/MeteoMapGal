@@ -10,6 +10,8 @@
  *
  * The one other push is the strong-wind SAFETY alert (windSafetyLogic: measured gusts of 35 kt
  * or more, the same episode and text as Telegram), to whoever follows a spot near those gusts.
+ * And MeteoGalicia's orange and red warnings, when the archive first sees them, to whoever follows
+ * a spot the warning reaches (officialWarningPushLogic: what MeteoGalicia says, nothing added).
  * Nothing else pushes through this channel: no verdicts, no «good wind», no daily summary — and
  * the storm predictor (%) NEVER reaches it.
  *
@@ -27,6 +29,10 @@ import { log } from './logger.js';
 import { isAllowedPushEndpoint } from './requestGuards.js';
 import type { SpotLightningRisk } from '../src/services/lightningProximityService.js';
 import { LIGHTNING_DANGER_KM } from '../src/services/lightningProximityService.js';
+import {
+  buildOfficialPushPayload, isOfficialNews, markOfficialSent, officialOrder,
+  type OfficialItem, type OfficialSendState, type PushSpot,
+} from './officialWarningPushLogic.js';
 
 // ── VAPID config (read once at process start) ──────────
 // Both services (meteo-ingestor and meteo-api) import 'dotenv/config' as
@@ -232,6 +238,12 @@ export function buildWindPushPayload(spotName: string, spotId: string, a: WindPu
   };
 }
 
+/** Official warnings wait for the morning, both levels: they are announced hours ahead. */
+export function isPushNight(now: Date = new Date()): boolean {
+  const h = now.getHours();
+  return h >= PUSH_NIGHT_START || h < PUSH_NIGHT_END;
+}
+
 // ── IO layer ───────────────────────────────────────────
 
 interface SubscriptionRow {
@@ -413,6 +425,58 @@ export async function dispatchWindPush(
 
 // ── Self-test push (user-triggered from the frontend) ──
 
+const officialSendState: OfficialSendState = new Map();
+/** A warning is still worth hearing hours later, unlike a strike. */
+const TTL_OFFICIAL_S = 6 * 3600;
+
+/** Whether the official-warning push can go now; while false the archive keeps the warnings. */
+export function officialPushOpen(now: Date = new Date()): boolean {
+  return pushEnabled && !isPushNight(now);
+}
+
+/**
+ * One push per browser with the official warnings that are news to it, named after the first spot
+ * it follows that the most severe warning reaches. Never throws.
+ */
+export async function dispatchOfficialWarningPush(
+  items: OfficialItem[],
+  spots: readonly PushSpot[],
+  nowMs: number = Date.now(),
+): Promise<void> {
+  if (!pushEnabled || items.length === 0) return;
+  const spotIds = [...new Set(items.flatMap((i) => i.spotIds))];
+  try {
+    const result = await getPool().query<SubscriptionRow & { spot_ids: string[] }>(
+      'SELECT endpoint, p256dh, auth, spot_ids FROM push_subscriptions WHERE spot_ids && $1::text[]',
+      [spotIds],
+    );
+    let sent = 0;
+    const errors: string[] = [];
+    for (const sub of result.rows) {
+      const mine = items.filter((i) => i.spotIds.some((id) => sub.spot_ids.includes(id)) && isOfficialNews(officialSendState, sub.endpoint, i));
+      if (mine.length === 0) continue;
+      if (!isAllowedPushEndpoint(sub.endpoint)) {
+        await removeSubscription(sub.endpoint).catch(() => undefined);
+        errors.push('host not allowed (removed)');
+        continue;
+      }
+      const top = [...mine].sort(officialOrder)[0];
+      const spot = spots.find((s) => s.id === top.spotIds.find((id) => sub.spot_ids.includes(id)));
+      if (!spot) continue;
+      const error = await deliver(sub, JSON.stringify(buildOfficialPushPayload(spot, mine, nowMs)), TTL_OFFICIAL_S);
+      if (error) errors.push(error);
+      else {
+        markOfficialSent(officialSendState, sub.endpoint, mine);
+        sent++;
+      }
+    }
+    if (sent > 0) log.ok(`[Push] aviso oficial enviado a ${sent} subs (${items.map((i) => `${i.type} ${i.zone} nivel ${i.level}`).join('; ')})`);
+    if (errors.length > 0) log.warn(`[Push] ${errors.length} delivery error(s) for official warnings: ${errors.slice(0, 5).join(', ')}`);
+  } catch (err) {
+    log.warn(`[Push] official warning dispatch failed: ${(err as Error).message}`);
+  }
+}
+
 const lastTestPush = new Map<string, number>();
 const TEST_PUSH_MIN_GAP_MS = 60_000; // 1/min per endpoint
 
@@ -450,7 +514,7 @@ export async function sendTestPush(endpoint: string): Promise<TestPushResult> {
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
       JSON.stringify({
         title: 'Prueba de aviso - MeteoMapGal',
-        body: 'Asi te avisaremos si hay tormenta o viento fuerte cerca de tu spot.',
+        body: 'Asi te avisaremos si hay tormenta, viento fuerte o un aviso naranja o rojo de MeteoGalicia en tu spot.',
         url: '/',
         tag: 'push-test',
       } satisfies PushPayload),

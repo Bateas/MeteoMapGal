@@ -33,7 +33,7 @@ export function RoadmapSection() {
         <H3 id="check-circle" tone="wind">Qué hay hoy</H3>
         <ul className="gg-bullets">
           <li>{SPOT_COUNT} spots con veredicto automático: {SAILING_SPOT_COUNT} de vela y {SURF_SPOT_COUNT} de surf.</li>
-          <li>Rayos y tormentas, con aviso desde cada spot. Aviso al móvil si lo activas, también de viento fuerte.</li>
+          <li>Rayos y tormentas, con aviso desde cada spot. Aviso al móvil si lo activas, también de viento fuerte y de los avisos naranja y rojo de MeteoGalicia.</li>
           <li>Lluvia ahora, niebla, incendios y calidad del aire, que salen solos cuando hace falta.</li>
           <li>Previsión por horas, olas de las próximas 24 horas y mareas.</li>
           <li>Avisos oficiales de MeteoGalicia.</li>

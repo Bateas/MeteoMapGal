@@ -72,9 +72,9 @@ export function SpotPushOptIn({ spot }: SpotPushOptInProps) {
     return (
       <div className="gf-row" style={{ cursor: 'default' }}>
         <WeatherIcon id="bell" size={16} />
-        <span className="gf-grow">Aviso de tormenta y viento fuerte activado</span>
+        <span className="gf-grow">Aviso activado: tormenta, viento y avisos oficiales</span>
         <button type="button" onClick={handleTest} className="gc-btn gc-btn--plain">Probar</button>
-        <button type="button" onClick={handleDisable} aria-label="Quitar aviso de tormenta y viento fuerte" className="gc-btn gc-btn--plain">Quitar</button>
+        <button type="button" onClick={handleDisable} aria-label="Quitar aviso al móvil" className="gc-btn gc-btn--plain">Quitar</button>
       </div>
     );
   }
@@ -84,7 +84,7 @@ export function SpotPushOptIn({ spot }: SpotPushOptInProps) {
     <>
       <button type="button" onClick={handleEnable} disabled={status === 'requesting'} aria-pressed={false} className="gc-btn gf-action">
         <WeatherIcon id="bell" size={16} />
-        {status === 'requesting' ? 'Pidiendo permiso…' : 'Avisarme si hay tormenta o viento fuerte'}
+        {status === 'requesting' ? 'Pidiendo permiso…' : 'Avisarme de tormenta, viento o aviso oficial'}
       </button>
       {status === 'error' && <div className="gf-hint" style={{ paddingBottom: 6 }}>No se pudo activar el aviso</div>}
     </>

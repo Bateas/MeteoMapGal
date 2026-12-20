@@ -47,26 +47,26 @@ describe('SpotPushOptIn', () => {
 
   it('shows the opt-in CTA when the spot is not subscribed', () => {
     render(<SpotPushOptIn spot={SPOT} />);
-    const cta = screen.getByRole('button', { name: /Avisarme si hay tormenta o viento fuerte/ });
+    const cta = screen.getByRole('button', { name: /Avisarme de tormenta, viento o aviso oficial/ });
     expect(cta).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('flows to the active state after a successful subscribe', async () => {
     render(<SpotPushOptIn spot={SPOT} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Avisarme si hay tormenta o viento fuerte/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Avisarme de tormenta, viento o aviso oficial/ }));
 
-    expect(await screen.findByText('Aviso de tormenta y viento fuerte activado')).toBeInTheDocument();
+    expect(await screen.findByText('Aviso activado: tormenta, viento y avisos oficiales')).toBeInTheDocument();
     expect(subscribeSpot).toHaveBeenCalledWith('patos');
     expect(screen.getByRole('button', { name: 'Probar' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Quitar aviso de tormenta y viento fuerte' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Quitar aviso al móvil' })).toBeInTheDocument();
   });
 
   it('shows the discreet blocked message when permission is denied', async () => {
     vi.mocked(subscribeSpot).mockResolvedValue('denied');
     render(<SpotPushOptIn spot={SPOT} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Avisarme si hay tormenta o viento fuerte/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Avisarme de tormenta, viento o aviso oficial/ }));
 
     expect(
       await screen.findByText('Notificaciones bloqueadas en el navegador')
@@ -77,17 +77,17 @@ describe('SpotPushOptIn', () => {
   it('starts in the active state when the spot is already subscribed', () => {
     vi.mocked(getSubscribedSpots).mockReturnValue(['patos']);
     render(<SpotPushOptIn spot={SPOT} />);
-    expect(screen.getByText('Aviso de tormenta y viento fuerte activado')).toBeInTheDocument();
+    expect(screen.getByText('Aviso activado: tormenta, viento y avisos oficiales')).toBeInTheDocument();
   });
 
   it('returns to the CTA after Quitar', async () => {
     vi.mocked(getSubscribedSpots).mockReturnValue(['patos']);
     render(<SpotPushOptIn spot={SPOT} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar aviso de tormenta y viento fuerte' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar aviso al móvil' }));
 
     expect(
-      await screen.findByRole('button', { name: /Avisarme si hay tormenta o viento fuerte/ })
+      await screen.findByRole('button', { name: /Avisarme de tormenta, viento o aviso oficial/ })
     ).toBeInTheDocument();
     expect(unsubscribeSpot).toHaveBeenCalledWith('patos');
   });

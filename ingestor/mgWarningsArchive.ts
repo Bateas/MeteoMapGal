@@ -6,14 +6,19 @@
  * One request every 30 min to the official RSS (rssAdversos.action, the service MeteoGalicia
  * lists for third parties), parsed with the map's own parser. 48 requests a day.
  *
- * Nothing reads the table yet. It never sends anything: the map still shows warnings from the feed.
+ * The map still shows warnings from the feed. The orange and red rows the archive sees for the
+ * first time go to the phone of whoever follows a spot they reach (officialWarningPushLogic); at
+ * night they wait here, in memory, until the morning if they are not over by then.
  */
 import { parseWarningsXML } from '../src/api/mgWarningsClient.js';
 import { SERVER_USER_AGENT } from '../src/config/serverIdentity.js';
 import { getPool } from './db.js';
 import { log } from './logger.js';
 import * as mgBreaker from './mgBreaker.js';
-import { describeLevels, warningInsertParts, warningRows } from './mgWarningsArchiveLogic.js';
+import { describeLevels, warningInsertParts, warningRows, type WarningRow } from './mgWarningsArchiveLogic.js';
+import { officialItems } from './officialWarningPushLogic.js';
+import { dispatchOfficialWarningPush, officialPushOpen } from './pushDispatcher.js';
+import { safetySpots } from './windSafetyLogic.js';
 
 export const MG_WARNINGS_EVERY_MS = 30 * 60_000;
 const FEED_URL = 'https://servizos.meteogalicia.gal/mgrss/predicion/rssAdversos.action?request_locale=gl';
@@ -23,6 +28,20 @@ const QUIET_LOG_MS = 6 * 3_600_000;
 let running = false;
 let disabled = false;
 let quietLoggedAt = 0;
+const PUSH_SPOTS = safetySpots();
+/** Orange and red rows seen for the first time and not yet pushed (night, or push off). */
+const pendingPush = new Map<string, WarningRow>();
+const rowKey = (typeId: number, zoneId: number, level: number, start: Date, end: Date) =>
+  [typeId, zoneId, level, start.getTime(), end.getTime()].join('|');
+
+/** Push what is pending if it may go now; drops what is over. Never throws. */
+async function pushPending(nowMs: number): Promise<void> {
+  for (const [k, r] of pendingPush) if (r.end.getTime() <= nowMs) pendingPush.delete(k);
+  if (pendingPush.size === 0 || !officialPushOpen(new Date(nowMs))) return;
+  const items = officialItems([...pendingPush.values()], PUSH_SPOTS, nowMs);
+  pendingPush.clear();
+  await dispatchOfficialWarningPush(items, PUSH_SPOTS, nowMs);
+}
 
 /** Fire-and-forget from index.ts. Never throws. */
 export async function runMgWarningsArchive(nowMs = Date.now()): Promise<void> {
@@ -46,18 +65,26 @@ export async function runMgWarningsArchive(nowMs = Date.now()): Promise<void> {
         quietLoggedAt = nowMs;
         log.info(`[Avisos MG] sin avisos en el RSS${skipped ? ` (${skipped} tramos ilegibles)` : ''}`);
       }
+      await pushPending(nowMs);
       return;
     }
     const { tuples, values } = warningInsertParts(rows, new Date(nowMs));
-    const out = await getPool().query<{ inserted: boolean }>(
+    const out = await getPool().query<{ type_id: number; zone_id: number; level: number; start_time: Date; end_time: Date; inserted: boolean }>(
       `INSERT INTO mg_warnings (type_id, zone_id, level, start_time, end_time, type, zone, comment, published_at, last_seen)
        VALUES ${tuples.join(',')}
        ON CONFLICT (type_id, zone_id, level, start_time, end_time)
        DO UPDATE SET last_seen = EXCLUDED.last_seen, comment = EXCLUDED.comment, published_at = EXCLUDED.published_at
-       RETURNING (xmax = 0) AS inserted`,
+       RETURNING type_id, zone_id, level, start_time, end_time, (xmax = 0) AS inserted`,
       values,
     );
     const added = out.rows.filter((r) => r.inserted).length;
+    const fresh = new Set(out.rows.filter((r) => r.inserted && r.level >= 2)
+      .map((r) => rowKey(r.type_id, r.zone_id, r.level, new Date(r.start_time), new Date(r.end_time))));
+    for (const r of rows) {
+      const k = rowKey(r.typeId, r.zoneId, r.level, r.start, r.end);
+      if (fresh.has(k)) pendingPush.set(k, r);
+    }
+    await pushPending(nowMs);
     if (added > 0 || nowMs - quietLoggedAt >= QUIET_LOG_MS) {
       quietLoggedAt = nowMs;
       log.info(`[Avisos MG] ${rows.length} tramos en el RSS (${describeLevels(rows)}), ${added} nuevos${skipped ? `, ${skipped} ilegibles` : ''}`);
