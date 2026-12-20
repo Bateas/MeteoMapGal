@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { mgWarningsAt, ipmaWarningsAt, zoneReaches, kmToBorder } from './warningReach';
+import { mgWarningsAt, ipmaWarningsAt, zoneReaches, zoneIsKnown, kmToBorder } from './warningReach';
+import { SECTOR_ZONES } from '../api/mgWarningsClient';
 import type { MGWarning } from '../api/mgWarningsClient';
 import type { IpmaWarning } from '../api/ipmaWarningsClient';
 
@@ -60,6 +61,18 @@ describe('warningReach', () => {
 
   it('drops a warning none of whose zones reach the spot', () => {
     expect(mgWarningsAt([mg('Vento', zone('Suroeste de A Coruña', 2))], CESANTES)).toEqual([]);
+  });
+
+  it('the sea zones beyond the rías: Pontevedra for Cesantes, A Coruña for Corrubedo', () => {
+    expect(zoneReaches('Litoral Pontevedra (mar)', CESANTES)).toBe(true);
+    expect(zoneReaches('Litoral Pontevedra (mar)', CORRUBEDO)).toBe(false);
+    expect(zoneReaches('Litoral A Coruña (mar)', CORRUBEDO)).toBe(true);
+    expect(zoneReaches('Litoral A Coruña (mar)', ILLA_AROUSA)).toBe(false);
+    expect(zoneReaches('GALICIA', CASTRELO)).toBe(true);
+  });
+
+  it('every zone a sector lists has its own rule, so no spot hears it by default', () => {
+    for (const zones of Object.values(SECTOR_ZONES)) for (const z of zones) expect(zoneIsKnown(z), z).toBe(true);
   });
 
   it('a zone it does not know stays: one warning too many beats a real one missing', () => {

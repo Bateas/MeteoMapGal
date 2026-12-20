@@ -24,6 +24,11 @@ const inOurense = (p: Place) => !inLugo(p) && p.lat <= 42.5 && p.lon >= -8.2;
 /** MeteoGalicia zone (lower case, as the feed names it) → is the point in it. */
 const ZONE_REACH: Record<string, (p: Place) => boolean> = {
   'rías baixas (mar)': (p) => inPontevedra(p) || inCoruna(p),
+  'litoral pontevedra (mar)': inPontevedra,
+  'litoral a coruña (mar)': inCoruna,
+  'litoral galego (mar)': () => true,
+  'galicia': () => true,
+  'a coruña (provincia)': inCoruna,
   'litoral pontevedra': inPontevedra,
   'pontevedra (provincia)': inPontevedra,
   'interior de pontevedra': inPontevedra,
@@ -34,6 +39,11 @@ const ZONE_REACH: Record<string, (p: Place) => boolean> = {
   'ourense (provincia)': inOurense,
   'sur de lugo': inLugo,
 };
+
+/** Whether the zone has its own rule here (every zone a sector lists must: the sectors test checks it). */
+export function zoneIsKnown(zoneName: string): boolean {
+  return zoneName.trim().toLowerCase() in ZONE_REACH;
+}
 
 export function zoneReaches(zoneName: string, p: Place): boolean {
   const f = ZONE_REACH[zoneName.trim().toLowerCase()];

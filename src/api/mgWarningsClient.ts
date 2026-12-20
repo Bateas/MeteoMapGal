@@ -52,15 +52,20 @@ export interface MGWarningZone {
  * the Embalse banner named those and never Ourense, and Rías had the Miño but not its own coast.
  * A zone is here only if the sector has spots or area in it: a warning shows where it applies.
  */
-const SECTOR_ZONES: Record<'embalse' | 'rias', ReadonlySet<string>> = {
+export const SECTOR_ZONES: Record<'embalse' | 'rias', ReadonlySet<string>> = {
   embalse: new Set([
     'noroeste de ourense', 'sur de ourense', 'ourense (provincia)',
     'interior de pontevedra', 'miño de pontevedra', // the west of the circle: A Cañiza, Arbo, As Neves
     'sur de lugo',                                  // the Belesar reservoir
+    'galicia',                                      // a warning for the whole of Galicia
   ]),
   rias: new Set([
     'litoral pontevedra', 'pontevedra (provincia)', 'rías baixas (mar)',
     'suroeste de a coruña',                         // Corrubedo and the north shore of Arousa
+    // The sea zones of the archive (mg_warnings, 10-nov to 20-dic) that the 9-nov sample lacked:
+    // «Litoral Pontevedra (mar)» had an orange sea-wind warning on 16-nov the Rías map never showed.
+    'litoral pontevedra (mar)', 'litoral a coruña (mar)', 'litoral galego (mar)',
+    'a coruña (provincia)', 'galicia',
   ]),
 };
 

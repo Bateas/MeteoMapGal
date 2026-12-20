@@ -26,6 +26,23 @@ describe('getWarningsForSector', () => {
     expect(names('rias')).toEqual(['Litoral Pontevedra', 'Pontevedra (provincia)', 'Rías Baixas (mar)', 'Suroeste de A Coruña']);
   });
 
+  // The sea and whole-region zones of the archive (mg_warnings, 10-nov to 20-dic).
+  const SEA = warning([
+    zone('Litoral Pontevedra (mar)', 340, 6, 2), zone('Litoral A Coruña (mar)', 345, 6, 2),
+    zone('LITORAL GALEGO (mar)', 346), zone('GALICIA', 320), zone('A Coruña (provincia)', 316),
+    zone('Costa da Morte (mar)', 401, 6, 2), zone('Mariña luguesa (mar)', 337, 6, 3),
+  ]);
+  const seaNames = (sector: 'embalse' | 'rias') => getWarningsForSector([SEA], sector)[0].zones.map((z) => z.name).sort();
+
+  it('Rías hears the orange sea wind of Litoral Pontevedra (16-nov), not the northern seas', () => {
+    expect(seaNames('rias')).toEqual(['A Coruña (provincia)', 'GALICIA', 'LITORAL GALEGO (mar)', 'Litoral A Coruña (mar)', 'Litoral Pontevedra (mar)']);
+    expect(getWarningsForSector([SEA], 'rias')[0].maxLevel).toBe(2);
+  });
+
+  it('Embalse hears a warning for the whole of Galicia, and no sea zone', () => {
+    expect(seaNames('embalse')).toEqual(['GALICIA']);
+  });
+
   it('ignores case and stray spaces in the name', () => {
     expect(getWarningsForSector([warning([zone(' NOROESTE DE OURENSE ', 1)])], 'embalse')).toHaveLength(1);
   });
