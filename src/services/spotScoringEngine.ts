@@ -57,6 +57,9 @@ export interface WindContribution {
   distKm: number;
   /** Percentage of total weight this source contributed (0-100) */
   weightPct: number;
+  /** Minutes since the reading was taken, when known: the card says it when an old reading
+   *  carries the figure (spotFigureAge). */
+  ageMin?: number;
 }
 
 export interface SpotWindConsensus {
@@ -724,7 +727,7 @@ function computeSpotWindConsensus(
   type SourceEntry = {
     speedKt: number; weight: number; dir: number | null; name: string;
     source: WindContribution['source']; distKm: number;
-    bearing: number; isOverWater: boolean; stationId: string;
+    bearing: number; isOverWater: boolean; stationId: string; ageMin?: number;
   };
   const entries: SourceEntry[] = [];
   const [spotLon, spotLat] = spot.center;
@@ -765,7 +768,7 @@ function computeSpotWindConsensus(
     const weight = distWeight * qualityMul * freshnessMul * biasMul;
     const src = station.id.split('_')[0] as WindContribution['source'];
     const bearing = computeBearing(spotLat, spotLon, station.lat, station.lon);
-    entries.push({ speedKt, weight, dir: reading.windDirection, name: station.name, source: src, distKm, bearing, isOverWater: false, stationId: station.id });
+    entries.push({ speedKt, weight, dir: reading.windDirection, name: station.name, source: src, distKm, bearing, isOverWater: false, stationId: station.id, ageMin });
   }
 
   for (const { buoy, distKm } of buoyData) {
@@ -782,7 +785,7 @@ function computeSpotWindConsensus(
     const weight = distWeight * buoyFreshness;
     const coords = BUOY_COORDS_MAP.get(buoy.stationId);
     const bearing = coords ? computeBearing(spotLat, spotLon, coords.lat, coords.lon) : 0;
-    entries.push({ speedKt, weight, dir: buoy.windDir, name: buoy.stationName, source: 'buoy', distKm, bearing, isOverWater: isOpenWaterWind(buoy.stationId), stationId: `buoy_${buoy.stationId}` });
+    entries.push({ speedKt, weight, dir: buoy.windDir, name: buoy.stationName, source: 'buoy', distKm, bearing, isOverWater: isOpenWaterWind(buoy.stationId), stationId: `buoy_${buoy.stationId}`, ageMin: buoyAgeMin });
   }
 
   if (entries.length < 1) return null;
@@ -964,6 +967,7 @@ function computeSpotWindConsensus(
       dir: e.dir != null ? degToCardinal8(e.dir) : null,
       distKm: Math.round(e.distKm * 10) / 10,
       weightPct: totalWeight > 0 ? Math.round((e.weight / totalWeight) * 100) : 0,
+      ...(e.ageMin != null && Number.isFinite(e.ageMin) ? { ageMin: Math.round(e.ageMin) } : {}),
     }))
     .sort((a, b) => b.weightPct - a.weightPct);
 
@@ -1862,10 +1866,33 @@ export const LATE_HOURLY_GUST_MAX_AGE_MIN = 180;
 /** «racha 40 en Ribadavia (10-11 h)»: the measured gust of an hourly station, with the hour it
  *  belongs to (the reading closes the hour). Station names come in capitals from AEMET. */
 export function lateGustText(g: { kt: number; stationName: string; hourEndMs: number }): string {
-  const name = g.stationName.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+  const name = titleCaseStation(g.stationName);
   const end = madridHour(g.hourEndMs);
   const start = (end + 23) % 24;
   return `racha ${Math.round(g.kt)} en ${name} (${start}-${end} h)`;
+}
+
+/**
+ * When the figure rests on an old reading, say it: «medido hace 1 h 40 en Ribadavia». The station
+ * with the most weight carries at least half of it and its reading is an hour old or more. On
+ * 19-dic Castrelo showed 16 kt from a Ribadavia reading of almost two hours and nothing said so.
+ * Null otherwise: a fresh figure needs no note.
+ */
+export const FIGURE_AGE_SAY_MIN = 60;
+export const FIGURE_AGE_MIN_WEIGHT_PCT = 50;
+
+export function spotFigureAge(contributions: WindContribution[] | undefined | null): string | null {
+  const top = contributions?.[0];
+  if (!top || top.ageMin == null || top.weightPct < FIGURE_AGE_MIN_WEIGHT_PCT || top.ageMin < FIGURE_AGE_SAY_MIN) return null;
+  const h = Math.floor(top.ageMin / 60);
+  const m = top.ageMin % 60;
+  const age = m === 0 ? `${h} h` : `${h} h ${m}`;
+  return `medido hace ${age} en ${titleCaseStation(top.name)}`;
+}
+
+/** AEMET names come in capitals: «RIBADAVIA» -> «Ribadavia», «VIGO AEROPUERTO» -> «Vigo Aeropuerto». */
+export function titleCaseStation(name: string): string {
+  return name.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
 }
 
 

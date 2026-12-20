@@ -13,7 +13,8 @@ import { ShareSpotModal } from '../spot/ShareSpotModal';
 
 import { WeatherIcon } from '../icons/WeatherIcons';
 import type { SpotScore, SpotVerdict } from '../../services/spotScoringEngine';
-import { MAX_PLAUSIBLE_GUST_KT as MAX_DISPLAY_GUST_KT, lateGustText } from '../../services/spotScoringEngine';
+import { MAX_PLAUSIBLE_GUST_KT as MAX_DISPLAY_GUST_KT, lateGustText, spotFigureAge } from '../../services/spotScoringEngine';
+import { silentPreferredStations } from '../../services/silentStations';
 import type { SailingSpot } from '../../config/spots';
 import { isBeachSpot } from '../../config/spots';
 import { displayWindKt, displayWindDir, displayVerdict as renderedVerdict, gateWaveText, gateWaveWhere, surfTone, verdictDoubtText, isGusty, GUSTY_LABEL, VERDICT_LINE, windToneOver, fillOf, lineOf } from '../../config/verdictStyles';
@@ -101,6 +102,13 @@ export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: Spo
   const silentPreferred = useMemo(
     () => silentBuoys.filter((b) => spot.preferredBuoys?.includes(b.stationId) && silentLabel(b.timestamp) != null),
     [silentBuoys, spot.preferredBuoys],
+  );
+  // The same for the stations the spot leans on (silentStations.ts).
+  const mapStations = useWeatherStore((s) => s.stations);
+  const mapReadings = useWeatherStore((s) => s.currentReadings);
+  const silentStations = useMemo(
+    () => silentPreferredStations(spot.preferredStations, mapStations, mapReadings),
+    [mapStations, mapReadings, spot.preferredStations],
   );
   const alphaMode = useUIStore((s) => s.alphaMode);
   // The card speaks only of the warnings whose zone holds the spot (warningReach.ts).
@@ -527,6 +535,8 @@ export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: Spo
                 {effectiveGustKt != null && effectiveGustKt > effectiveKt && <span>racha {effectiveGustKt.toFixed(0)}</span>}
                 {/* An hourly station's gust arrives too late to be the gust of now (lateHourlyGust): named, with its hour. */}
                 {!isSurf && score.lateHourlyGust && <span>{lateGustText(score.lateHourlyGust)}</span>}
+                {/* An old reading carrying the figure says so (spotFigureAge): «medido hace 1 h 40 en Ribadavia». */}
+                {!isSurf && spotFigureAge(score.wind?.contributions) && <span>{spotFigureAge(score.wind?.contributions)}</span>}
               </span>
             )}
           </div>
@@ -683,6 +693,11 @@ export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: Spo
           {silentPreferred.map((b) => (
             <Note key={b.stationId} icon="alert-triangle" title="Boya que usa este spot">
               {b.stationName}: {silentLabel(b.timestamp) ?? 'sin dato'}
+            </Note>
+          ))}
+          {!score?.provisional && silentStations.map((s) => (
+            <Note key={s.id} icon="alert-triangle" title="Estación que usa este spot">
+              {s.name}: {s.label}
             </Note>
           ))}
           {/* ¿Buen día de playa? Only on actual beaches (BEACH_SPOT_IDS), and only in daylight: nobody
