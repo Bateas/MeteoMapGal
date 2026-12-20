@@ -13,7 +13,7 @@ import { ShareSpotModal } from '../spot/ShareSpotModal';
 
 import { WeatherIcon } from '../icons/WeatherIcons';
 import type { SpotScore, SpotVerdict } from '../../services/spotScoringEngine';
-import { MAX_PLAUSIBLE_GUST_KT as MAX_DISPLAY_GUST_KT } from '../../services/spotScoringEngine';
+import { MAX_PLAUSIBLE_GUST_KT as MAX_DISPLAY_GUST_KT, lateGustText } from '../../services/spotScoringEngine';
 import type { SailingSpot } from '../../config/spots';
 import { isBeachSpot } from '../../config/spots';
 import { displayWindKt, displayWindDir, displayVerdict as renderedVerdict, gateWaveText, gateWaveWhere, surfTone, verdictDoubtText, isGusty, GUSTY_LABEL, VERDICT_LINE, windToneOver, fillOf, lineOf } from '../../config/verdictStyles';
@@ -525,6 +525,8 @@ export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: Spo
                 {/* The gust travels with the mean (scaleGustToSpot). What the instrument read is in «Cómo lo sabemos». */}
                 {gusty && <span>{GUSTY_LABEL}</span>}
                 {effectiveGustKt != null && effectiveGustKt > effectiveKt && <span>racha {effectiveGustKt.toFixed(0)}</span>}
+                {/* An hourly station's gust arrives too late to be the gust of now (lateHourlyGust): named, with its hour. */}
+                {!isSurf && score.lateHourlyGust && <span>{lateGustText(score.lateHourlyGust)}</span>}
               </span>
             )}
           </div>

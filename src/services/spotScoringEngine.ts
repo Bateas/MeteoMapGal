@@ -158,6 +158,9 @@ export interface SpotScore {
   windTrend: WindTrend | null;
   /** Max wind gust from nearby stations (kt) */
   gustKt: number | null;
+  /** The gust of an hourly station too late to be the gust of now, shown apart with its hour
+   *  (lateHourlyGust). Decides nothing. Absent on scores built elsewhere. */
+  lateHourlyGust?: LateHourlyGust | null;
   /** Dew point from nearest buoy (°C) — Rande/ObsCosteiro */
   dewPoint: number | null;
   /** Buoy humidity precursor signal (bruma pattern) */
@@ -1844,6 +1847,60 @@ export function reportedGustKt(
   return spotGustKt(gustSourcesOf(stationData, buoyData), nowMs, maxAltitudeM);
 }
 
+/**
+ * The gust of an hourly station that arrives too late to be shown as the spot's gust. An AEMET
+ * reading is the maximum of the hour that ends at its time and lands 95-115 min later, so the
+ * 60-min limit of the shown gust (GUST_SHOWN_MAX_AGE_MIN) hides it always: on 19-dic Castrelo
+ * never showed Ribadavia's 35-40 kt. It is shown apart, named and with its hour, and decides
+ * nothing (verdict, gust gate and alerts stay with the gust of now).
+ * Same filters as the shown gust (within 8 km, at the height of the water, not blacklisted, a
+ * sane gust over its mean), an hourly network only, no older than LATE_HOURLY_GUST_MAX_AGE_MIN,
+ * and above the gust already shown, or it says nothing new.
+ */
+export const LATE_HOURLY_GUST_MAX_AGE_MIN = 180;
+
+/** «racha 40 en Ribadavia (10-11 h)»: the measured gust of an hourly station, with the hour it
+ *  belongs to (the reading closes the hour). Station names come in capitals from AEMET. */
+export function lateGustText(g: { kt: number; stationName: string; hourEndMs: number }): string {
+  const name = g.stationName.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+  const end = madridHour(g.hourEndMs);
+  const start = (end + 23) % 24;
+  return `racha ${Math.round(g.kt)} en ${name} (${start}-${end} h)`;
+}
+
+
+export interface LateHourlyGust {
+  kt: number;
+  stationName: string;
+  /** End of the hour the gust belongs to (the reading's time). */
+  hourEndMs: number;
+}
+
+export function lateHourlyGust(
+  stationData: { reading: NormalizedReading; distKm: number; station?: { name?: string; altitude?: number | null } }[],
+  shownGustKt: number | null,
+  nowMs = Date.now(),
+  maxAltitudeM: number = WATER_LEVEL_MAX_ALTITUDE_M.rias,
+): LateHourlyGust | null {
+  let best: LateHourlyGust | null = null;
+  for (const { reading, distKm, station } of stationData) {
+    if (reading.windGust == null || reading.windSpeed == null) continue;
+    if (sourceCadenceMin(reading.stationId) < 60 || isWindBlacklisted(reading.stationId)) continue;
+    if (distKm > SPOT_GUST_MAX_DIST_KM) continue;
+    if (station?.altitude != null && station.altitude > maxAltitudeM) continue;
+    const t = reading.timestamp.getTime();
+    const ageMin = (nowMs - t) / 60_000;
+    if (!Number.isFinite(t) || ageMin <= GUST_SHOWN_MAX_AGE_MIN || ageMin > LATE_HOURLY_GUST_MAX_AGE_MIN) continue;
+    const gust = msToKnots(reading.windGust);
+    const mean = msToKnots(reading.windSpeed);
+    if (mean < GUST_CORROBORATION_MIN_MEAN_KT || gust < mean || gust > MAX_PLAUSIBLE_GUST_KT) continue;
+    if (gust > Math.max(GUST_CORROBORATED_MAX_RATIO * mean, mean + GUST_CORROBORATED_MAX_EXCESS_KT)) continue;
+    if (shownGustKt != null && Math.round(gust) <= Math.round(shownGustKt)) continue;
+    if (best === null || gust > best.kt) best = { kt: Math.round(gust * 10) / 10, stationName: station?.name ?? reading.stationId, hourEndMs: t };
+  }
+  return best;
+}
+
 /** Peak gust from the CLOSEST sources only (stations <= 8 km, buoys <= 12 km), so a distant
  *  mountain or ocean gust does not inflate a sheltered spot. Rejected as a sensor glitch above
  *  45 kt or above 3x the RAW mean (the calibrated mean carries a per-spot constant that says
@@ -2168,6 +2225,7 @@ export function scoreAllSpots(
     // Gust from sources within 8 km at the height of the water, buoys included, each checked
     // against its own mean (spotGustKt, the same rule as the server).
     const gustKt = reportedGustKt(stationData, buoyData, Date.now(), waterLevelMaxAltitudeM(spot.id));
+    const lateGust = lateHourlyGust(stationData, gustKt, Date.now(), waterLevelMaxAltitudeM(spot.id));
 
     // Air temp & humidity from nearest station with valid data (IDW-weighted by distance)
     let airTemp: number | null = null;
@@ -2240,6 +2298,7 @@ export function scoreAllSpots(
       scoringConfidence,
       provisional,
       gustKt,
+      lateHourlyGust: lateGust,
       windTrend,
       dewPoint,
       humiditySignal,
