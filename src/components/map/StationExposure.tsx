@@ -56,11 +56,10 @@ function ExposureWheel({ sectors, dirDeg }: { sectors: (number | null)[]; dirDeg
   );
 }
 
-export function StationExposure({ stationId, dirDeg, speedKt, isStale }: {
+export function StationExposure({ stationId, dirDeg, speedKt }: {
   stationId: string;
   dirDeg: number | null | undefined;
   speedKt: number | null;
-  isStale: boolean;
 }) {
   const [map, setMap] = useState<StationExposureMap | null>(null);
   useEffect(() => {
@@ -73,20 +72,12 @@ export function StationExposure({ stationId, dirDeg, speedKt, isStale }: {
     () => exposureView(stationId, map?.get(stationId), dirDeg, speedKt),
     [stationId, map, dirDeg, speedKt],
   );
-  if (!view) return null;
+  // Only what tells the reader something (21-dec): a station that works says nothing about it, and the reference
+  // sites, measured against themselves, have no share to give.
+  if (!view || view.kind === 'reference') return null;
 
   if (view.kind === 'dead') {
     return <div className="gf-note gf-note--block gc-t-alto" style={{ display: 'block' }}>No sigue el viento de la zona.</div>;
-  }
-
-  const tag = !isStale && <span className="gf-expotag">Funciona</span>;
-  if (view.kind === 'reference') {
-    return (
-      <div className="gf-expo">
-        {tag}
-        <p className="gf-exposay">Es una de las estaciones de referencia del viento libre.</p>
-      </div>
-    );
   }
 
   const sentence = exposureSentence(view);
@@ -94,7 +85,6 @@ export function StationExposure({ stationId, dirDeg, speedKt, isStale }: {
   return (
     <>
       <div className="gf-expo">
-        {tag}
         <div className="gf-expobar" aria-hidden="true">
           <i data-level={view.level} style={{ width: `${Math.round(view.ratio * 100)}%` }} />
         </div>

@@ -101,7 +101,7 @@ export const BuoyPopup = memo(function BuoyPopup({ reading }: BuoyPopupProps) {
         </div>
       )}
 
-      <FichaGroup title="Medido aquí">
+      <FichaGroup title={reading.timestamp ? `A las ${new Date(reading.timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}` : 'Sin hora'}>
       <dl className="gf-data">
         {hasWaves && (
           <>

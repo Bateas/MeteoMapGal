@@ -134,6 +134,10 @@ export const StationPopup = memo(function StationPopup({ station, reading }: Sta
   const ago = hasTime ? timeAgoEs(reading!.timestamp) : null;
   // How recent it is says nothing while it is recent
   const isOld = hasTime && dataAge(ageMinutes(reading!.timestamp, Date.now())) !== 'fresh';
+  // The values' group is titled with when they were measured (21-dec: «Medido aquí» said nothing). Old data already
+  // carries its age in the head, so its group gives the clock time instead of repeating it.
+  const measuredTitle = !hasTime ? 'Sin hora' : isOld ? `A las ${hhmm(reading!.timestamp)}` : ago === 'ahora' ? 'Ahora' : `Hace ${ago!.replace(/^hace /, '')}`;
+  const measuredNote = hasTime && !isOld ? `a las ${hhmm(reading!.timestamp)}` : undefined;
 
   // Gust factor: how turbulent the wind is at this station
   const gustFactor = reading?.windGust != null && reading.windSpeed != null && reading.windSpeed > 0.5
@@ -194,12 +198,12 @@ export const StationPopup = memo(function StationPopup({ station, reading }: Sta
 
           {/* Whether it follows the wind and how much of it it sees from where it blows now (calibration, nightly) */}
           {speedKt != null && (
-            <StationExposure stationId={station.id} dirDeg={reading.windDirection} speedKt={speedKt} isStale={isStale} />
+            <StationExposure stationId={station.id} dirDeg={reading.windDirection} speedKt={speedKt} />
           )}
 
           {speedKt != null && <WindLastHours stationId={station.id} />}
 
-          <FichaGroup title="Medido aquí">
+          <FichaGroup title={measuredTitle} note={measuredNote}>
           <dl className="gf-data">
             {reading.temperature != null && (
               <Cell label="Temperatura">
@@ -255,7 +259,6 @@ export const StationPopup = memo(function StationPopup({ station, reading }: Sta
       )}
       <p className="gf-credit">
         {sourceName}{!simpleMode && ` · a ${station.altitude} m`}
-        {reading && !isOld && ` · ${ago ?? 'hora desconocida'}`}
       </p>
     </Ficha>
   );

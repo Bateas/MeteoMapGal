@@ -55,16 +55,18 @@ describe('StationPopup', () => {
     expect(screen.queryByText(/hace 20 min/)).toBeNull();
   });
 
-  it('how recent it is goes at the foot; from half an hour on, up by the name', () => {
+  it('how recent it is titles the measured values; from half an hour on, up by the name', () => {
     const first = render(<StationPopup station={station()} reading={reading(3, 20)} />);
     expect(first.container.querySelector('.gf-sub:not(.gf-peekonly)')).toBeNull();
     // Folded on a phone the foot is out of view: the head carries the age then, and only then (ficha.css)
     expect(first.container.querySelector('.gf-peekonly')?.textContent).toMatch(/hace 20 min/);
-    expect(first.container.querySelector('.gf-credit')?.textContent).toMatch(/hace 20 min/);
+    expect(screen.getByRole('heading', { name: 'Hace 20 min' })).toBeTruthy();
+    expect(first.container.querySelector('.gf-credit')?.textContent).not.toMatch(/hace/);
     expect(screen.queryByText(/Sin datos nuevos/)).toBeNull();
     first.unmount();
     const second = render(<StationPopup station={station()} reading={reading(3, 45)} />);
     expect(second.container.querySelector('.gf-sub')?.textContent).toMatch(/hace 45 min/);
+    expect(screen.getAllByRole('heading').some((h) => h.textContent?.startsWith('A las '))).toBe(true);
     expect(screen.queryByText(/Sin datos nuevos/)).toBeNull();
   });
 
