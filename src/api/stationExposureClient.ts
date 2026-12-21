@@ -13,6 +13,7 @@ interface ExposureRow {
   station_id: string;
   ratio: number | null;
   sectors: { sector: number; ratio: number }[];
+  status?: string;
 }
 
 export function fetchStationExposure(): Promise<StationExposureMap> {
@@ -27,7 +28,11 @@ export function fetchStationExposure(): Promise<StationExposureMap> {
       for (const s of row.sectors ?? []) {
         if (Number.isInteger(s.sector) && s.sector >= 0 && s.sector < 8 && Number.isFinite(s.ratio)) sectors[s.sector] = s.ratio;
       }
-      map.set(row.station_id, { ratio: row.ratio != null && Number.isFinite(row.ratio) ? row.ratio : null, sectors });
+      map.set(row.station_id, {
+        ratio: row.ratio != null && Number.isFinite(row.ratio) ? row.ratio : null,
+        sectors,
+        ...(typeof row.status === 'string' ? { status: row.status } : {}),
+      });
     }
     return map;
   })().catch((err) => {

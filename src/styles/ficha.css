@@ -227,3 +227,23 @@ button.gf-handle:focus-visible { outline: 2px solid var(--g-ink); outline-offset
 .gf-figchip { padding: 0 .16em; border-radius: 6px; }
 .gf-chip { display: inline-block; min-width: 1.6em; padding: 0 5px; border-radius: 4px; font-weight: 700; text-align: center; }
 .gf-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; }
+/* How much of the free wind a station reads (StationExposure, 21-dec): a bar for the direction blowing now, the wheel
+   folded. Shades of ink, not the wind's colours: it is a share, not a strength. */
+.gf-expo { margin: 0 0 8px; }
+.gf-expotag { display: inline-block; margin: 0 0 6px; padding: 1px 8px; border-radius: 4px; background: color-mix(in srgb, var(--g-ink) 8%, transparent); color: var(--g-ink); font: 600 12px/1.5 var(--g-font); }
+.gf-expobar { position: relative; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--g-ink) 10%, transparent); overflow: hidden; }
+.gf-expobar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
+.gf-expo [data-level="full"], .gf-expofold [data-level="full"] { background: var(--g-ink); fill: var(--g-ink); }
+.gf-expo [data-level="part"], .gf-expofold [data-level="part"] { background: color-mix(in srgb, var(--g-ink) 45%, transparent); fill: color-mix(in srgb, var(--g-ink) 45%, transparent); }
+.gf-expo [data-level="sheltered"], .gf-expofold [data-level="sheltered"] { background: color-mix(in srgb, var(--g-ink) 16%, transparent); fill: color-mix(in srgb, var(--g-ink) 16%, transparent); }
+.gf-expofold [data-level="none"] { background: transparent; fill: transparent; stroke: var(--g-muted); stroke-dasharray: 2 2; outline: 1px dashed var(--g-muted); outline-offset: -1px; }
+.gf-expowheel path { stroke: var(--g-bg); stroke-width: 1.5; }
+.gf-expowheel path[data-level="none"] { stroke: var(--g-muted); stroke-width: .8; outline: 0; }
+.gf-expowheel text { fill: var(--g-muted); font: 9px var(--g-font); }
+.gf-expoarrow { stroke: var(--g-ink); stroke-width: 2.2; stroke-linecap: round; }
+.gf-expoarrowdot { fill: var(--g-ink); }
+.gf-exposay { margin: 4px 0 0; font: 400 13px/1.4 var(--g-font); color: var(--g-ink); }
+.gf-expofold { display: flex; align-items: center; gap: 14px; padding: 6px 0 2px; }
+.gf-expolegend { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font: 12px/1.3 var(--g-font); color: var(--g-muted); }
+.gf-expolegend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+.gf-expofoot { margin: 4px 0 6px; font: 12px/1.4 var(--g-font); color: var(--g-muted); }

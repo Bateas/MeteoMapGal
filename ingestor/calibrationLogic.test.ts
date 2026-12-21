@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { REFERENCE_SITE_IDS } from '../src/services/stationExposureView';
 import {
   calibrateStations,
   directionSector,
@@ -512,5 +513,12 @@ describe('confirmDeadByPeers — a second witness before calling an anemometer d
     expect(confirmDeadByPeers([row('wu_IREDON16', 'dead'), row('aemet_1495', 'dead')], hours, positions).rows[0].status).toBe('dead');
     // ...and a responder 30 km away answers to another wind.
     expect(confirmDeadByPeers([row('wu_IREDON16', 'dead'), row('far_station', 'sheltered')], hours, positions).rows[0].status).toBe('dead');
+  });
+});
+
+// The station card names these four instead of giving their share against themselves.
+describe('reference sites shared with the station card', () => {
+  it('are the same four', () => {
+    expect([...REFERENCE_SITE_IDS].sort()).toEqual(COMBINED_REFERENCE_SITES.map((s) => s.id).sort());
   });
 });

@@ -32,6 +32,7 @@ import { SOURCE_CONFIG } from '../../config/sourceConfig';
 import { timeAgoEs } from '../spot/spotColors';
 import { ageMinutes, dataAge } from '../../services/dataAge';
 import { useUIStore } from '../../store/uiStore';
+import { StationExposure } from './StationExposure';
 
 interface StationPopupProps {
   station: NormalizedStation;
@@ -189,6 +190,11 @@ export const StationPopup = memo(function StationPopup({ station, reading }: Sta
             <div className="gf-notes gf-notes--now">
               <Note icon="info">Su viento no entra en el cálculo de los spots.</Note>
             </div>
+          )}
+
+          {/* Whether it follows the wind and how much of it it sees from where it blows now (calibration, nightly) */}
+          {speedKt != null && (
+            <StationExposure stationId={station.id} dirDeg={reading.windDirection} speedKt={speedKt} isStale={isStale} />
           )}
 
           {speedKt != null && <WindLastHours stationId={station.id} />}

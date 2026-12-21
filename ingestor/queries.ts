@@ -136,6 +136,13 @@ export interface StationExposureRow {
   ratio: number | null;
   /** Per 45° sector of the free stream's direction (0 = N … 7 = NW), only the sectors that cleared their floor. */
   sectors: { sector: number; ratio: number; hours: number }[];
+  /** The night's verdict (exposed|sheltered|very_sheltered|unreferenced|dead|insufficient): the station card says
+   *  «no sigue el viento» for dead and shows no figure for the last two. */
+  status: string;
+  /** Pearson against the reference on daily means; null when there were too few days. */
+  correlation: number | null;
+  /** Days behind the correlation. */
+  days: number;
 }
 
 /**
@@ -146,7 +153,7 @@ export interface StationExposureRow {
 export async function queryStationExposure(): Promise<StationExposureRow[]> {
   const db = getPool();
   const result = await db.query<StationExposureRow>(`
-    SELECT DISTINCT ON (station_id) station_id, ratio, sectors
+    SELECT DISTINCT ON (station_id) station_id, ratio, sectors, status, correlation, days
       FROM station_calibration
      WHERE computed_at > NOW() - INTERVAL '10 days'
      ORDER BY station_id, computed_at DESC
@@ -155,6 +162,9 @@ export async function queryStationExposure(): Promise<StationExposureRow[]> {
     station_id: r.station_id,
     ratio: r.ratio == null ? null : Number(r.ratio),
     sectors: Array.isArray(r.sectors) ? r.sectors : [],
+    status: String(r.status),
+    correlation: r.correlation == null ? null : Number(r.correlation),
+    days: Number(r.days) || 0,
   }));
 }
 

@@ -29,6 +29,9 @@ export interface StationWindData {
 export interface StationExposure {
   ratio: number | null;
   sectors: (number | null)[];
+  /** The night's verdict (exposed, sheltered, very_sheltered, unreferenced, dead, insufficient). The arrows ignore
+   *  it; the station card reads it. Absent when the server sent none. */
+  status?: string;
 }
 export type StationExposureMap = Map<string, StationExposure>;
 
