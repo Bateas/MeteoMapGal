@@ -580,6 +580,7 @@ export const SpotPopup = memo(function SpotPopup({ spot, score: propScore }: Spo
           warnings={spotWarnings}
           waveHeightM={isSurf ? (surfSpotWave ?? null) : null}
           waveIsModel={isSurf}
+          discipline={isSurf ? 'surf' : 'vela'}
           windKt={score?.provisional ? null : (score?.effectiveWindKt ?? score?.wind?.avgSpeedKt ?? null)}
         />
 

@@ -26,6 +26,7 @@ import {  type MGWarning } from '../../api/mgWarningsClient';
 import {
   buildSportWarningNotice,
   createSimulatedWarning,
+  type SportDiscipline,
   type SportWarningSimCase,
 } from '../../services/sportWarningService';
 
@@ -38,6 +39,8 @@ interface SpotWarningNoticeProps {
   waveIsModel?: boolean;
   /** Current wind at the spot (kt). Null/undefined = no comparison shown */
   windKt?: number | null;
+  /** Which column of the Xunta annex the spot reads: surf on a surf beach, sailing elsewhere */
+  discipline?: SportDiscipline;
   /** Override the sector warnings from the store (tests, previews) */
   warnings?: MGWarning[];
 }
@@ -71,6 +74,7 @@ export function SpotWarningNotice({
   waveHeightM,
   waveIsModel,
   windKt,
+  discipline,
   warnings,
 }: SpotWarningNoticeProps) {
   const storeWarnings = useWarningsStore((s) => s.sectorWarnings);
@@ -90,6 +94,7 @@ export function SpotWarningNotice({
         waveHeightM: sim.waveHeightM,
         waveIsModel,
         windKt: sim.windKt,
+        discipline,
       });
     }
     return buildSportWarningNotice({
@@ -98,8 +103,9 @@ export function SpotWarningNotice({
       waveHeightM,
       waveIsModel,
       windKt,
+      discipline,
     });
-  }, [sectorId, waveHeightM, waveIsModel, windKt, warnings, storeWarnings]);
+  }, [sectorId, waveHeightM, waveIsModel, windKt, discipline, warnings, storeWarnings]);
 
   if (!notice) return null;
 

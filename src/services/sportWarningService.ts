@@ -2,10 +2,11 @@
  * Sport-threshold reading of an ORANGE marine warning.
  *
  * An orange warning is read on the street as a binary "do not go out". It is
- * not: the Xunta rule in force since 2026-06-01 keeps sport practice (surf and
- * similar) outside the general ban while wave height stays at or below 4 m and
- * wind at or below 47 kt. That turns the warning into a numeric threshold, and
- * the numbers are already on screen — nobody puts them next to the warning.
+ * not: annex 4 of the Xunta's protocol of weather alerts for sport keeps federated
+ * practice outside the general ban while wave and wind stay at or below a limit
+ * that each federation set for its own discipline: 4 m and 47 kt for surf, 2.5 m
+ * and 25 kt for sailing. That turns the warning into a numeric threshold, and the
+ * numbers are already on screen — nobody puts them next to the warning.
  *
  * SCOPE — this module INFORMS, it never AUTHORISES:
  *   - It states the warning, states the published threshold, states the two
@@ -32,18 +33,37 @@ import { isCoastalSector } from '../config/sectors';
 
 // ── Published thresholds ─────────────────────────────────
 //
-// Source: Xunta de Galicia rule in force since 2026-06-01 — sport practice is
-// kept outside the orange-warning restriction while BOTH values stay at or
-// below these limits. We do not invent them and we do not tune them: if the
-// rule changes, only these two constants (and the source line) move.
+// Source: annex 4 of the Xunta de Galicia protocol of weather alerts for sport, version of
+// 2026-08-03, read in full. Federated practice is kept outside the orange-warning restriction
+// while BOTH values stay at or below the limits of its discipline. We do not invent them and we
+// do not tune them: if the annex changes, only this table (and the source line) moves.
+//
+// The annex has one column per federation. A beach of surf reads the surf column; every other
+// spot of the map is sailed (dinghy, windsurf, kite, wing), so it reads the sailing column. Until
+// this table existed every spot was compared with the surf figures, which told a sailor in a ría
+// that the limit was 47 kt when the sailing federation's own is 25.
 
-/** Wave height ceiling of the sport exception, in metres. */
-export const SPORT_WAVE_LIMIT_M = 4;
-/** Wind speed ceiling of the sport exception, in knots. */
-export const SPORT_WIND_LIMIT_KT = 47;
+export type SportDiscipline = 'surf' | 'vela';
 
-/** Visible attribution — the threshold is not ours. */
-export const SPORT_RULE_SOURCE = 'Umbral de la norma de la Xunta vigente desde el 1 de junio de 2026';
+export interface SportLimits {
+  /** Wave height ceiling, in metres. */
+  waveM: number;
+  /** Wind speed ceiling, in knots. */
+  windKt: number;
+}
+
+export const SPORT_LIMITS: Record<SportDiscipline, SportLimits> = {
+  surf: { waveM: 4, windKt: 47 },
+  vela: { waveM: 2.5, windKt: 25 },
+};
+
+/** The surf column, kept under its old names for the code that reads surf alone. */
+export const SPORT_WAVE_LIMIT_M = SPORT_LIMITS.surf.waveM;
+export const SPORT_WIND_LIMIT_KT = SPORT_LIMITS.surf.windKt;
+
+/** Visible attribution — the threshold is not ours, and it is written for federated sport. */
+export const SPORT_RULE_SOURCE =
+  'Umbrales del anexo 4 del protocolo de alertas deportivas de la Xunta (3 de agosto de 2026), para deporte federado';
 
 // ── Types ────────────────────────────────────────────────
 
@@ -118,6 +138,11 @@ export interface SportWarningParams {
    */
   waveIsModel?: boolean;
   windKt?: number | null;
+  /**
+   * Which column of the annex this spot reads. Left out, it is sailing: the lower of the two,
+   * so a caller that forgets it can only err towards the stricter figure.
+   */
+  discipline?: SportDiscipline;
   /** Injectable clock for tests */
   now?: Date;
 }
@@ -173,6 +198,11 @@ function formatKnots(v: number): string {
   return `${Math.round(v)} kt`;
 }
 
+/** A published limit as it is written: «4 m», «2,5 m». */
+function formatLimitMetres(v: number): string {
+  return `${Number.isInteger(v) ? String(v) : String(v).replace('.', ',')} m`;
+}
+
 // ── Main ─────────────────────────────────────────────────
 
 /**
@@ -182,6 +212,8 @@ function formatKnots(v: number): string {
  */
 export function buildSportWarningNotice(params: SportWarningParams): SportWarningNotice | null {
   const { warnings, sectorId, now = new Date() } = params;
+  const discipline: SportDiscipline = params.discipline ?? 'vela';
+  const limits = SPORT_LIMITS[discipline];
 
   // Marine rule, marine sectors. Inland spots never see this.
   if (!isCoastalSector(sectorId)) return null;
@@ -236,7 +268,7 @@ export function buildSportWarningNotice(params: SportWarningParams): SportWarnin
   }
 
   const thresholdText =
-    `El umbral deportivo son ${SPORT_WAVE_LIMIT_M} m de ola y ${SPORT_WIND_LIMIT_KT} kt de viento.`;
+    `El umbral deportivo de ${discipline} son ${formatLimitMetres(limits.waveM)} de ola y ${limits.windKt} kt de viento.`;
 
   const wave = isUsable(params.waveHeightM) ? params.waveHeightM : null;
   const wind = isUsable(params.windKt) ? params.windKt : null;
@@ -280,8 +312,8 @@ export function buildSportWarningNotice(params: SportWarningParams): SportWarnin
   }
 
   const exceeded: Array<'ola' | 'viento'> = [];
-  if (wave > SPORT_WAVE_LIMIT_M) exceeded.push('ola');
-  if (wind > SPORT_WIND_LIMIT_KT) exceeded.push('viento');
+  if (wave > limits.waveM) exceeded.push('ola');
+  if (wind > limits.windKt) exceeded.push('viento');
   const above = exceeded.length > 0;
 
   // Which limit is actually in play here. Compare each reading against its own
@@ -289,8 +321,8 @@ export function buildSportWarningNotice(params: SportWarningParams): SportWarnin
   // comparable numbers, but "half the wave limit" and "40% of the wind limit"
   // are. In a ria the wave ratio stays near zero all year, so this lands on
   // the wind by itself — no per-spot shelter flag needed.
-  const waveRatio = wave / SPORT_WAVE_LIMIT_M;
-  const windRatio = wind / SPORT_WIND_LIMIT_KT;
+  const waveRatio = wave / limits.waveM;
+  const windRatio = wind / limits.windKt;
   const binding: 'ola' | 'viento' = waveRatio >= windRatio ? 'ola' : 'viento';
   const bindingText = binding === 'ola'
     ? 'Aquí manda la ola.'

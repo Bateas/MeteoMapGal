@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   buildSportWarningNotice,
   createSimulatedWarning,
+  SPORT_LIMITS,
+  SPORT_RULE_SOURCE,
   SPORT_WAVE_LIMIT_M,
   SPORT_WIND_LIMIT_KT,
   type SportWarningNotice,
@@ -47,15 +49,84 @@ function warning(type: string, level: number, zones?: MGWarningZone[]): MGWarnin
   };
 }
 
+/** A surf beach: the surf column of the annex (4 m, 47 kt). */
 function build(warnings: MGWarning[], waveHeightM: number | null, windKt: number | null) {
   return buildSportWarningNotice({
     warnings,
     sectorId: 'rias',
     waveHeightM,
     windKt,
+    discipline: 'surf',
     now: NOW,
   });
 }
+
+/** Any other spot: the sailing column (2.5 m, 25 kt). */
+function buildVela(warnings: MGWarning[], waveHeightM: number | null, windKt: number | null) {
+  return buildSportWarningNotice({
+    warnings,
+    sectorId: 'rias',
+    waveHeightM,
+    windKt,
+    discipline: 'vela',
+    now: NOW,
+  });
+}
+
+describe('buildSportWarningNotice — each spot reads the column of its own sport', () => {
+  it('the annex figures are the ones in the table', () => {
+    expect(SPORT_LIMITS.surf).toEqual({ waveM: 4, windKt: 47 });
+    expect(SPORT_LIMITS.vela).toEqual({ waveM: 2.5, windKt: 25 });
+  });
+
+  it('a sailing spot with 30 kt is over ITS limit, though far from the surf one', () => {
+    // The storm of 19-dic-2026 inside the rías: 28 to 35 kt. Against 47 kt the card
+    // said nothing; the sailing federation's own limit is 25.
+    const sailing = buildVela([warning('Ondas', 2)], 0.4, 30)!;
+    expect(sailing.comparison).toBe('above');
+    expect(sailing.exceeded).toEqual(['viento']);
+    expect(sailing.thresholdText).toBe('El umbral deportivo de vela son 2,5 m de ola y 25 kt de viento.');
+    expect(sailing.statusText).toBe('Por encima del umbral deportivo: viento.');
+
+    const beach = build([warning('Ondas', 2)], 0.4, 30)!;
+    expect(beach.comparison).toBe('below');
+    expect(beach.thresholdText).toBe('El umbral deportivo de surf son 4 m de ola y 47 kt de viento.');
+  });
+
+  it('a sailing spot with 3 m of wave is over its limit; a surf beach is not', () => {
+    expect(buildVela([warning('Ondas', 2)], 3, 12)!.exceeded).toEqual(['ola']);
+    expect(build([warning('Ondas', 2)], 3, 12)!.exceeded).toEqual([]);
+  });
+
+  it('the exact sailing limits are not exceeded', () => {
+    const n = buildVela([warning('Ondas', 2)], 2.5, 25)!;
+    expect(n.comparison).toBe('below');
+  });
+
+  it('without a discipline it reads the sailing column, the lower of the two', () => {
+    const n = buildSportWarningNotice({
+      warnings: [warning('Ondas', 2)], sectorId: 'rias', waveHeightM: 0.4, windKt: 30, now: NOW,
+    })!;
+    expect(n.comparison).toBe('above');
+    expect(n.thresholdText).toContain('de vela');
+  });
+
+  it('with a missing wave the sailing spot still names its own figures', () => {
+    const n = buildVela([warning('Ondas', 2)], null, 18)!;
+    expect(n.thresholdText).toContain('2,5 m de ola y 25 kt');
+    expect(n.comparison).toBe('unknown');
+  });
+
+  it('red says the same for both: no threshold at all', () => {
+    expect(buildVela([warning('Ondas', 3)], 1, 10)!.thresholdText).toBeNull();
+    expect(build([warning('Ondas', 3)], 1, 10)!.thresholdText).toBeNull();
+  });
+
+  it('the source names the annex and who it is written for', () => {
+    expect(SPORT_RULE_SOURCE).toContain('anexo 4');
+    expect(SPORT_RULE_SOURCE).toContain('deporte federado');
+  });
+});
 
 describe('buildSportWarningNotice — when it stays silent', () => {
   it('returns null with no warnings at all', () => {
@@ -242,7 +313,7 @@ describe('legal guardrail — the notice informs, it never authorises', () => {
   it('always carries the source attribution', () => {
     for (const [, notice] of cases) {
       expect(notice!.sourceText).toContain('Xunta');
-      expect(notice!.sourceText).toContain('1 de junio de 2026');
+      expect(notice!.sourceText).toContain('3 de agosto de 2026');
     }
   });
 });
