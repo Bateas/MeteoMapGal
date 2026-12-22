@@ -217,7 +217,7 @@ export const ConditionsTicker = memo(function ConditionsTicker({ simple = false 
       }
     }
 
-    // ── Lightning measured around the sector point ──
+    // ── Lightning measured around the chosen spot, or the sector point with none chosen ──
     // Distance of the nearest strike and age of the last one. No percentage and no arrival time:
     // against the stored season neither held up (services/lightningStatus.ts).
     if (lightning.level !== 'none') {
@@ -226,7 +226,8 @@ export const ConditionsTicker = memo(function ConditionsTicker({ simple = false 
       const age = lightning.lastStrikeMin != null ? ` · ${formatStrikeAge(lightning.lastStrikeMin)}` : '';
       result.push({
         key: 'lightning-measured',
-        text: isDanger ? `Tormenta encima · ${lightning.headline.toLowerCase()}${age}` : `${lightning.headline}${age}`,
+        // Only the first letter goes down: the headline may end in a spot's name.
+        text: isDanger ? `Tormenta encima · ${lightning.headline.charAt(0).toLowerCase()}${lightning.headline.slice(1)}${age}` : `${lightning.headline}${age}`,
         tone: isDanger ? 'gc-t-critico' : isWarning ? 'gc-t-alto' : 'gc-t-riesgo',
         priority: isDanger ? 11 : isWarning ? 10 : 6,
         essential: true,

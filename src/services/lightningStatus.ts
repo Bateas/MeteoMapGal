@@ -1,6 +1,11 @@
 /**
- * What the lightning network MEASURED around the sector point, said as it is: how far the
- * nearest strike was, how many there were and when the last one fell. Pure.
+ * What the lightning network MEASURED around a point, said as it is: how far the nearest strike
+ * was, how many there were and when the last one fell. Pure.
+ *
+ * The point is the spot the reader has chosen, and the sector's own point only while none is
+ * chosen (lightningPlace). It used to be the sector's point always, while the safety band and
+ * the alerts measured from each spot: the same strike read «Rayos a 31 km» in the strip and
+ * «Rayos a 12 km de Cesantes» in the band.
  *
  * This replaces the storm «probability» and the «arrives in N min» on every surface. Checked
  * against the stored season (Apr-Nov 2026, 1,644 logged predictions against the strikes that
@@ -9,8 +14,8 @@
  * 24 % of the time, and the nine signals did worse than the recent strikes alone. So the
  * surfaces say the measurement and its age, and nothing about what comes next.
  *
- * The LEVEL is not decided here: it is the lightning store's (`stormAlert.level`), which already
- * follows the validated safety rule of lightningProximityService.
+ * The LEVEL is not decided here: it comes with the place (lightningPlace), from the validated
+ * safety rule of lightningProximityService in both cases.
  */
 import type { StormAlertLevel } from '../types/lightning';
 import { haversineDistance } from './geoUtils';
@@ -33,7 +38,7 @@ export interface LightningStatus {
   lastStrikeMin: number | null;
   /** Short label for a chip: «PELIGRO», «AVISO», «55 km» or «RAYOS» */
   chip: string;
-  /** «Rayos a 12 km» (empty with none) */
+  /** «Rayos a 12 km de Cesantes», or «Rayos a 12 km» from the sector's point (empty with none) */
   headline: string;
   /** «8 en 30 min a menos de 80 km, 3 a menos de 25 km · último hace 4 min» (empty with none) */
   detail: string;
@@ -54,12 +59,45 @@ export function formatStrikeAge(min: number): string {
   return min < 1 ? 'último hace menos de 1 min' : `último hace ${Math.round(min)} min`;
 }
 
+/** Where the strikes are measured from, and the level the safety rule gives that place. */
+export interface LightningPlace {
+  lat: number;
+  lon: number;
+  /** The spot's short name; null for the sector's point, which has no name a reader knows. */
+  name: string | null;
+  level: StormAlertLevel;
+}
+
+/**
+ * The chosen spot when there is one in the sector on screen, otherwise the sector's point.
+ *
+ * The level travels with the place. For a spot it is that spot's own risk (the one the band and
+ * the push message use); a spot with no risk is 'none', whatever another spot of the sector has:
+ * the band already names that other spot. For the sector's point it is the store's level.
+ */
+export function lightningPlace(
+  sectorCenter: readonly [number, number], // [lon, lat]
+  sectorLevel: StormAlertLevel,
+  spot: { shortName: string; center: readonly [number, number] } | null | undefined,
+  spotRisk: 'peligro' | 'aviso' | null | undefined,
+): LightningPlace {
+  if (!spot) return { lat: sectorCenter[1], lon: sectorCenter[0], name: null, level: sectorLevel };
+  return {
+    lat: spot.center[1],
+    lon: spot.center[0],
+    name: spot.shortName,
+    level: spotRisk === 'peligro' ? 'danger' : spotRisk === 'aviso' ? 'warning' : 'none',
+  };
+}
+
 export function lightningStatus(
   strikes: readonly { lat: number; lon: number; timestamp: number }[],
   centerLat: number,
   centerLon: number,
   level: StormAlertLevel,
   nowMs: number,
+  /** The place the distance is from, when it has a name: «Rayos a 12 km de Cesantes». */
+  placeName: string | null = null,
 ): LightningStatus {
   let nearest = Infinity;
   let count25 = 0;
@@ -93,7 +131,7 @@ export function lightningStatus(
     count80,
     lastStrikeMin: Math.round(lastStrikeMin),
     chip: shown === 'danger' ? 'PELIGRO' : shown === 'warning' ? 'AVISO' : nearest < 1 ? '<1 km' : where,
-    headline: `Rayos a ${where}`,
+    headline: placeName ? `Rayos a ${where} de ${placeName}` : `Rayos a ${where}`,
     detail: `${counts} · ${formatStrikeAge(lastStrikeMin)}`,
     action: shown === 'danger'
       ? 'Fuera del agua y a cubierto.'
