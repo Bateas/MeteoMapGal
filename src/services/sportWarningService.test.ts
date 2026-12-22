@@ -61,7 +61,7 @@ function build(warnings: MGWarning[], waveHeightM: number | null, windKt: number
   });
 }
 
-/** Any other spot: the sailing column (2.5 m, 25 kt). */
+/** Any other spot: the warning and the measured figures, no threshold. */
 function buildVela(warnings: MGWarning[], waveHeightM: number | null, windKt: number | null) {
   return buildSportWarningNotice({
     warnings,
@@ -73,56 +73,60 @@ function buildVela(warnings: MGWarning[], waveHeightM: number | null, windKt: nu
   });
 }
 
-describe('buildSportWarningNotice — each spot reads the column of its own sport', () => {
-  it('the annex figures are the ones in the table', () => {
+describe('buildSportWarningNotice — only a surf beach carries a threshold', () => {
+  it('the annex figures used are the surf ones', () => {
     expect(SPORT_LIMITS.surf).toEqual({ waveM: 4, windKt: 47 });
-    expect(SPORT_LIMITS.vela).toEqual({ waveM: 2.5, windKt: 25 });
   });
 
-  it('a sailing spot with 30 kt is over ITS limit, though far from the surf one', () => {
-    // The storm of 19-dic-2026 inside the rías: 28 to 35 kt. Against 47 kt the card
-    // said nothing; the sailing federation's own limit is 25.
-    const sailing = buildVela([warning('Ondas', 2)], 0.4, 30)!;
-    expect(sailing.comparison).toBe('above');
-    expect(sailing.exceeded).toEqual(['viento']);
-    expect(sailing.thresholdText).toBe('El umbral deportivo de vela son 2,5 m de ola y 25 kt de viento.');
-    expect(sailing.statusText).toBe('Por encima del umbral deportivo: viento.');
-
-    const beach = build([warning('Ondas', 2)], 0.4, 30)!;
-    expect(beach.comparison).toBe('below');
-    expect(beach.thresholdText).toBe('El umbral deportivo de surf son 4 m de ola y 47 kt de viento.');
+  it('a sailing spot gets the warning and the measured wind, and no threshold', () => {
+    // The storm of 19-dic-2026 inside the rías: 28 to 35 kt.
+    const n = buildVela([warning('Ondas', 2)], null, 30)!;
+    expect(n.headline).toBe('Aviso naranja por oleaje');
+    expect(n.currentText).toBe('Ahora mismo: 30 kt de viento.');
+    expect(n.thresholdText).toBeNull();
+    expect(n.statusText).toBeNull();
+    expect(n.bindingText).toBeNull();
+    expect(n.sourceText).toBe('');
+    expect(n.comparison).toBe('unknown');
+    expect(n.exceeded).toEqual([]);
+    expect(n.exceptionApplies).toBe(false);
   });
 
-  it('a sailing spot with 3 m of wave is over its limit; a surf beach is not', () => {
-    expect(buildVela([warning('Ondas', 2)], 3, 12)!.exceeded).toEqual(['ola']);
-    expect(build([warning('Ondas', 2)], 3, 12)!.exceeded).toEqual([]);
+  it('nothing in it speaks of a threshold, a sport or a limit, whatever the figures', () => {
+    for (const [wave, wind] of [[null, 12], [0.4, 30], [3, 50], [null, null]] as const) {
+      const all = sportWarningTexts(buildVela([warning('Vento', 2)], wave, wind)!).join(' ').toLowerCase();
+      for (const word of ['umbral', 'deport', 'federad', 'anexo', 'por encima', 'excepci', 'no hay dato']) {
+        expect(all).not.toContain(word);
+      }
+    }
   });
 
-  it('the exact sailing limits are not exceeded', () => {
-    const n = buildVela([warning('Ondas', 2)], 2.5, 25)!;
-    expect(n.comparison).toBe('below');
+  it('with a wave it says both figures; with none, only the headline', () => {
+    expect(buildVela([warning('Ondas', 2)], 0.4, 30)!.currentText).toBe('Ahora mismo: 0,4 m de ola y 30 kt de viento.');
+    expect(buildVela([warning('Ondas', 2)], null, null)!.currentText).toBeNull();
   });
 
-  it('without a discipline it reads the sailing column, the lower of the two', () => {
+  it('red on a sailing spot: the warning and the figures, nothing about the exception', () => {
+    const n = buildVela([warning('Ondas', 3)], null, 40)!;
+    expect(n.level).toBe(3);
+    expect(n.headline).toBe('Aviso rojo por oleaje');
+    expect(n.currentText).toBe('Ahora mismo: 40 kt de viento.');
+    expect(n.statusText).toBeNull();
+  });
+
+  it('without a discipline there is no threshold either', () => {
     const n = buildSportWarningNotice({
       warnings: [warning('Ondas', 2)], sectorId: 'rias', waveHeightM: 0.4, windKt: 30, now: NOW,
     })!;
-    expect(n.comparison).toBe('above');
-    expect(n.thresholdText).toContain('de vela');
+    expect(n.thresholdText).toBeNull();
+    expect(n.headline).toBe('Aviso naranja por oleaje');
   });
 
-  it('with a missing wave the sailing spot still names its own figures', () => {
-    const n = buildVela([warning('Ondas', 2)], null, 18)!;
-    expect(n.thresholdText).toContain('2,5 m de ola y 25 kt');
-    expect(n.comparison).toBe('unknown');
-  });
-
-  it('red says the same for both: no threshold at all', () => {
-    expect(buildVela([warning('Ondas', 3)], 1, 10)!.thresholdText).toBeNull();
-    expect(build([warning('Ondas', 3)], 1, 10)!.thresholdText).toBeNull();
-  });
-
-  it('the source names the annex and who it is written for', () => {
+  it('a surf beach keeps its threshold and its source', () => {
+    const n = build([warning('Ondas', 2)], 0.4, 30)!;
+    expect(n.comparison).toBe('below');
+    expect(n.thresholdText).toBe('El umbral deportivo de surf son 4 m de ola y 47 kt de viento.');
+    expect(n.sourceText).toBe(SPORT_RULE_SOURCE);
     expect(SPORT_RULE_SOURCE).toContain('anexo 4');
     expect(SPORT_RULE_SOURCE).toContain('deporte federado');
   });
@@ -230,7 +234,7 @@ describe('buildSportWarningNotice — missing data', () => {
   });
 
   it('a surf beach wave is a model value and the figure says so', () => {
-    const base = { warnings: [warning('Ondas', 2)], sectorId: 'rias', now: NOW, waveIsModel: true };
+    const base = { warnings: [warning('Ondas', 2)], sectorId: 'rias', discipline: 'surf' as const, now: NOW, waveIsModel: true };
     expect(buildSportWarningNotice({ ...base, waveHeightM: 1.1, windKt: 12 })!.currentText)
       .toBe('Ahora mismo: ~1,1 m de ola (modelo) y 12 kt de viento.');
     expect(buildSportWarningNotice({ ...base, waveHeightM: 1.1, windKt: null })!.currentText)
@@ -321,19 +325,19 @@ describe('legal guardrail — the notice informs, it never authorises', () => {
 describe('createSimulatedWarning', () => {
   it('feeds each demo case through the real service', () => {
     const below = createSimulatedWarning('below', NOW);
-    const n1 = buildSportWarningNotice({ ...below, sectorId: 'rias', now: NOW });
+    const n1 = buildSportWarningNotice({ ...below, sectorId: 'rias', discipline: 'surf', now: NOW });
     expect(n1!.comparison).toBe('below');
 
     const above = createSimulatedWarning('above', NOW);
-    const n2 = buildSportWarningNotice({ ...above, sectorId: 'rias', now: NOW });
+    const n2 = buildSportWarningNotice({ ...above, sectorId: 'rias', discipline: 'surf', now: NOW });
     expect(n2!.comparison).toBe('above');
 
     const missing = createSimulatedWarning('missing', NOW);
-    const n3 = buildSportWarningNotice({ ...missing, sectorId: 'rias', now: NOW });
+    const n3 = buildSportWarningNotice({ ...missing, sectorId: 'rias', discipline: 'surf', now: NOW });
     expect(n3!.comparison).toBe('unknown');
 
     const red = createSimulatedWarning('red', NOW);
-    const n4 = buildSportWarningNotice({ ...red, sectorId: 'rias', now: NOW });
+    const n4 = buildSportWarningNotice({ ...red, sectorId: 'rias', discipline: 'surf', now: NOW });
     expect(n4!.exceptionApplies).toBe(false);
   });
 });
@@ -344,7 +348,7 @@ describe('binding threshold — which limit actually decides here', () => {
     // Quoting "4 m" as the thing to watch would compare against water that
     // never arrives and hide the number that does matter.
     const n = buildSportWarningNotice({
-      warnings: [warning('Ondas', 2)], sectorId: 'rias',
+      warnings: [warning('Ondas', 2)], sectorId: 'rias', discipline: 'surf',
       waveHeightM: 0.3, windKt: 28, now: NOW,
     })!;
     expect(n.binding).toBe('viento');
@@ -354,7 +358,7 @@ describe('binding threshold — which limit actually decides here', () => {
 
   it('an exposed beach lands on the wave', () => {
     const n = buildSportWarningNotice({
-      warnings: [warning('Ondas', 2)], sectorId: 'rias',
+      warnings: [warning('Ondas', 2)], sectorId: 'rias', discipline: 'surf',
       waveHeightM: 3.6, windKt: 15, now: NOW,
     })!;
     expect(n.binding).toBe('ola');
@@ -362,7 +366,7 @@ describe('binding threshold — which limit actually decides here', () => {
 
   it('still names a binding threshold when both sit below the limits', () => {
     const n = buildSportWarningNotice({
-      warnings: [warning('Ondas', 2)], sectorId: 'rias',
+      warnings: [warning('Ondas', 2)], sectorId: 'rias', discipline: 'surf',
       waveHeightM: 1.0, windKt: 20, now: NOW,
     })!;
     expect(n.comparison).toBe('below');
@@ -371,7 +375,7 @@ describe('binding threshold — which limit actually decides here', () => {
 
   it('names no binding threshold when a value is missing', () => {
     const n = buildSportWarningNotice({
-      warnings: [warning('Ondas', 2)], sectorId: 'rias',
+      warnings: [warning('Ondas', 2)], sectorId: 'rias', discipline: 'surf',
       waveHeightM: null, windKt: 20, now: NOW,
     })!;
     expect(n.binding).toBeNull();
@@ -380,7 +384,7 @@ describe('binding threshold — which limit actually decides here', () => {
 
   it('the binding sentence never turns into permission', () => {
     const n = buildSportWarningNotice({
-      warnings: [warning('Ondas', 2)], sectorId: 'rias',
+      warnings: [warning('Ondas', 2)], sectorId: 'rias', discipline: 'surf',
       waveHeightM: 0.2, windKt: 10, now: NOW,
     })!;
     const all = sportWarningTexts(n).join(' ').toLowerCase();

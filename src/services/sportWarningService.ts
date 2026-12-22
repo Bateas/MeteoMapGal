@@ -4,9 +4,14 @@
  * An orange warning is read on the street as a binary "do not go out". It is
  * not: annex 4 of the Xunta's protocol of weather alerts for sport keeps federated
  * practice outside the general ban while wave and wind stay at or below a limit
- * that each federation set for its own discipline: 4 m and 47 kt for surf, 2.5 m
- * and 25 kt for sailing. That turns the warning into a numeric threshold, and the
- * numbers are already on screen — nobody puts them next to the warning.
+ * that each federation set for its own discipline. On a surf beach that turns the
+ * warning into a numeric threshold (4 m, 47 kt), and the numbers are already on
+ * screen — nobody puts them next to the warning.
+ *
+ * Everywhere else the card states the warning and what is measured, and no threshold.
+ * The sailing column of the annex (2.5 m, 25 kt) is for federated sport, every class
+ * and level is its own world, and people go out regardless: what serves them is the
+ * measured figure, and the call is theirs (decided 22-dic-2026).
  *
  * SCOPE — this module INFORMS, it never AUTHORISES:
  *   - It states the warning, states the published threshold, states the two
@@ -38,10 +43,10 @@ import { isCoastalSector } from '../config/sectors';
 // while BOTH values stay at or below the limits of its discipline. We do not invent them and we
 // do not tune them: if the annex changes, only this table (and the source line) moves.
 //
-// The annex has one column per federation. A beach of surf reads the surf column; every other
-// spot of the map is sailed (dinghy, windsurf, kite, wing), so it reads the sailing column. Until
-// this table existed every spot was compared with the surf figures, which told a sailor in a ría
-// that the limit was 47 kt when the sailing federation's own is 25.
+// The annex has one column per federation. Only the surf column is used, and only on a surf
+// beach. Until 3.0.67 every spot was compared with the surf figures, which told a sailor in a
+// ría that the limit was 47 kt; 3.0.67 gave sailing spots their own column, and 3.0.68 takes the
+// threshold away from them altogether (see the header).
 
 export type SportDiscipline = 'surf' | 'vela';
 
@@ -52,9 +57,8 @@ export interface SportLimits {
   windKt: number;
 }
 
-export const SPORT_LIMITS: Record<SportDiscipline, SportLimits> = {
+export const SPORT_LIMITS: Record<'surf', SportLimits> = {
   surf: { waveM: 4, windKt: 47 },
-  vela: { waveM: 2.5, windKt: 25 },
 };
 
 /** The surf column, kept under its old names for the code that reads surf alone. */
@@ -139,8 +143,9 @@ export interface SportWarningParams {
   waveIsModel?: boolean;
   windKt?: number | null;
   /**
-   * Which column of the annex this spot reads. Left out, it is sailing: the lower of the two,
-   * so a caller that forgets it can only err towards the stricter figure.
+   * 'surf' on a surf beach: the notice carries the surf threshold. Anything else, or left out:
+   * the warning and the measured figures, with no threshold — so a caller that forgets it never
+   * quotes a limit that is not the spot's.
    */
   discipline?: SportDiscipline;
   /** Injectable clock for tests */
@@ -213,7 +218,7 @@ function formatLimitMetres(v: number): string {
 export function buildSportWarningNotice(params: SportWarningParams): SportWarningNotice | null {
   const { warnings, sectorId, now = new Date() } = params;
   const discipline: SportDiscipline = params.discipline ?? 'vela';
-  const limits = SPORT_LIMITS[discipline];
+  const limits = SPORT_LIMITS.surf;
 
   // Marine rule, marine sectors. Inland spots never see this.
   if (!isCoastalSector(sectorId)) return null;
@@ -245,6 +250,31 @@ export function buildSportWarningNotice(params: SportWarningParams): SportWarnin
     sourceText: SPORT_RULE_SOURCE,
   };
 
+  // Not a surf beach: the official warning and what is measured now, nothing else. No threshold,
+  // no «por encima», no source of a threshold, on orange and on red alike.
+  if (discipline !== 'surf') {
+    const w = isUsable(params.waveHeightM) ? params.waveHeightM : null;
+    const k = isUsable(params.windKt) ? params.windKt : null;
+    const waveNow = w === null ? null : (params.waveIsModel ? `~${formatMetres(w)} de ola (modelo)` : `${formatMetres(w)} de ola`);
+    const parts = [waveNow, k === null ? null : `${formatKnots(k)} de viento`].filter((p): p is string => p !== null);
+    return {
+      ...common,
+      sourceText: '',
+      level: level >= 3 ? 3 : 2,
+      exceptionApplies: false,
+      headline: `Aviso ${level >= 3 ? 'rojo' : 'naranja'} por ${label}`,
+      thresholdText: null,
+      currentText: parts.length > 0 ? `Ahora mismo: ${parts.join(' y ')}.` : null,
+      statusText: null,
+      comparison: 'unknown',
+      exceeded: [],
+      binding: null,
+      bindingText: null,
+      waveHeightM: w,
+      windKt: k,
+    };
+  }
+
   // Red: the exception is orange-only. State that and stop — no threshold, no
   // numbers, nothing that could be read as the orange case.
   if (level >= 3) {
@@ -268,7 +298,7 @@ export function buildSportWarningNotice(params: SportWarningParams): SportWarnin
   }
 
   const thresholdText =
-    `El umbral deportivo de ${discipline} son ${formatLimitMetres(limits.waveM)} de ola y ${limits.windKt} kt de viento.`;
+    `El umbral deportivo de surf son ${formatLimitMetres(limits.waveM)} de ola y ${limits.windKt} kt de viento.`;
 
   const wave = isUsable(params.waveHeightM) ? params.waveHeightM : null;
   const wind = isUsable(params.windKt) ? params.windKt : null;

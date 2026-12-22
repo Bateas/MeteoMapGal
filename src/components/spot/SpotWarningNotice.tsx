@@ -39,7 +39,7 @@ interface SpotWarningNoticeProps {
   waveIsModel?: boolean;
   /** Current wind at the spot (kt). Null/undefined = no comparison shown */
   windKt?: number | null;
-  /** Which column of the Xunta annex the spot reads: surf on a surf beach, sailing elsewhere */
+  /** 'surf' on a surf beach: the notice carries the surf threshold. Elsewhere, warning and figures only */
   discipline?: SportDiscipline;
   /** Override the sector warnings from the store (tests, previews) */
   warnings?: MGWarning[];
@@ -148,7 +148,7 @@ export function SpotWarningNotice({
           {notice.currentText && <div className="gf-mono gf-strong">{notice.currentText}</div>}
           {notice.bindingText && <div>{notice.bindingText}</div>}
           {notice.statusText && <div className="gf-strong">{notice.statusText}</div>}
-          <div className="gf-hint">{notice.sourceText}</div>
+          {notice.sourceText && <div className="gf-hint">{notice.sourceText}</div>}
           {notice.link && (
             <a href={notice.link} target="_blank" rel="noopener noreferrer" className="gf-link">
               Aviso oficial de MeteoGalicia

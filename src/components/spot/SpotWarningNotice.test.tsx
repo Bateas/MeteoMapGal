@@ -26,6 +26,7 @@ function renderCase(simCase: Parameters<typeof createSimulatedWarning>[0]) {
       warnings={sim.warnings}
       waveHeightM={sim.waveHeightM}
       windKt={sim.windKt}
+      discipline="surf"
     />,
   );
 }
@@ -95,5 +96,24 @@ describe('SpotWarningNotice — collapsible density', () => {
 
     fireEvent.click(screen.getByRole('button'));
     expect(screen.getByText(/No hay dato de ola/)).toBeInTheDocument();
+  });
+});
+
+describe('SpotWarningNotice — a spot that is not a surf beach', () => {
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/');
+    useWarningsStore.setState({ sectorWarnings: [] });
+  });
+
+  it('shows the warning, the measured wind and the official link, and no threshold', () => {
+    const sim = createSimulatedWarning('above');
+    render(<SpotWarningNotice sectorId="rias" warnings={sim.warnings} waveHeightM={null} windKt={30} />);
+
+    expect(screen.getByText('Aviso naranja por oleaje')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByText('Ahora mismo: 30 kt de viento.')).toBeInTheDocument();
+    expect(screen.getByText(/Aviso oficial de MeteoGalicia/)).toBeInTheDocument();
+    expect(screen.queryByText(/umbral/i)).toBeNull();
+    expect(screen.queryByText(SPORT_RULE_SOURCE)).toBeNull();
   });
 });
