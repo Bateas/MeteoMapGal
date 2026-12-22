@@ -1582,3 +1582,35 @@ DO $$ BEGIN
     GRANT SELECT ON feed_status TO grafana_ro;
   END IF;
 END $$;
+
+-- ── Surf wave log ────────────────────────────────────────
+-- Once an hour, for each surf beach: the wave the map shows there (model height at the spot,
+-- times the spot's factor, times the swell alignment) next to what the open-sea buoy of Cabo
+-- Silleiro measured. Kept to check the per-beach factors over storms and ordinary days alike.
+-- Nothing reads the table and nothing is shown (ingestor/surfWaveLog.ts).
+CREATE TABLE IF NOT EXISTS surf_wave_log (
+  time            TIMESTAMPTZ NOT NULL,   -- the hour of the note
+  spot_id         TEXT        NOT NULL,
+  source          TEXT        NOT NULL,   -- 'uswan' | 'open-meteo'
+  forecast_time   TIMESTAMPTZ NOT NULL,   -- the forecast hour used, the nearest to `time`
+  raw_height_m    REAL        NOT NULL,   -- model height at the spot, before any correction
+  period_s        REAL,
+  wave_dir        REAL,                   -- where the sea comes from, NULL when the model has none
+  coastal_factor  REAL        NOT NULL,   -- the spot's factor that hour
+  alignment       REAL        NOT NULL,   -- swell alignment multiplier
+  beach_height_m  REAL        NOT NULL,   -- what the map shows
+  buoy_time       TIMESTAMPTZ,            -- Cabo Silleiro reading used, NULL when older than 3 h
+  buoy_height_m   REAL,
+  buoy_period_s   REAL,
+  buoy_dir        REAL,
+  PRIMARY KEY (time, spot_id)
+);
+GRANT SELECT, INSERT ON surf_wave_log TO meteomap_app;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grafana_ro') THEN
+    GRANT SELECT ON surf_wave_log TO grafana_ro;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ml_job') THEN
+    GRANT SELECT ON surf_wave_log TO ml_job;
+  END IF;
+END $$;

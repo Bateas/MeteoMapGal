@@ -280,7 +280,15 @@ export interface MarineForecastHour {
   swellPeriod: number | null;
 }
 
-const marineCache = new Map<string, { data: MarineForecastHour[]; fetchedAt: number }>();
+/** Which model the cached hours of a spot came from. */
+export type MarineSource = 'uswan' | 'open-meteo';
+
+const marineCache = new Map<string, { data: MarineForecastHour[]; fetchedAt: number; source: MarineSource }>();
+
+/** The model behind what getMarineForecast last returned for this spot, null before the first answer. */
+export function marineSourceOf(spotId: string): MarineSource | null {
+  return marineCache.get(spotId)?.source ?? null;
+}
 
 async function fetchMarine(lat: number, lon: number): Promise<MarineForecastHour[]> {
   if (isOpenMeteoBreakerOpen()) {
@@ -367,7 +375,7 @@ async function refreshMarine(spotId: string): Promise<MarineForecastHour[]> {
           swellHeight: null, // USWAN doesn't separate swell
           swellPeriod: null,
         }));
-        marineCache.set(spotId, { data, fetchedAt: now });
+        marineCache.set(spotId, { data, fetchedAt: now, source: 'uswan' });
         log.info(`Marine ${spotId}: USWAN primary, ${data.length} hours`);
         return data;
       }
@@ -379,7 +387,7 @@ async function refreshMarine(spotId: string): Promise<MarineForecastHour[]> {
   // Fallback: Open-Meteo Marine (global model)
   try {
     const data = await fetchMarine(coords.lat, coords.lon);
-    marineCache.set(spotId, { data, fetchedAt: now });
+    marineCache.set(spotId, { data, fetchedAt: now, source: 'open-meteo' });
     log.info(`Marine ${spotId}: Open-Meteo fallback, ${data.length} hours`);
     return data;
   } catch (err) {
