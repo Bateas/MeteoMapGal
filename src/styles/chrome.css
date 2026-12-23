@@ -516,3 +516,24 @@ button.gc-pill { cursor: pointer; }
 
 /* An error inside a panel: the words in ink, the colour in the frame */
 .gc-errorline { padding: 8px 10px; border: 1px solid var(--g-danger); border-radius: 3px; font-size: 13px; color: var(--g-ink); }
+
+/* ── Fir garland under the header, 23 Dec to 7 Jan (FestiveGarland) ──
+   Its own row: nothing is covered. It hangs from the rule of the header. */
+.gc-garland { flex-shrink: 0; height: 40px; overflow: hidden; pointer-events: none; position: relative; z-index: 1; margin-top: -4px; margin-bottom: -2px;
+  --gg-n0: #174a2c; --gg-n1: #226b40; --gg-n2: #2f8a55; --gg-n3: #49a86f; --gg-stem: #4a3524; --gg-light: #ffe9b8; }
+:root[data-theme="light"] .gc-garland { --gg-n0: #123f25; --gg-n1: #1d5f38; --gg-n2: #2a7d4b; --gg-n3: #3c9a61; --gg-light: #f2b434; }
+.gc-garland svg { display: block; transform-origin: 0 0; }
+.gc-garland-stem { fill: none; stroke: var(--gg-stem); stroke-width: 2.2; }
+.gc-garland-n0, .gc-garland-n1, .gc-garland-n2, .gc-garland-n3 { stroke-width: 1.3; stroke-linecap: round; }
+.gc-garland-n0 { stroke: var(--gg-n0); } .gc-garland-n1 { stroke: var(--gg-n1); } .gc-garland-n2 { stroke: var(--gg-n2); } .gc-garland-n3 { stroke: var(--gg-n3); }
+.gc-garland-ball--a { fill: #c7362f; } .gc-garland-ball--b { fill: #d9a32b; } .gc-garland-ball--c { fill: #3f7fc0; }
+.gc-garland-ball .gc-garland-shine { fill: #fff; fill-opacity: .75; }
+.gc-garland-bow { fill: #c7362f; } .gc-garland-tail { fill: #a52a25; } .gc-garland-knot { fill: #e0524a; }
+.gc-garland-light { fill: var(--gg-light); transform-box: fill-box; transform-origin: center; }
+.gc-garland-light.is-twinkle { animation: gc-garland-twinkle 240ms var(--g-ease); }
+@keyframes gc-garland-twinkle { 0% { transform: scale(1); } 40% { transform: scale(2.6); fill: #fff; } 100% { transform: scale(1); } }
+@media (max-width: 767px) {
+  .gc-garland { height: 25px; margin-top: -3px; }
+  .gc-garland svg { transform: scale(.62); }
+}
+@media print { .gc-garland { display: none; } }

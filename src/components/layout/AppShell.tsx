@@ -32,6 +32,7 @@ import { PwaInstallBanner } from '../common/PwaInstallBanner';
 import { MoveNotice } from '../common/MoveNotice';
 import { NewVersionBanner } from '../common/NewVersionBanner';
 import { SimulationBanner } from '../common/SimulationBanner';
+import { FestiveGarland } from '../common/FestiveGarland';
 import { useThemeStore } from '../../store/themeStore';
 import { useSectorStore } from '../../store/sectorStore';
 import { useUIStore } from '../../store/uiStore';
@@ -353,6 +354,7 @@ export function AppShell() {
         fieldDrawerOpen={fieldDrawerOpen}
         onToggleFieldDrawer={toggleFieldDrawer}
       />
+      <FestiveGarland />
 
       {/* Deferred hooks — mount after 3s to unblock first paint (LCP) */}
       {deferredReady && <DeferredHooks teleconnectionsRef={teleconnectionsRef} />}
