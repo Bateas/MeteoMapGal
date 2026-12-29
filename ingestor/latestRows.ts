@@ -48,6 +48,13 @@ export async function getLatestReadings(): Promise<StationReading[]> {
   }
 }
 
+/**
+ * The buoys the server scores, alerts and summarises with: the ones of the Rías. The table also
+ * holds the buoys of the north of Galicia (stored for the map), and a query without this list
+ * would hand a spot of the Rías the waves of Estaca de Bares.
+ */
+export const SCORING_BUOY_IDS: number[] = RIAS_BUOY_STATIONS.map((b) => b.id);
+
 /** Buoy coords from shared frontend config */
 export const BUOY_COORDS: Record<number, { lat: number; lon: number }> = Object.fromEntries(
   RIAS_BUOY_STATIONS.map(b => [b.id, { lat: b.lat, lon: b.lon }])
@@ -97,8 +104,9 @@ export async function getLatestBuoys(): Promise<BuoyWind[]> {
         wave_height, wave_period, wave_dir
       FROM buoy_readings
       WHERE time > NOW() - INTERVAL '6 hours'
+        AND station_id = ANY($1::int[])
       ORDER BY station_id, time DESC
-    `);
+    `, [SCORING_BUOY_IDS]);
     return result.rows.map(r => ({
       station_id: r.station_id,
       time: r.time,

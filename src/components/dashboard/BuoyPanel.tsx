@@ -5,7 +5,7 @@
 import { memo, useMemo, useState } from 'react';
 import { WeatherIcon } from '../icons/WeatherIcons';
 import { BuoyCredit } from '../common/BuoyCredit';
-import { buoyProviders, RIAS_BUOY_STATIONS, type BuoyReading } from '../../api/buoyClient';
+import { buoyProviders, ALL_BUOY_STATIONS, type BuoyReading } from '../../api/buoyClient';
 import { useBuoyStore } from '../../store/buoyStore';
 import { useUIStore } from '../../store/uiStore';
 import { msToKnots } from '../../services/windUtils';
@@ -58,7 +58,7 @@ export const BuoyPanel = memo(function BuoyPanel() {
 });
 
 const BuoyRow = memo(function BuoyRow({ reading: b, isSelected, now }: { reading: BuoyReading; isSelected: boolean; now: number }) {
-  const info = useMemo(() => RIAS_BUOY_STATIONS.find((s) => s.id === b.stationId), [b.stationId]);
+  const info = useMemo(() => ALL_BUOY_STATIONS.find((s) => s.id === b.stationId), [b.stationId]);
   const ageMin = ageMinutes(b.timestamp, now);
 
   // What it measures that matters most: the sea, or the wind. A tide gauge is there for the level: it sits in the

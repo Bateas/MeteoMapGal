@@ -62,6 +62,18 @@ const RIAS_BUOY_STATIONS: (BuoyStation & { enabled?: boolean })[] = [
   { id: 1250, name: 'Cortegada (Arousa)', type: 'CETMAR', enabled: false },
   { id: 1255, name: 'Ribeira', type: 'CETMAR', enabled: false },
   { id: 3220, name: 'Vilagarcía (marea)', type: 'REDMAR' },
+  // North of Muros (catalogue of Puertos del Estado read 29-dic-2026): the stations that were
+  // publishing then. Same names as NORTH_BUOY_STATIONS in src/api/buoyClient.ts.
+  { id: 2244, name: 'Estaca de Bares', type: 'REDEXT' },
+  { id: 1239, name: 'Langosteira (boya)', type: 'REDCOS' },
+  { id: 3214, name: 'Langosteira (marea)', type: 'REDMAR' },
+  { id: 3219, name: 'A Coruña (marea)', type: 'REDMAR' },
+  { id: 3215, name: 'Ferrol 1 (marea)', type: 'REDMAR' },
+  { id: 3212, name: 'Ferrol 4 (marea)', type: 'REDMAR' },
+  { id: 3217, name: 'Ferrol 2 (marea)', type: 'REDMAR' },
+  { id: 3210, name: 'San Cibrao (marea)', type: 'REDMAR' },
+  { id: 4241, name: 'Ferrol, Curuxeiras', type: 'REMPOR' },
+  { id: 4242, name: 'Ferrol, Casa del Mar', type: 'REMPOR' },
 ];
 
 // Per-type expected "stale-after" thresholds in minutes. Calibrated from
@@ -71,6 +83,7 @@ const RIAS_BUOY_STATIONS: (BuoyStation & { enabled?: boolean })[] = [
 const STALE_AFTER_MIN: Record<string, number> = {
   CETMAR: 90,        // PORTUS coastal moored — 30-60min cadence + slack
   REDEXT: 90,        // Oceanic moored — 30min cadence + slack
+  REDCOS: 180,       // Coastal moored — hourly, and seen 75 min old on a normal night (29-dic)
   REDMAR: 60,        // Tide gauges with met — 10-15min cadence + slack
   REMPOR: 60,        // Port stations — 15min cadence + slack
   OBSCOSTEIRO: 30,   // Xunta API — 10min cadence + slack

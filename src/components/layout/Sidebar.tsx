@@ -3,8 +3,9 @@ import { ErrorBanner } from '../common/ErrorBanner';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SkeletonLoader } from '../common/SkeletonLoader';
 import { useSectorStore } from '../../store/sectorStore';
-import { isBetaSector, isCoastalSector } from '../../config/sectors';
+import { isBetaSector } from '../../config/sectors';
 import { BetaZoneNotice } from '../common/BetaZoneNotice';
+import { sectorHasBuoys } from '../../api/buoyClient';
 import { useUIStore } from '../../store/uiStore';
 import { useWeatherSelectionStore } from '../../store/weatherSelectionStore';
 import { useBuoyStore } from '../../store/buoyStore';
@@ -35,7 +36,6 @@ type Tab = SidebarTab;
 export function Sidebar() {
   const [activeTab, setActiveTab] = useState<Tab>('spots');
   const activeSectorId = useSectorStore((s) => s.activeSector.id);
-  const isCoastal = isCoastalSector(activeSectorId);
   const simpleMode = useUIStore((s) => s.simpleMode);
   const isMobile = useUIStore((s) => s.isMobile);
 
@@ -172,7 +172,7 @@ export function Sidebar() {
           )}
           {activeTab === 'stations' && (
             <>
-              {isCoastal && (
+              {sectorHasBuoys(activeSectorId) && (
                 <ErrorBoundary section="Boyas Marinas">
                   <BuoyPanel />
                 </ErrorBoundary>

@@ -18,9 +18,10 @@ vi.mock('./poemClient.js', () => {
   const META: Record<string, [string, [number, number, string][]]> = {
     REDMAR: ['mareas.redmar_mir_tr', [[27, 1000, 'nivel'], [1, 100, 'vv_md'], [2, 1, 'dv_md'], [3, 100, 'vv_mx']]],
     REDEXT: ['boyas.redext_tr', [[13, 100, 'hm0'], [34, 100, 'tp'], [50, 100, 'ts1'], [1, 100, 'vv_md'], [2, 1, 'dv_md']]],
+    REDCOS: ['boyas.redcosm_tr', [[13, 100, 'hm0'], [34, 100, 'tp'], [1, 100, 'vv_md'], [2, 1, 'dv_md']]],
     REMPOR: ['meteoro.rempor_tr', [[1, 100, 'vv_md'], [2, 1, 'dv_md'], [3, 100, 'vv_mx'], [4, 10, 'ta']]],
   };
-  const typeOf = (id: number) => (id === 2248 ? 'REDEXT' : id >= 4000 ? 'REMPOR' : 'REDMAR');
+  const typeOf = (id: number) => (id === 2248 || id === 2244 ? 'REDEXT' : id === 1239 ? 'REDCOS' : id >= 4000 ? 'REMPOR' : 'REDMAR');
   return {
     PoemHttpError,
     poemToken: () => 'header.payload.signature',
@@ -71,11 +72,14 @@ afterEach(() => {
 });
 
 describe('Puertos del Estado through POEM', () => {
-  it('reads the 7 stations through POEM and never asks PORTUSSRV', async () => {
+  it('reads the 17 stations through POEM and never asks PORTUSSRV', async () => {
     const rows = await fetchBuoyObservations();
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(rows.map((r) => r.stationId).sort()).toEqual([2248, 3220, 3221, 3223, 4271, 4272, 4273]);
+    // The seven of the Rías and the ten of the north of Galicia (29-dic-2026).
+    expect(rows.map((r) => r.stationId).sort((a, b) => a - b)).toEqual(
+      [1239, 2244, 2248, 3210, 3212, 3214, 3215, 3217, 3219, 3220, 3221, 3223, 4241, 4242, 4271, 4272, 4273]);
+    expect(rows.find((r) => r.stationId === 1239)).toMatchObject({ waveHeight: 1.5, wavePeriod: 11, windSpeed: 8.2 });
     expect(rows.every((r) => r.source === 'portus')).toBe(true);
     const vigo = rows.find((r) => r.stationId === 3221)!;
     expect(vigo).toMatchObject({ seaLevel: 2.602, windSpeed: 8.2, windDir: 30, windGust: 11 });
@@ -86,7 +90,7 @@ describe('Puertos del Estado through POEM', () => {
 
     // Metadata once: a request per station (POEM's default Limit is 10 rows) and one for all the units.
     const meta = h.calls.filter((c) => c.path === '/doris/doris/estacion_param');
-    expect(meta).toHaveLength(7);
+    expect(meta).toHaveLength(17);
     expect(meta.every((c) => c.params.Limit === '500')).toBe(true);
     expect(h.calls.filter((c) => c.path === '/doris/doris/param')).toHaveLength(1);
 
@@ -100,7 +104,7 @@ describe('Puertos del Estado through POEM', () => {
   it('the metadata is not asked again on the next cycle', async () => {
     await fetchBuoyObservations();
     expect(h.calls.filter((c) => c.path.startsWith('/doris/doris/'))).toHaveLength(0);
-    expect(h.calls).toHaveLength(7);
+    expect(h.calls).toHaveLength(17);
   });
 
   it('a rejected token stops the cycle at the first request and is logged as an error', async () => {

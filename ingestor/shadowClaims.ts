@@ -129,8 +129,9 @@ async function loadBuoys(): Promise<BuoyReading[]> {
       water_temp, air_temp, humidity, wave_height, wave_period, wave_dir
     FROM buoy_readings
     WHERE time > NOW() - INTERVAL '6 hours'
+      AND station_id = ANY($1::int[])
     ORDER BY station_id, time DESC
-  `);
+  `, [RIAS_BUOY_STATIONS.map((s) => s.id)]);
   return rows.map((r) => {
     const meta = RIAS_BUOY_STATIONS.find((s) => s.id === r.station_id);
     const wind: BuoyWind = {

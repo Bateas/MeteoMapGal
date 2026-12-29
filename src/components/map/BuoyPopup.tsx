@@ -6,7 +6,7 @@ import { memo, useCallback, useId, useMemo } from 'react';
 import { Ficha, FichaGroup, Note, dec } from './Ficha';
 import { Cell } from '../spot/Cell';
 import type { BuoyReading } from '../../api/buoyClient';
-import { RIAS_BUOY_STATIONS } from '../../api/buoyClient';
+import { ALL_BUOY_STATIONS } from '../../api/buoyClient';
 import { useBuoyStore } from '../../store/buoyStore';
 import { useUIStore } from '../../store/uiStore';
 import { useWeatherSelectionStore } from '../../store/weatherSelectionStore';
@@ -32,7 +32,7 @@ interface BuoyPopupProps {
 }
 
 function getBuoyInfo(stationId: number) {
-  return RIAS_BUOY_STATIONS.find((s) => s.id === stationId) ?? null;
+  return ALL_BUOY_STATIONS.find((s) => s.id === stationId) ?? null;
 }
 
 /** «NW 315°»; in simple mode only the word: the degrees change nothing a person does. */

@@ -12,11 +12,10 @@
  * Error recovery: on failure, retries after 5 min instead of waiting 30 min.
  */
 import { useCallback, useEffect, useRef } from 'react';
-import { fetchStoredBuoys, fetchSilentBuoys } from '../api/buoyClient';
+import { fetchStoredBuoys, fetchSilentBuoys, buoyStationsForSector, sectorHasBuoys } from '../api/buoyClient';
 import { fetchAllObsReadings } from '../api/observatorioCosteiro';
 import { useBuoyStore } from '../store/buoyStore';
 import { useSectorStore } from '../store/sectorStore';
-import { isCoastalSector } from '../config/sectors';
 import { useVisibilityPolling } from './useVisibilityPolling';
 
 const REFRESH_INTERVAL = 10 * 60_000; // 10 min (Observatorio Costeiro cadence)
@@ -31,7 +30,12 @@ export function useBuoyData() {
   const setError = useBuoyStore((s) => s.setError);
   const errorRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const isCoastal = isCoastalSector(sectorId);
+  // Named `isCoastal` since the buoys were all of the Rías; today it means «this zone has buoys».
+  const isCoastal = sectorHasBuoys(sectorId);
+  /** The zone asked for, read inside the callback (which is not rebuilt on a sector change). */
+  const sectorIdRef = useRef(sectorId);
+  // Declared before every effect that fetches, so they read the zone just chosen.
+  useEffect(() => { sectorIdRef.current = sectorId; }, [sectorId]);
   /** Read inside the callback, which must not be rebuilt on a sector change. */
   const isCoastalRef = useRef(isCoastal);
 
@@ -47,13 +51,16 @@ export function useBuoyData() {
       // the result: one request, and nothing from the visitor's browser to
       // the providers.
       try {
-        const stored = await fetchStoredBuoys();
+        const askedFor = sectorIdRef.current;
+        const stations = buoyStationsForSector(askedFor);
+        const stored = await fetchStoredBuoys(stations);
+        if (sectorIdRef.current !== askedFor) return; // the zone changed while it answered
         if (stored.length > 0) {
           setBuoys(stored);
           setError(null);
           // The buoys of the list missing from the batch: grey on the map with «sin dato desde».
-          fetchSilentBuoys(stored.map((b) => b.stationId))
-            .then((silent) => useBuoyStore.getState().setSilentBuoys(silent))
+          fetchSilentBuoys(stored.map((b) => b.stationId), Date.now(), stations)
+            .then((silent) => { if (sectorIdRef.current === askedFor) useBuoyStore.getState().setSilentBuoys(silent); })
             .catch(() => {});
           console.debug(`[useBuoyData] ${stored.length} buoys from our own API`);
           return;
@@ -80,7 +87,8 @@ export function useBuoyData() {
       if (obsData.length === 0) {
         throw new Error('Sin datos de boyas (Observatorio Costeiro falló)');
       }
-      setBuoys(obsData);
+      const wanted = new Set(buoyStationsForSector(sectorIdRef.current).map((s) => s.id));
+      setBuoys(obsData.filter((b) => wanted.has(b.stationId)));
       setError(null);
     } catch (err) {
       const msg = (err as Error).message;
@@ -111,6 +119,19 @@ export function useBuoyData() {
       setBuoys([]);
     }
   }, [isCoastal, setBuoys]);
+
+  // From one zone with buoys to another (the Rías to all Galicia): the poll does not restart, so
+  // the buoys of the zone just left would stay on the map until the next one. Drop them and ask now.
+  const prevSectorRef = useRef(sectorId);
+  useEffect(() => {
+    if (prevSectorRef.current === sectorId) return;
+    const hadBuoys = sectorHasBuoys(prevSectorRef.current);
+    prevSectorRef.current = sectorId;
+    if (!hadBuoys || !isCoastal) return; // the poll starting, or the effect above, already covers it
+    setBuoys([]);
+    useBuoyStore.getState().setSilentBuoys([]);
+    void fetchBuoys();
+  }, [sectorId, isCoastal, setBuoys, fetchBuoys]);
 
   // Leaving the page must take the pending retry with it.
   useEffect(() => () => {

@@ -7,6 +7,7 @@
  */
 
 import { fetchWithRetry } from './fetchWithRetry';
+import { WHOLE_SECTOR_ID } from '../config/sectors';
 import { trustedBuoyWindDir } from '../services/buoyUtils';
 
 // ── Types ──────────────────────────────────────────────
@@ -85,18 +86,59 @@ export const RIAS_BUOY_STATIONS: {
   { id: 15009, name: 'Muros',             lat: 42.7195, lon: -9.0153, type: 'OBSCOSTEIRO', providers: ['xunta'] },
 ];
 
+/**
+ * Puertos del Estado stations north of Muros: the ones that were publishing when their catalogue
+ * was read (29-dic-2026). Coordinates as the catalogue gives them. `sectors` names the zones that
+ * show each one: a deep-water buoy lies outside any circle, so it is said, not measured.
+ * Kept apart from RIAS_BUOY_STATIONS on purpose: everything that scores a spot, raises an alert or
+ * writes the daily summary reads that list, and must not hear a buoy 150 km away.
+ */
+export const NORTH_BUOY_STATIONS: ((typeof RIAS_BUOY_STATIONS)[number] & { sectors: readonly string[] })[] = [
+  // ── Golfo Ártabro ──
+  { id: 1239, name: 'Langosteira (boya)',   lat: 43.3479, lon: -8.5625, type: 'REDCOS', providers: ['pde'], sectors: ['artabro'] },
+  { id: 3214, name: 'Langosteira (marea)',  lat: 43.3447, lon: -8.5278, type: 'REDMAR', providers: ['pde'], sectors: ['artabro'] },
+  { id: 3219, name: 'A Coruña (marea)',     lat: 43.3573, lon: -8.3894, type: 'REDMAR', providers: ['pde'], sectors: ['artabro'] },
+  { id: 3215, name: 'Ferrol 1 (marea)',     lat: 43.4629, lon: -8.3258, type: 'REDMAR', providers: ['pde'], sectors: ['artabro'] },
+  { id: 3212, name: 'Ferrol 4 (marea)',     lat: 43.4662, lon: -8.3191, type: 'REDMAR', providers: ['pde'], sectors: ['artabro'] },
+  { id: 3217, name: 'Ferrol 2 (marea)',     lat: 43.4762, lon: -8.2485, type: 'REDMAR', providers: ['pde'], sectors: ['artabro'] },
+  { id: 4241, name: 'Ferrol, Curuxeiras',   lat: 43.4759, lon: -8.2443, type: 'REMPOR', providers: ['pde'], sectors: ['artabro'] },
+  { id: 4242, name: 'Ferrol, Casa del Mar', lat: 43.4830, lon: -8.2473, type: 'REMPOR', providers: ['pde'], sectors: ['artabro'] },
+  // ── A Mariña ──
+  { id: 2244, name: 'Estaca de Bares',      lat: 44.12,   lon: -7.68,   type: 'REDEXT', providers: ['pde'], sectors: ['marina'] },
+  { id: 3210, name: 'San Cibrao (marea)',   lat: 43.7090, lon: -7.4609, type: 'REDMAR', providers: ['pde'], sectors: ['marina'] },
+];
+
+/** Every buoy and gauge the page knows, the Rías first. For looking one up; not a list to score with. */
+export const ALL_BUOY_STATIONS: (typeof RIAS_BUOY_STATIONS) = [...RIAS_BUOY_STATIONS, ...NORTH_BUOY_STATIONS];
+
+/**
+ * The buoys a zone shows: the Rías its own, all Galicia every one, a zone of the north the ones that
+ * name it, and any other zone none. The one place that decides it.
+ */
+export function buoyStationsForSector(sectorId: string | null | undefined): (typeof RIAS_BUOY_STATIONS) {
+  if (sectorId === 'rias') return RIAS_BUOY_STATIONS;
+  if (sectorId === WHOLE_SECTOR_ID) return ALL_BUOY_STATIONS;
+  if (sectorId == null) return [];
+  return NORTH_BUOY_STATIONS.filter((s) => s.sectors.includes(sectorId));
+}
+
+/** True when the zone has buoys to show. */
+export function sectorHasBuoys(sectorId: string | null | undefined): boolean {
+  return buoyStationsForSector(sectorId).length > 0;
+}
+
 /** The providers behind these buoys, Puertos del Estado first; unknown ids add nothing. */
 export function buoyProviders(stationIds: Iterable<number>): BuoyProvider[] {
   const found = new Set<BuoyProvider>();
   for (const id of stationIds) {
-    for (const p of RIAS_BUOY_STATIONS.find((s) => s.id === id)?.providers ?? []) found.add(p);
+    for (const p of ALL_BUOY_STATIONS.find((s) => s.id === id)?.providers ?? []) found.add(p);
   }
   return (['pde', 'xunta'] as const).filter((p) => found.has(p));
 }
 
 /** Pre-built coordinates lookup for all buoy stations (shared across components) */
 export const BUOY_COORDS_MAP = new Map(
-  RIAS_BUOY_STATIONS.map((s) => [s.id, { lat: s.lat, lon: s.lon }]),
+  ALL_BUOY_STATIONS.map((s) => [s.id, { lat: s.lat, lon: s.lon }]),
 );
 
 /**
@@ -180,7 +222,9 @@ export function storedRowToReading(row: StoredBuoyRow): BuoyReading {
  * tab asking them for all eleven stations, from the same address the
  * round-the-clock collection goes out by.
  */
-export async function fetchStoredBuoys(): Promise<BuoyReading[]> {
+export async function fetchStoredBuoys(
+  stations: readonly { id: number }[] = RIAS_BUOY_STATIONS,
+): Promise<BuoyReading[]> {
   const response = await fetchWithRetry('/api/v1/buoys/latest', {
     label: 'Buoys (own API)',
     timeout: 10_000,
@@ -188,7 +232,10 @@ export async function fetchStoredBuoys(): Promise<BuoyReading[]> {
   });
   if (!response.ok) throw new Error(`Buoys API error: ${response.status}`);
   const data = (await response.json()) as { readings?: StoredBuoyRow[] };
-  return (data.readings ?? []).map(storedRowToReading);
+  // Our API answers with every buoy it stores. Only the ones asked for are returned: the Rías by
+  // default, so nothing that scores with buoys hears one of another zone without asking for it.
+  const wanted = new Set(stations.map((s) => s.id));
+  return (data.readings ?? []).map(storedRowToReading).filter((b) => wanted.has(b.stationId));
 }
 
 /**
@@ -203,11 +250,15 @@ const SILENT_TTL_MS = 30 * 60_000;
 const silentCache = new Map<number, { at: number; reading: BuoyReading | null }>();
 export function __clearSilentBuoyCacheForTests(): void { silentCache.clear(); }
 
-export async function fetchSilentBuoys(present: Iterable<number>, now = Date.now()): Promise<BuoyReading[]> {
+export async function fetchSilentBuoys(
+  present: Iterable<number>,
+  now = Date.now(),
+  stations: readonly { id: number; name: string; enabled?: boolean }[] = RIAS_BUOY_STATIONS,
+): Promise<BuoyReading[]> {
   const have = new Set(present);
   const out: BuoyReading[] = [];
   for (const id of have) silentCache.delete(id);
-  for (const s of RIAS_BUOY_STATIONS) {
+  for (const s of stations) {
     if (s.enabled === false || have.has(s.id)) continue;
     const hit = silentCache.get(s.id);
     if (hit && now - hit.at < SILENT_TTL_MS) {

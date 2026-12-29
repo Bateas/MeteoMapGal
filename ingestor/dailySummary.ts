@@ -18,6 +18,7 @@
  */
 
 import { getPool } from './db.js';
+import { SCORING_BUOY_IDS } from './latestRows.js';
 import { log } from './logger.js';
 import { noteSent, type PastSend } from './alertDispatcher.js';
 import { escapeTelegramMarkdown } from './telegramText.js';
@@ -355,7 +356,8 @@ async function querySectorSummary(
     }
 
     // Marine obs ONLY for coastal sectors. Embalse is an inland reservoir with
-    // no buoys — never attach waves/water temp (was a bug). All buoys are Rías.
+    // no buoys — never attach waves/water temp (was a bug). Only the buoys of the Rías: the
+    // table also stores the ones of the north of Galicia.
     let maxWave = 0, maxWaveStation = '', waterTemp: number | null = null;
     if (sector.coastal) {
       const buoyRes = await db.query<{
@@ -365,8 +367,9 @@ async function querySectorSummary(
         FROM buoy_readings
         WHERE time > NOW() - INTERVAL '2 hours'
           AND (wave_height IS NOT NULL OR water_temp IS NOT NULL)
+          AND station_id = ANY($1::int[])
         ORDER BY station_id, time DESC
-      `);
+      `, [SCORING_BUOY_IDS]);
       for (const b of buoyRes.rows) {
         if (b.wave_height != null && b.wave_height > maxWave) {
           maxWave = b.wave_height;

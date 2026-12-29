@@ -13,8 +13,7 @@ import {
   fetchBuoyReadings,
   type HistoryStation,
 } from '../../api/historyClient';
-import { RIAS_BUOY_STATIONS } from '../../api/buoyClient';
-import { isCoastalSector } from '../../config/sectors';
+import { ALL_BUOY_STATIONS, buoyStationsForSector } from '../../api/buoyClient';
 import { HistoryChart } from '../charts/HistoryChart';
 import {
   availableMetrics, BUOY_METRICS, GAUGE_METRICS, historySentence, parseDbTime, rangeWords, seriesOf, STATION_METRICS,
@@ -48,7 +47,7 @@ interface Option {
 
 const isBuoyId = (id: string) => id.startsWith('buoy_');
 const buoyNumber = (id: string) => parseInt(id.replace('buoy_', ''), 10);
-const isGauge = (id: string) => MINUTE_BUOY_TYPES.has(RIAS_BUOY_STATIONS.find((b) => b.id === buoyNumber(id))?.type ?? '');
+const isGauge = (id: string) => MINUTE_BUOY_TYPES.has(ALL_BUOY_STATIONS.find((b) => b.id === buoyNumber(id))?.type ?? '');
 
 const dateOf = (t: number) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 const timeOf = (t: number) => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -63,7 +62,8 @@ export const HistoryDashboard = memo(function HistoryDashboard() {
   const selectBuoy = useBuoyStore((s) => s.selectBuoy);
   const liveStations = useWeatherStore((s) => s.stations);
   const sectorId = useSectorStore((s) => s.activeSector.id);
-  const coastal = isCoastalSector(sectorId);
+  // The buoys this zone offers: our service lists every buoy it stores, of every zone.
+  const zoneBuoyIds = useMemo(() => new Set(buoyStationsForSector(sectorId).map((s) => s.id)), [sectorId]);
 
   const [dbStations, setDbStations] = useState<HistoryStation[]>([]);
   const [buoys, setBuoys] = useState<HistoryStation[]>([]);
@@ -121,12 +121,13 @@ export const HistoryDashboard = memo(function HistoryDashboard() {
   }, [dbStations, liveStations]);
 
   const buoyOptions = useMemo<Option[]>(() => (
-    coastal
+    zoneBuoyIds.size > 0
       ? buoys
+          .filter((b) => zoneBuoyIds.has(buoyNumber(b.station_id)))
           .map((b) => ({ id: b.station_id, name: buoyNames.get(b.station_id) ?? b.station_id }))
           .sort((a, b) => a.name.localeCompare(b.name, 'es'))
       : []
-  ), [buoys, buoyNames, coastal]);
+  ), [buoys, buoyNames, zoneBuoyIds]);
 
   const nameOf = (id: string) => (
     stationOptions.find((o) => o.id === id)?.name

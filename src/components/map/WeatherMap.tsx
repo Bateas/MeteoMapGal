@@ -63,6 +63,7 @@ import { WebcamPopup } from './WebcamPopup';
 import { useWebcamStore } from '../../store/webcamStore';
 import { getWebcamsForSector } from '../../config/webcams';
 import { isCoastalSector } from '../../config/sectors';
+import { sectorHasBuoys } from '../../api/buoyClient';
 import { PwaInstallBanner } from '../common/PwaInstallBanner';
 import { MoveNotice } from '../common/MoveNotice';
 import { NewVersionBanner } from '../common/NewVersionBanner';
@@ -166,6 +167,8 @@ export function WeatherMap() {
   const sectorId = useSectorStore((s) => s.activeSector.id);
   // Not the raw `coastal` flag: a coastal zone in beta has no marine layer of its own yet.
   const isCoastal = isCoastalSector(sectorId);
+  // Its own question: a zone of the north in beta shows its buoys and no other sea layer.
+  const hasBuoys = sectorHasBuoys(sectorId);
   const sectorInitialView = useSectorStore((s) => s.activeSector.initialView);
   const styleChoice = useMapStyleStore((s) => s.activeStyleId);
   const theme = useThemeStore((s) => s.theme);
@@ -498,14 +501,14 @@ export function WeatherMap() {
             exact same order the three layers had here before. */}
         <ReadingsLayers
           simpleMode={simpleMode}
-          buoys={isCoastal ? liveBuoys : undefined}
+          buoys={hasBuoys ? liveBuoys : undefined}
           zoomLevel={zoomLevel}
           selectedStationId={selectedStationId}
           onSelectStation={selectStation}
         />
 
-        {/* Marine buoy markers — GPU circle+symbol layer (coastal sectors only) */}
-        {isCoastal && (
+        {/* Marine buoy markers — GPU circle+symbol layer (zones with buoys only) */}
+        {hasBuoys && (
           <BuoySymbolLayer
             buoys={buoys}
             selectedBuoyId={selectedBuoyId}
@@ -561,7 +564,7 @@ export function WeatherMap() {
         <SelectedStationPopup selectedStationId={selectedStationId} />
 
         {/* Selected buoy popup — coastal sectors only */}
-        {isCoastal && selectedBuoy && (
+        {hasBuoys && selectedBuoy && (
           <BuoyPopup key={selectedBuoy.stationId} reading={selectedBuoy} />
         )}
 

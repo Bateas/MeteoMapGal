@@ -24,7 +24,7 @@ import {
   type WindEpisode,
 } from './windSafetyLogic.js';
 import { dispatchLightningPush, dispatchWindPush, logPushStartup } from './pushDispatcher.js';
-import { getLatestReadings, getLatestBuoys, singleSourceHistory, BUOY_COORDS, BUOY_NAMES } from './latestRows.js';
+import { getLatestReadings, getLatestBuoys, singleSourceHistory, BUOY_COORDS, BUOY_NAMES, SCORING_BUOY_IDS } from './latestRows.js';
 import {
   assessSpotLightningRisk,
   formatRiskLine,
@@ -570,8 +570,9 @@ export async function reopenWindEpisodesFromHistory(sends: PastSend[], nowMs = D
       db.query<{ station_id: number; time: Date; wind_speed: number | null; wind_dir: number | null; wind_gust: number }>(`
         SELECT station_id, time, wind_speed, wind_dir, wind_gust
           FROM buoy_readings
-         WHERE time > NOW() - ($1::int * INTERVAL '1 minute') AND wind_gust IS NOT NULL`,
-        [minutes]),
+         WHERE time > NOW() - ($1::int * INTERVAL '1 minute') AND wind_gust IS NOT NULL
+           AND station_id = ANY($2::int[])`,
+        [minutes, SCORING_BUOY_IDS]),
     ]);
     const buoys: BuoyWind[] = bu.rows.map((r) => ({
       station_id: r.station_id, time: r.time, wind_speed: r.wind_speed ?? 0, wind_dir: r.wind_dir, wind_gust: r.wind_gust,
