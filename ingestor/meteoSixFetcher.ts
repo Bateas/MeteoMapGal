@@ -52,6 +52,8 @@ interface MeteoSIXFeature {
 interface MeteoSIXResponse {
   type: 'FeatureCollection';
   features: MeteoSIXFeature[];
+  /** A refused request comes as a 200 with this and no features. */
+  exception?: { code?: string; message?: string };
 }
 
 // ── WRF atmospheric variables ──
@@ -231,13 +233,20 @@ export function isMeteoSixConfigured(): boolean {
 
 // ── USWAN nearshore wave forecast ──
 
-const MARINE_VARIABLES = 'significative_wave_height,mean_wave_direction,relative_peak_period';
+/**
+ * Height only. The model has no `mean_wave_direction` (code 315), and one variable it does not have voids
+ * the whole request: asking for it left this forecast empty from the day it was added.
+ */
+const MARINE_VARIABLES = 'significative_wave_height';
+/** The model runs once a day. */
+const USWAN_TTL_MS = 3 * 60 * 60_000;
+/** After a failed read the last hours are still good for a while. */
+const USWAN_KEEP_MS = 12 * 60 * 60_000;
 
 export interface UswanHour {
   time: Date;
+  /** Total significant wave height (m) at the point asked. */
   waveHeight: number | null;
-  wavePeriod: number | null;
-  waveDirection: number | null;
 }
 
 function buildMarineUrl(lon: number, lat: number): string {
@@ -250,47 +259,41 @@ function buildMarineUrl(lon: number, lat: number): string {
 const marineWrfCache = new Map<string, { data: UswanHour[]; fetchedAt: number }>();
 
 /**
- * Fetch USWAN nearshore wave forecast for a spot.
- * Better resolution than Open-Meteo Marine for Galician coast.
+ * USWAN nearshore wave height at a point in the water. Empty when the model gives nothing there; a refusal
+ * is always logged, because it arrives as a 200.
  */
 export async function getUswanForecast(spotId: string, lat: number, lon: number): Promise<UswanHour[]> {
   if (!METEOSIX_KEY) return [];
 
   const now = Date.now();
   const cached = marineWrfCache.get(spotId);
-  if (cached && (now - cached.fetchedAt) < CACHE_TTL_MS) return cached.data;
+  if (cached && (now - cached.fetchedAt) < USWAN_TTL_MS) return cached.data;
 
   try {
-    const url = buildMarineUrl(lon, lat);
-    const res = await fetch(url, { headers: { 'User-Agent': SERVER_USER_AGENT }, signal: AbortSignal.timeout(15_000) });
-    if (!res.ok) throw new Error(`USWAN ${res.status}`);
-
-    const data: MeteoSIXResponse = await res.json();
-    if (!data.features?.length) return [];
-
-    const timeMap = parseFeatureToTimeMap(data.features[0]);
-    const result: UswanHour[] = [];
-
-    for (const timeStr of [...timeMap.keys()].sort()) {
-      const rec = timeMap.get(timeStr)!;
-      const time = new Date(fixTimeOffset(timeStr));
-      if (isNaN(time.getTime())) continue;
-
-      result.push({
-        time,
-        waveHeight: parseNum(rec['significative_wave_height']),
-        wavePeriod: parseNum(rec['relative_peak_period']),
-        waveDirection: parseNum(rec['mean_wave_direction']),
-      });
-    }
-
-    if (result.length > 0) {
-      marineWrfCache.set(spotId, { data: result, fetchedAt: now });
-      log.info(`USWAN ${spotId}: ${result.length} hours fetched`);
-    }
+    const res = await fetch(buildMarineUrl(lon, lat), { headers: { 'User-Agent': SERVER_USER_AGENT }, signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const result = parseUswanHours(await res.json());
+    marineWrfCache.set(spotId, { data: result, fetchedAt: now });
+    log.info(`USWAN ${spotId}: ${result.length} hours fetched`);
     return result;
   } catch (err) {
     log.warn(`USWAN ${spotId} failed: ${(err as Error).message}`);
-    return cached?.data ?? [];
+    return cached && (now - cached.fetchedAt) < USWAN_KEEP_MS ? cached.data : [];
   }
+}
+
+/** The hours of an answer, or an error that says why there are none. */
+export function parseUswanHours(data: MeteoSIXResponse): UswanHour[] {
+  if (!data.features?.length) {
+    throw new Error(data.exception ? `refused, code ${data.exception.code}: ${data.exception.message}` : 'no features in the answer');
+  }
+  const timeMap = parseFeatureToTimeMap(data.features[0]);
+  const result: UswanHour[] = [];
+  for (const timeStr of [...timeMap.keys()].sort()) {
+    const time = new Date(fixTimeOffset(timeStr));
+    if (isNaN(time.getTime())) continue;
+    result.push({ time, waveHeight: parseNum(timeMap.get(timeStr)![MARINE_VARIABLES]) });
+  }
+  if (!result.some((h) => h.waveHeight != null)) throw new Error('no wave height in the answer');
+  return result;
 }

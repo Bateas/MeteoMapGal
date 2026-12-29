@@ -7,7 +7,7 @@
  */
 
 import { log } from './logger.js';
-import { getWrfForecast, getUswanForecast, isMeteoSixConfigured } from './meteoSixFetcher.js';
+import { getWrfForecast, isMeteoSixConfigured } from './meteoSixFetcher.js';
 import {
   isOpen as isOpenMeteoBreakerOpen,
   reportRateLimit as reportOpenMeteoRateLimit,
@@ -265,15 +265,15 @@ export async function getAllForecasts(): Promise<Map<string, HourlyForecast[]>> 
 const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine';
 
 /**
- * Surf spot coordinates for marine forecast: a point in the water off each beach, where the nearshore
- * wave model has data (at the sand itself it has none). Every surf spot of the config needs one, or the
- * server answers it with no hours: forecastFetcher.surfCoords.test.ts names the one that is missing.
+ * Surf spot coordinates for the marine forecast the map shows. Every surf spot of the config needs one, or
+ * the server answers it with no hours: forecastFetcher.surfCoords.test.ts names the one that is missing.
+ * The nearshore model is asked at other points, in the water: NEARSHORE_POINTS in surfWaveLogLogic.ts.
  */
 export const SURF_COORDS = [
   { id: 'surf-patos',     lat: 42.1548, lon: -8.8243 },
   { id: 'surf-lanzada',   lat: 42.448,  lon: -8.876 },
   { id: 'surf-corrubedo', lat: 42.556,  lon: -9.033 },
-  { id: 'surf-montalvo',  lat: 42.394,  lon: -8.853 }, // 400 m off the beach, checked to have data
+  { id: 'surf-montalvo',  lat: 42.394,  lon: -8.853 },
 ] as const;
 
 export interface MarineForecastHour {
@@ -339,17 +339,17 @@ async function fetchMarine(lat: number, lon: number): Promise<MarineForecastHour
 }
 
 /**
- * Get marine forecast for a surf spot.
- * Tries USWAN (MeteoSIX) first → better nearshore resolution for Galicia.
- * Falls back to Open-Meteo Marine (global model, less accurate).
- * Uses 30min cache.
+ * Get marine forecast for a surf spot: Open-Meteo Marine (global model), kept for a while.
+ *
+ * The nearshore model (USWAN) was meant to go first and never did: its request was refused in silence from
+ * the first day, so every beach factor was set over THIS sea. Putting it first now would take the shelter off
+ * twice. Both are noted every hour (surfWaveLog.ts); the change waits for that comparison.
  */
 export async function getMarineForecast(spotId: string): Promise<MarineForecastHour[]> {
   const cached = marineCache.get(spotId);
   if (cached && (Date.now() - cached.fetchedAt) < CACHE_TTL_MS) return cached.data;
 
-  // Same as getForecast: one refresh per spot at a time. USWAN 15 s + the
-  // Open-Meteo fallback 10 s.
+  // Same as getForecast: one refresh per spot at a time.
   try {
     const { value } = await singleFlight(`marine:${spotId}`, () => refreshMarine(spotId), 30_000);
     return value;
@@ -366,34 +366,10 @@ async function refreshMarine(spotId: string): Promise<MarineForecastHour[]> {
   const coords = SURF_COORDS.find(c => c.id === spotId);
   if (!coords) return [];
 
-  // Try USWAN first (nearshore, MeteoSIX)
-  if (isMeteoSixConfigured()) {
-    try {
-      const uswan = await getUswanForecast(spotId, coords.lat, coords.lon);
-      if (uswan.length > 0) {
-        // Map USWAN to MarineForecastHour (missing swell separation)
-        const data: MarineForecastHour[] = uswan.map(h => ({
-          time: h.time,
-          waveHeight: h.waveHeight,
-          wavePeriod: h.wavePeriod,
-          waveDirection: h.waveDirection,
-          swellHeight: null, // USWAN doesn't separate swell
-          swellPeriod: null,
-        }));
-        marineCache.set(spotId, { data, fetchedAt: now, source: 'uswan' });
-        log.info(`Marine ${spotId}: USWAN primary, ${data.length} hours`);
-        return data;
-      }
-    } catch (err) {
-      log.warn(`USWAN ${spotId} failed, trying Open-Meteo: ${(err as Error).message}`);
-    }
-  }
-
-  // Fallback: Open-Meteo Marine (global model)
   try {
     const data = await fetchMarine(coords.lat, coords.lon);
     marineCache.set(spotId, { data, fetchedAt: now, source: 'open-meteo' });
-    log.info(`Marine ${spotId}: Open-Meteo fallback, ${data.length} hours`);
+    log.info(`Marine ${spotId}: Open-Meteo, ${data.length} hours`);
     return data;
   } catch (err) {
     log.warn(`Marine ${spotId} failed: ${(err as Error).message}`);

@@ -1605,6 +1605,10 @@ CREATE TABLE IF NOT EXISTS surf_wave_log (
   buoy_dir        REAL,
   PRIMARY KEY (time, spot_id)
 );
+-- Since 29-dic-2026, to judge the nearshore model (USWAN) before it decides what the map shows.
+ALTER TABLE surf_wave_log ADD COLUMN IF NOT EXISTS total_height_m REAL;          -- total sea of the model above (raw_height_m is its swell)
+ALTER TABLE surf_wave_log ADD COLUMN IF NOT EXISTS nearshore_time TIMESTAMPTZ;   -- hour of the nearshore model used
+ALTER TABLE surf_wave_log ADD COLUMN IF NOT EXISTS nearshore_height_m REAL;      -- its total height in the water ~500 m off the beach, no factor applied
 GRANT SELECT, INSERT ON surf_wave_log TO meteomap_app;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grafana_ro') THEN

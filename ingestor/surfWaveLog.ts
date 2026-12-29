@@ -1,10 +1,11 @@
 /**
  * Surf wave log: once an hour, the wave the map shows at each surf beach next to what the open-sea
- * buoy of Cabo Silleiro measured.
+ * buoy of Cabo Silleiro measured, and next to the nearshore model (USWAN) in the water off the beach.
  *
  * Why: each beach has a factor that turns the model height at the spot into the height at the
  * sand, and nothing kept what came out of it. With this the factors can be checked over storms and
- * ordinary days alike. Nothing reads the table and nothing is shown.
+ * ordinary days alike, and the nearshore model judged before it decides anything. Nothing reads the table
+ * and nothing is shown.
  *
  * Cost: one marine forecast per surf beach and hour (three today), through the same call the API
  * uses, and one query for the buoy.
@@ -13,7 +14,8 @@ import { getPool } from './db.js';
 import { log } from './logger.js';
 import { getMarineForecast, marineSourceOf } from './forecastFetcher.js';
 import { ALL_SPOTS } from '../src/config/spots.js';
-import { surfWaveInsertParts, surfWaveRow, type BuoyWave, type SurfWaveRow } from './surfWaveLogLogic.js';
+import { getUswanForecast } from './meteoSixFetcher.js';
+import { NEARSHORE_POINTS, surfWaveInsertParts, surfWaveRow, type BuoyWave, type SurfWaveRow } from './surfWaveLogLogic.js';
 
 export const SURF_WAVE_LOG_EVERY_MS = 3_600_000;
 /** Cabo Silleiro, the open-sea buoy the exposed beaches are read against. */
@@ -53,7 +55,9 @@ export async function runSurfWaveLog(nowMs = Date.now()): Promise<void> {
       const hours = await getMarineForecast(spot.id);
       const source = marineSourceOf(spot.id);
       if (!source) continue;
-      const row = surfWaveRow(spot.id, spot, hours, source, buoy, nowMs);
+      const p = NEARSHORE_POINTS.find((x) => x.id === spot.id);
+      const nearshore = p ? await getUswanForecast(p.id, p.lat, p.lon) : [];
+      const row = surfWaveRow(spot.id, spot, hours, source, buoy, nowMs, nearshore);
       if (row) rows.push(row);
     }
     if (rows.length === 0) {
@@ -63,11 +67,12 @@ export async function runSurfWaveLog(nowMs = Date.now()): Promise<void> {
     const { tuples, values } = surfWaveInsertParts(rows);
     const res = await getPool().query(
       `INSERT INTO surf_wave_log (time, spot_id, source, forecast_time, raw_height_m, period_s, wave_dir,
-         coastal_factor, alignment, beach_height_m, buoy_time, buoy_height_m, buoy_period_s, buoy_dir)
+         coastal_factor, alignment, beach_height_m, buoy_time, buoy_height_m, buoy_period_s, buoy_dir,
+         total_height_m, nearshore_time, nearshore_height_m)
        VALUES ${tuples} ON CONFLICT (time, spot_id) DO NOTHING`,
       values,
     );
-    log.info(`[SurfWaveLog] ${res.rowCount ?? 0} of ${rows.length} beaches saved, buoy ${buoy ? 'read' : 'missing'}`);
+    log.info(`[SurfWaveLog] ${res.rowCount ?? 0} of ${rows.length} beaches saved, buoy ${buoy ? 'read' : 'missing'}, nearshore model at ${rows.filter((r) => r.nearshore).length}`);
   } catch (err) {
     log.warn(`[SurfWaveLog] ${(err as Error).message}`);
   } finally {
