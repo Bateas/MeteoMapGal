@@ -10,7 +10,7 @@
  *   - BGC: Bragança (Ourense este / A Gudiña)
  */
 
-import { isCoastalSector } from '../config/sectors';
+import { isBetaSector, isCoastalSector } from '../config/sectors';
 
 export interface IpmaWarningRaw {
   idAreaAviso: string;
@@ -128,6 +128,9 @@ export function getIpmaWarningsForSector(
   warnings: IpmaWarning[],
   sectorId: 'embalse' | 'rias' | string
 ): IpmaWarning[] {
+  // A zone in beta lists no Portuguese warning: it has no spots to say which district reaches it,
+  // and without that every border district would show (Viana or Bragança in A Mariña).
+  if (isBetaSector(sectorId)) return [];
   if (sectorId === 'rias') {
     return warnings.filter((w) => w.districtCode === 'VCT');
   }

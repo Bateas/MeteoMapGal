@@ -5,6 +5,7 @@ import type { HourlyForecast, ForecastState } from '../types/forecast';
 import { MAP_CENTER } from '../config/constants';
 import { useVisibilityPolling } from './useVisibilityPolling';
 import { useSectorStore } from '../store/sectorStore';
+import { isBetaSector } from '../config/sectors';
 import { openMeteoFetch } from '../api/openMeteoQueue';
 import { fetchMeteoSixForecast } from '../api/meteoSixClient';
 
@@ -226,6 +227,15 @@ export function useForecastTimeline() {
 
   const poll = useCallback(async () => {
     const fetchSectorId = sectorId;
+    // A zone in beta has no forecast of its own yet. The answer for an unknown zone used to be the
+    // forecast of the Rías, and it fed the ticker, the alerts and the storm predictor.
+    if (isBetaSector(sectorId)) {
+      setHourly([]);
+      setConvectionData([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const own: HourlyForecast[] | null = await fetchFromOwnAPI(sectorId);

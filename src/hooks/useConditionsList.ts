@@ -69,6 +69,7 @@ export function useConditionsList(): ConditionsList {
       center: sector.center,
       radiusKm: sector.radiusKm,
       sectorName: sector.shortName,
+      noForecastZone: sector.beta === true,
       now,
     });
   }, [alerts, mg, ipma, warningsPolled, lightningUnknown, hourly, convectionData, air, ica, fires, visibility, sector]);

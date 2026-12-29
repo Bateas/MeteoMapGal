@@ -84,6 +84,8 @@ export interface ConditionsInput {
   center: [number, number];
   radiusKm: number;
   sectorName: string;
+  /** The zone has no forecast of its own yet (a zone in beta): an empty forecast is not a failure. */
+  noForecastZone?: boolean;
   now: Date;
 }
 
@@ -466,7 +468,9 @@ export function buildConditionsList(i: ConditionsInput): ConditionsList {
     emptyNow: `${unknown.length > 0 ? 'Nada más que decir' : 'Nada que avisar'} ahora en ${i.sectorName}.`,
     emptyAhead: hasForecast
       ? 'Nada que avisar hoy ni mañana.'
-      : 'Aún sin previsión: no sabemos qué viene hoy ni mañana.',
+      : i.noForecastZone
+        ? 'Esta zona todavía no tiene previsión.'
+        : 'Aún sin previsión: no sabemos qué viene hoy ni mañana.',
     // No frost, no frost line (18-nov): the fold then names what it holds.
     emptyCampo: 'Luna y avisos de plagas',
     level: worst ? LEVEL_OF_TONE[worst] : 'none',

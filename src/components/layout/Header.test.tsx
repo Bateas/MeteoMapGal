@@ -48,6 +48,7 @@ describe('Header', () => {
         id: 'rias',
         coastal: true,
         name: 'Rías Baixas',
+        shortName: 'Rías',
         center: [-8.68, 42.30],
         radiusKm: 40,
         regions: [],

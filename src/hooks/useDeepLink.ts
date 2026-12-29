@@ -12,7 +12,7 @@ import { useEffect } from 'react';
 import { useSectorStore } from '../store/sectorStore';
 import { useSpotStore } from '../store/spotStore';
 import { useUIStore } from '../store/uiStore';
-import { SECTORS } from '../config/sectors';
+import { ALL_SECTORS, SECTORS } from '../config/sectors';
 import { getSpotsForSector } from '../config/spots';
 import { parseGuideTarget } from '../config/guideRoute';
 import { channelFromParam, profileFromParam } from '../services/opinaSurvey';
@@ -73,7 +73,7 @@ export function useDeepLink(): void {
       return;
     }
 
-    if (sectorParam && SECTORS.some((s) => s.id === sectorParam)) {
+    if (sectorParam && ALL_SECTORS.some((s) => s.id === sectorParam)) {
       useSectorStore.getState().switchSector(sectorParam);
     }
 

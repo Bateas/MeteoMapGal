@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, lazy, Suspense, type ComponentProps } from 'react';
+import { isBetaSector } from '../../config/sectors';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { WeatherIcon } from '../icons/WeatherIcons';
@@ -333,6 +334,7 @@ export function AppShell() {
   const predictionReady = usePredictionInputsReady();
   useEffect(() => {
     if (!predictionReady) return;
+    if (isBetaSector(activeSectorId)) return; // no forecast behind it: nothing worth scoring later
     logPredictionSnapshot(stormPrediction, stormAlertLevel !== 'none', activeSectorId);
   }, [stormPrediction, stormAlertLevel, activeSectorId, predictionReady]);
 

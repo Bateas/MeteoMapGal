@@ -13,6 +13,8 @@ import { useUIStore } from '../../store/uiStore';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useSectorStore } from '../../store/sectorStore';
 import { getSpotsForSector } from '../../config/spots';
+import { isBetaSector } from '../../config/sectors';
+import { BetaZoneNotice } from '../common/BetaZoneNotice';
 import { ForecastTimeline } from './ForecastTimeline';
 import '../../styles/archivoFonts.css';
 import './forecastG.css';
@@ -61,7 +63,7 @@ function ForecastPanelInner() {
       <div className="g-head">
         <div style={{ minWidth: 0 }}>
           <h2>Previsión{spotInfo ? ` · ${spotInfo.name}` : ''}</h2>
-          <div className="g-sub">{sectorName} · hoy y los dos próximos días</div>
+          <div className="g-sub">{isBetaSector(sectorId) ? sectorName : `${sectorName} · hoy y los dos próximos días`}</div>
         </div>
         <div className="g-actions">
           <button type="button" className="g-btn" onClick={close} aria-label="Volver al mapa" title={isMobile ? undefined : 'Volver al mapa (Esc)'}>
@@ -72,7 +74,9 @@ function ForecastPanelInner() {
 
       {/* Content — the forecast view */}
       <div className="g-body min-h-0">
-        <ForecastTimeline spotCoords={spotInfo ? { lat: spotInfo.center[1], lon: spotInfo.center[0] } : undefined} wide={!isMobile} />
+        {isBetaSector(sectorId)
+          ? <BetaZoneNotice missing="La previsión de la zona y sus spots llegarán más adelante." />
+          : <ForecastTimeline spotCoords={spotInfo ? { lat: spotInfo.center[1], lon: spotInfo.center[0] } : undefined} wide={!isMobile} />}
       </div>
     </div>
   );

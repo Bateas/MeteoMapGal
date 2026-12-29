@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
-import { SECTORS, DEFAULT_SECTOR_ID, type Sector } from '../config/sectors';
+import { ALL_SECTORS, DEFAULT_SECTOR_ID, type Sector } from '../config/sectors';
 
 interface SectorState {
   activeSectorId: string;
@@ -13,10 +13,10 @@ export const useSectorStore = create<SectorState>()(
     persist(
       (set) => ({
         activeSectorId: DEFAULT_SECTOR_ID,
-        activeSector: SECTORS.find((s) => s.id === DEFAULT_SECTOR_ID)!,
+        activeSector: ALL_SECTORS.find((s) => s.id === DEFAULT_SECTOR_ID)!,
 
         switchSector: (sectorId: string) => {
-          const sector = SECTORS.find((s) => s.id === sectorId);
+          const sector = ALL_SECTORS.find((s) => s.id === sectorId);
           if (!sector) return;
           set({ activeSectorId: sectorId, activeSector: sector }, undefined, 'switchSector');
         },
@@ -29,7 +29,7 @@ export const useSectorStore = create<SectorState>()(
 
 // Rehydrate activeSector from persisted activeSectorId
 const persisted = useSectorStore.getState();
-const match = SECTORS.find((s) => s.id === persisted.activeSectorId);
+const match = ALL_SECTORS.find((s) => s.id === persisted.activeSectorId);
 if (match && match.id !== persisted.activeSector.id) {
   useSectorStore.setState({ activeSector: match });
 }

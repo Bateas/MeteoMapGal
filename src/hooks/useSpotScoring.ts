@@ -19,7 +19,7 @@ import { useForecastStore } from './useForecastTimeline';
 import { scoreAllSpots, markProvisionalUntilBuoys, type SpotThermalContext } from '../services/spotScoringEngine';
 import { computeThermalPrecursors, withRegimeVeto } from '../services/thermalPrecursorService';
 import { getSpotsForSector } from '../config/spots';
-import { isCoastalSector } from '../config/sectors';
+import { isBetaSector, isCoastalSector } from '../config/sectors';
 import { msToKnots, degToCardinal8 } from '../services/windUtils';
 import { fetchTeleconnections, type TeleconnectionIndex } from '../api/naoClient';
 import { fetchUpperAirLevels } from '../api/upperAirClient';
@@ -67,6 +67,8 @@ export function useSpotScoring() {
   sectorIdRef.current = sectorId;
   const loadUpperWind = useCallback(async () => {
     const sector = sectorIdRef.current;
+    // No sounding is kept for a zone in beta, and it has no spots to veto: do not ask.
+    if (isBetaSector(sector)) { setUpperWind(null); return; }
     try {
       const levels = await fetchUpperAirLevels(sector);
       if (sectorIdRef.current !== sector) return;

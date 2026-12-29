@@ -3,7 +3,8 @@ import { ErrorBanner } from '../common/ErrorBanner';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { SkeletonLoader } from '../common/SkeletonLoader';
 import { useSectorStore } from '../../store/sectorStore';
-import { isCoastalSector } from '../../config/sectors';
+import { isBetaSector, isCoastalSector } from '../../config/sectors';
+import { BetaZoneNotice } from '../common/BetaZoneNotice';
 import { useUIStore } from '../../store/uiStore';
 import { useWeatherSelectionStore } from '../../store/weatherSelectionStore';
 import { useBuoyStore } from '../../store/buoyStore';
@@ -164,7 +165,9 @@ export function Sidebar() {
         <Suspense fallback={<SkeletonLoader lines={4} title />}>
           {activeTab === 'spots' && (
             <ErrorBoundary section="Spots Navegación">
-              <SpotSelector />
+              {isBetaSector(activeSectorId)
+                ? <BetaZoneNotice missing="Aún no tiene spots: se irán añadiendo." />
+                : <SpotSelector />}
             </ErrorBoundary>
           )}
           {activeTab === 'stations' && (
@@ -179,7 +182,10 @@ export function Sidebar() {
               </ErrorBoundary>
             </>
           )}
-          {activeTab === 'forecast' && (
+          {activeTab === 'forecast' && isBetaSector(activeSectorId) && (
+            <BetaZoneNotice missing="La previsión de la zona y sus spots llegarán más adelante." />
+          )}
+          {activeTab === 'forecast' && !isBetaSector(activeSectorId) && (
             <ErrorBoundary section="Previsión">
               {/* Spot selector + Ampliar bar */}
               <div className="gc-forecastbar">

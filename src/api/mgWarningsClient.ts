@@ -12,6 +12,8 @@
  * Warning levels: 1=amarillo (yellow), 2=naranja (orange), 3=rojo (red)
  */
 
+import { WHOLE_SECTOR_ID } from '../config/sectors';
+
 // ── Types ────────────────────────────────────────────────
 
 export interface MGWarning {
@@ -52,7 +54,7 @@ export interface MGWarningZone {
  * the Embalse banner named those and never Ourense, and Rías had the Miño but not its own coast.
  * A zone is here only if the sector has spots or area in it: a warning shows where it applies.
  */
-export const SECTOR_ZONES: Record<'embalse' | 'rias', ReadonlySet<string>> = {
+export const SECTOR_ZONES: Record<string, ReadonlySet<string>> = {
   embalse: new Set([
     'noroeste de ourense', 'sur de ourense', 'ourense (provincia)',
     'interior de pontevedra', 'miño de pontevedra', // the west of the circle: A Cañiza, Arbo, As Neves
@@ -68,6 +70,37 @@ export const SECTOR_ZONES: Record<'embalse' | 'rias', ReadonlySet<string>> = {
     'a coruña (provincia)', 'galicia',
   ]),
 };
+
+/**
+ * The zones of the sectors in beta. Names as the archive of warnings has seen them since 10-nov; a
+ * zone the feed has not used in that time is missing here and will not show until it is added.
+ * Apart from SECTOR_ZONES on purpose: every zone listed there must have its rule of reach for the
+ * spots (warningReach.ts), and these sectors have no spots yet. A zone moves up when its sector does.
+ */
+export const BETA_SECTOR_ZONES: Record<string, ReadonlySet<string>> = {
+  muros: new Set([
+    'suroeste de a coruña', 'rías baixas (mar)',
+    'litoral a coruña (mar)', 'litoral galego (mar)', 'a coruña (provincia)', 'galicia',
+  ]),
+  morte: new Set([
+    'oeste de a coruña', 'costa da morte (mar)',
+    'litoral a coruña (mar)', 'litoral galego (mar)', 'a coruña (provincia)', 'galicia',
+  ]),
+  artabro: new Set([
+    'noroeste de a coruña', 'coruña noroeste (mar)',
+    'litoral a coruña (mar)', 'litoral galego (mar)', 'a coruña (provincia)', 'galicia',
+  ]),
+  marina: new Set([
+    'a mariña', 'mariña luguesa (mar)',
+    'litoral galego (mar)', 'lugo (provincia)', 'galicia',
+  ]),
+  norte: new Set([
+    'interior de a coruña', 'centro de lugo', 'montaña de lugo', 'sur de lugo',
+    'lugo (provincia)', 'a coruña (provincia)', 'galicia',
+  ]),
+};
+
+const NO_ZONES: ReadonlySet<string> = new Set();
 
 /** Warning types relevant to storm prediction */
 const STORM_TYPES = new Set(['Tormenta', 'Tormenta eléctrica', 'Treboada']);
@@ -121,16 +154,18 @@ export function mgWarningsLastOkMs(): number {
  */
 export function getWarningsForSector(
   warnings: MGWarning[],
-  sectorId: 'embalse' | 'rias',
+  sectorId: string,
 ): MGWarning[] {
-  const zoneSet = SECTOR_ZONES[sectorId];
+  // An id with no zones listed shows no warning, and never throws.
+  const zoneSet = SECTOR_ZONES[sectorId] ?? BETA_SECTOR_ZONES[sectorId] ?? NO_ZONES;
+  const everyZone = sectorId === WHOLE_SECTOR_ID; // the view of all Galicia lists them all
   const now = Date.now();
 
   return warnings
     .map((w) => {
       // Filter zones to only those matching our sector AND currently active
       const relevantZones = w.zones.filter(
-        (z) => zoneSet.has(z.name.trim().toLowerCase()) && z.endTime.getTime() > now,
+        (z) => (everyZone || zoneSet.has(z.name.trim().toLowerCase())) && z.endTime.getTime() > now,
       );
       if (relevantZones.length === 0) return null;
       return {
