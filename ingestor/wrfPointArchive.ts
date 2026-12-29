@@ -12,13 +12,41 @@
  * Rows go to forecast_archive with the point id as the sector ('boya:4272', 'spot:cesantes') and
  * model 'wrf': no schema change. WRF runs twice a day, so every 12 h is enough, and before asking
  * the last archived issue is read from the table, so restarts do not repeat the requests. About
- * 20 points, one after another, twice a day.
+ * 40 points, one after another, twice a day.
+ *
+ * Since 29-dic-2026 also at fifteen MeteoGalicia stations above 900 m ('monte:<station_id>'), with the snow
+ * level: from 21-oct to 22-dic fifteen days had precipitation at 1 °C or less up there, and what the model
+ * had said of each could not be recovered. Kept to judge it; nothing is shown.
  */
 import { getPool } from './db.js';
 import { log } from './logger.js';
 import { fetchWrfForecast, isMeteoSixConfigured } from './meteoSixFetcher.js';
 import { buildArchiveRows, writeArchiveRows } from './forecastArchive.js';
-import { nwpAllPoints } from './nwpPreviousLogic.js';
+import { nwpAllPoints, type NwpPoint } from './nwpPreviousLogic.js';
+
+/** Stations with thermometer and rain gauge, from 981 to 1758 m, spread over the mountains of Galicia. */
+export const MOUNTAIN_POINTS: readonly (NwpPoint & { altM: number })[] = [
+  { id: 'monte:mg_10131', lat: 42.2602, lon: -7.2983, altM: 1758 }, // Cabeza de Manzaneda
+  { id: 'monte:mg_10130', lat: 42.3752, lon: -6.7834, altM: 1620 }, // Lardeira
+  { id: 'monte:mg_10062', lat: 42.8208, lon: -6.9229, altM: 1364 }, // Ancares
+  { id: 'monte:mg_10201', lat: 42.7123, lon: -7.1257, altM: 1330 }, // Alto do Poio
+  { id: 'monte:mg_10132', lat: 42.7071, lon: -7.0471, altM: 1310 }, // O Cebreiro
+  { id: 'monte:mg_10204', lat: 42.3406, lon: -6.7652, altM: 1280 }, // Casaio
+  { id: 'monte:mg_10115', lat: 42.3554, lon: -7.0086, altM: 1229 }, // Serra do Eixe
+  { id: 'monte:mg_19037', lat: 42.2111, lon: -6.9918, altM: 1217 }, // Corzos
+  { id: 'monte:mg_10119', lat: 41.9036, lon: -7.9719, altM: 1059 }, // Xurés
+  { id: 'monte:mg_10048', lat: 42.1196, lon: -7.3446, altM: 1026 }, // O Invernadeiro
+  { id: 'monte:mg_10117', lat: 42.3939, lon: -7.2972, altM: 1026 }, // San Xoán de Río
+  { id: 'monte:mg_19041', lat: 42.0175, lon: -7.0489, altM: 1025 }, // A Mezquita
+  { id: 'monte:mg_10122', lat: 42.5798, lon: -7.9331, altM: 991 }, // Serra do Faro
+  { id: 'monte:mg_19018', lat: 43.0319, lon: -7.1878, altM: 990 }, // Fontaneira
+  { id: 'monte:mg_10057', lat: 42.2987, lon: -7.5907, altM: 981 }, // Alto do Rodicio
+];
+
+/** What one cycle asks: the buoys first (the due check reads them), then the spots and the mountains. */
+export function wrfArchivePoints(): NwpPoint[] {
+  return [...nwpAllPoints(), ...MOUNTAIN_POINTS];
+}
 
 export const WRF_POINT_EVERY_MS = 12 * 3_600_000;
 /** How often the ingestor asks whether a new archive is due (the table decides). */
@@ -49,7 +77,7 @@ export async function runWrfPointArchive(nowMs = Date.now()): Promise<void> {
   try {
     if (!wrfPointArchiveDue(await lastIssuedMs(), nowMs)) return;
     const fetchedAt = new Date(nowMs);
-    const points = nwpAllPoints();
+    const points = wrfArchivePoints();
     let ok = 0;
     let rows = 0;
     for (const p of points) {

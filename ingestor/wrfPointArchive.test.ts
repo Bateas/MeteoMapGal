@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { wrfPointArchiveDue, runWrfPointArchive, WRF_POINT_EVERY_MS } from './wrfPointArchive';
+import fs from 'node:fs';
+import path from 'node:path';
+import { wrfPointArchiveDue, runWrfPointArchive, wrfArchivePoints, MOUNTAIN_POINTS, WRF_POINT_EVERY_MS } from './wrfPointArchive';
 import { buildArchiveRows } from './forecastArchive';
 import { nwpAllPoints } from './nwpPreviousLogic';
 import type { HourlyForecast } from '../src/types/forecast';
@@ -40,5 +42,34 @@ describe('the archived rows keep the point as the sector', () => {
     const ids = nwpAllPoints().map((p) => p.id);
     expect(ids.filter((id) => id.startsWith('boya:'))).toHaveLength(5);
     expect(ids).toContain('spot:cesantes');
+  });
+});
+
+describe('snow level in the mountains (29-dic)', () => {
+  it('asks the mountain stations after the buoys and spots, each once', () => {
+    const ids = wrfArchivePoints().map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.slice(0, nwpAllPoints().length)).toEqual(nwpAllPoints().map((p) => p.id));
+    expect(ids.length).toBeLessThanOrEqual(45); // one request each, twice a day
+  });
+
+  it('they stand high and inside Galicia', () => {
+    expect(MOUNTAIN_POINTS.length).toBe(15);
+    for (const p of MOUNTAIN_POINTS) {
+      expect(p.id).toMatch(/^monte:mg_\d+$/);
+      expect(p.altM, p.id).toBeGreaterThan(900);
+      expect(p.lat).toBeGreaterThan(41.8);
+      expect(p.lat).toBeLessThan(43.9);
+      expect(p.lon).toBeGreaterThan(-9.4);
+      expect(p.lon).toBeLessThan(-6.7);
+    }
+  });
+
+  it('the snow level goes into the row, and a model without one leaves it empty', () => {
+    const at = (snowLevel: number | null) => ({ time: new Date(NOW), windSpeed: 5, snowLevel } as HourlyForecast);
+    expect(buildArchiveRows('monte:mg_10132', 'wrf', new Date(NOW), [at(834)])[0].values.at(-1)).toBe(834);
+    expect(buildArchiveRows('rias', 'om', new Date(NOW), [at(null)])[0].values.at(-1)).toBeNull();
+    const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+    expect(schema).toContain('ALTER TABLE forecast_archive ADD COLUMN IF NOT EXISTS snow_level_m REAL;');
   });
 });

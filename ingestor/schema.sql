@@ -1037,6 +1037,7 @@ CREATE TABLE IF NOT EXISTS forecast_archive (
 );
 ALTER TABLE forecast_archive ADD COLUMN IF NOT EXISTS cloud_low_pct REAL;  -- 2-nov: low cloud decides the breeze
 ALTER TABLE forecast_archive ADD COLUMN IF NOT EXISTS visibility_m REAL;   -- 2-nov
+ALTER TABLE forecast_archive ADD COLUMN IF NOT EXISTS snow_level_m REAL;   -- 29-dic: height the snow comes down to (WRF)
 SELECT create_hypertable('forecast_archive', 'issued_at', if_not_exists => TRUE, chunk_time_interval => INTERVAL '30 days');
 CREATE INDEX IF NOT EXISTS idx_forecast_archive_valid
   ON forecast_archive (sector, valid_time, issued_at DESC);
