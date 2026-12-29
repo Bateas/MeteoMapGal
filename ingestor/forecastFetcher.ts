@@ -264,11 +264,16 @@ export async function getAllForecasts(): Promise<Map<string, HourlyForecast[]>> 
 
 const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine';
 
-/** Surf spot coordinates for marine forecast */
-const SURF_COORDS = [
+/**
+ * Surf spot coordinates for marine forecast: a point in the water off each beach, where the nearshore
+ * wave model has data (at the sand itself it has none). Every surf spot of the config needs one, or the
+ * server answers it with no hours: forecastFetcher.surfCoords.test.ts names the one that is missing.
+ */
+export const SURF_COORDS = [
   { id: 'surf-patos',     lat: 42.1548, lon: -8.8243 },
   { id: 'surf-lanzada',   lat: 42.448,  lon: -8.876 },
   { id: 'surf-corrubedo', lat: 42.556,  lon: -9.033 },
+  { id: 'surf-montalvo',  lat: 42.394,  lon: -8.853 }, // 400 m off the beach, checked to have data
 ] as const;
 
 export interface MarineForecastHour {
