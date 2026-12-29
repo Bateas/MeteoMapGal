@@ -88,8 +88,10 @@ function distKm(lat1: number, lon1: number, lat2: number, lon2: number): number 
 export function clusterSpots(
   spots: SailingSpot[],
   zoom: number,
+  /** Grouping distance in km, when the caller has its own scale (the guest spots of a wide view). */
+  radiusKm?: number,
 ): SpotClusterItem[] {
-  const radius = clusterRadiusKm(zoom);
+  const radius = radiusKm ?? clusterRadiusKm(zoom);
   if (radius === 0 || spots.length <= 1) {
     return spots.map((spot) => ({ type: 'spot' as const, spot }));
   }

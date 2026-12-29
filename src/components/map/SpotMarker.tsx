@@ -6,7 +6,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Marker, useMap, type MarkerInstance } from 'react-map-gl/maplibre';
 import { makeMarkerButton } from './markerA11y';
 import { useMapInk } from '../../hooks/useMapInk';
-import { getSpotsForSector } from '../../config/spots';
+import { getSpotsForSector, type SailingSpot } from '../../config/spots';
+import { guestSpotsForSector, homeSectorOfSpot, guestClusterRadiusKm } from '../../config/guestSpots';
 import { useSpotStore } from '../../store/spotStore';
 import { useSectorStore } from '../../store/sectorStore';
 import type { SpotVerdict } from '../../services/spotScoringEngine';
@@ -59,6 +60,26 @@ export const SpotMarkers = memo(function SpotMarkers() {
   }, [mapRef]);
 
   const items = useMemo(() => clusterSpots(spots, zoom), [spots, zoom]);
+
+  // Spots of other zones standing in this view (whole Galicia, a zone in beta): where they are, not
+  // how they are. Grouped wider the further out, a bigger group where there are more.
+  const guests = useMemo(() => guestSpotsForSector(sectorId), [sectorId]);
+  const guestItems = useMemo(() => clusterSpots(guests, zoom, guestClusterRadiusKm(zoom)), [guests, zoom]);
+  const switchSector = useSectorStore((s) => s.switchSector);
+  const openGuest = useCallback((spotId: string) => {
+    const home = homeSectorOfSpot(spotId);
+    if (!home) return;
+    switchSector(home);
+    // After the switch has cleared the old selection (same wait as a shared link).
+    setTimeout(() => selectSpot(spotId), 250);
+  }, [switchSector, selectSpot]);
+  const handleGuestClusterClick = useCallback((cluster: SpotClusterGroup) => {
+    const map = mapRef?.getMap();
+    if (!map) return;
+    // One level in at a time: the group opens into smaller groups, then into spots.
+    const z = map.getZoom();
+    map.flyTo({ center: [cluster.lon, cluster.lat], zoom: z < 7.5 ? 8 : z < 8.5 ? 9 : z < 9.5 ? 10 : 11, duration: 800 });
+  }, [mapRef]);
 
   // Where each spot's wind is going, when it is going somewhere: the same rule as the list and the card. Only
   // with a wind figure beside it: not on surf (the figure is the wave), a spot closed by the sea, or a
@@ -158,8 +179,54 @@ export const SpotMarkers = memo(function SpotMarkers() {
           />
         );
       })}
+      {guestItems.map((item) => item.type === 'cluster' ? (
+        <SpotClusterMarker
+          key={`guest-${item.id}`}
+          cluster={item}
+          zoomScale={zoomScale}
+          onClick={handleGuestClusterClick}
+          danger={null}
+          grow={Math.min(12, 4 * Math.sqrt(item.count - 1))}
+        />
+      ) : (
+        <SpotGuestMarker key={`guest-${item.spot.id}`} spot={item.spot} showName={zoom >= 8.5} onOpen={openGuest} />
+      ))}
       <ListHoverRing />
     </>
+  );
+});
+
+// ── Guest marker ──────────────────────────────────────────────
+
+/** A spot of another zone: small and neutral, hexagon for wind and pentagon for waves. It says where, and opens the spot in its zone. */
+const SpotGuestMarker = memo(function SpotGuestMarker({ spot, showName, onOpen }: { spot: SailingSpot; showName: boolean; onOpen: (id: string) => void }) {
+  const ink = useMapInk();
+  const label = `Spot ${spot.shortName}: abrir en su zona`;
+  const open = useCallback(() => onOpen(spot.id), [onOpen, spot.id]);
+  const markerRef = useCallback((mk: MarkerInstance | null) => makeMarkerButton(mk, label, open), [label, open]);
+  const size = 44; // touch target; the shape inside is small
+  const c = size / 2;
+  return (
+    <Marker ref={markerRef} longitude={spot.center[0]} latitude={spot.center[1]} anchor="center" style={{ zIndex: 24 }}>
+      <div
+        onClick={(e) => { e.stopPropagation(); open(); }}
+        className="relative flex items-center justify-center cursor-pointer"
+        style={{ width: size, height: size }}
+        title={`${spot.name}: pulsa para abrirlo en su zona`}
+      >
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
+          <polygon points={polygonPoints(spot.category === 'surf' ? 5 : 6, 9, c, c)} fill="var(--g-bg)" stroke="var(--g-m-ring)" strokeWidth={2} strokeLinejoin="round" />
+        </svg>
+        {showName && (
+          <span
+            className="absolute whitespace-nowrap"
+            style={{ top: c + 11, left: '50%', transform: 'translateX(-50%)', color: ink.text, textShadow: `0 0 3px ${ink.halo}, 0 0 3px ${ink.halo}`, font: `600 ${MARKER_TEXT_PX - 1}px var(--g-narrow)` }}
+          >
+            {spot.shortName}
+          </span>
+        )}
+      </div>
+    </Marker>
   );
 });
 
@@ -171,6 +238,8 @@ interface SpotClusterMarkerProps {
   onClick: (c: SpotClusterGroup) => void;
   /** A real danger in some spot of the group. Without one the group is neutral: it counts, it does not judge. */
   danger: SpotDanger | null;
+  /** Extra radius in px: a group of guest spots is bigger the more it holds. */
+  grow?: number;
 }
 
 const SpotClusterMarker = memo(function SpotClusterMarker({
@@ -178,8 +247,9 @@ const SpotClusterMarker = memo(function SpotClusterMarker({
   zoomScale,
   onClick,
   danger,
+  grow = 0,
 }: SpotClusterMarkerProps) {
-  const r = Math.max(17, 22 * zoomScale);
+  const r = Math.max(17, 22 * zoomScale) + grow;
   // Never under the touch target.
   const svgSize = Math.max(r * 2 + 12, 44);
   const c = svgSize / 2;
