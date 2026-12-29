@@ -16,6 +16,7 @@ import { temperatureColor, windSpeedColor } from '../../services/windUtils';
 import { SOURCE_CONFIG } from '../../config/sourceConfig';
 import { isWindBlacklisted } from '../../services/spotScoringEngine';
 import { useUIStore } from '../../store/uiStore';
+import { useSectorStore } from '../../store/sectorStore';
 import {
   clusterStations,
   STATION_CLUSTER_DISABLE_ZOOM,
@@ -94,6 +95,7 @@ export function StationSymbolLayer({
 }: StationSymbolLayerProps) {
   const ink = useMapInk();
   const { current: mapRef } = useMap();
+  const wholeView = useSectorStore((s) => s.activeSector.whole === true);
 
   // Track current zoom — clustering only kicks in below threshold so this
   // re-renders only at meaningful transitions in practice.
@@ -226,11 +228,14 @@ export function StationSymbolLayer({
   const fade = (e: maplibregl.ExpressionSpecification): maplibregl.ExpressionSpecification =>
     faint ? ['*', 0.8, e] : e;
 
+  // In the view of all Galicia the stations ARE the map: they stay down to the zoom that fits it
+  // whole on a phone. In a zone they still give way below zoom 8, where spots own the far view.
+  const minZoom = wholeView ? 6 : 8;
   // Synchronized filter: station markers are visible down to zoom 8+
   // (matches WindFieldOverlay minzoom=8, preventing circles from vanishing before wind arrows)
   const filter: maplibregl.ExpressionSpecification = [
     'any',
-    ['>=', ['zoom'], 8],
+    ['>=', ['zoom'], minZoom],
     ['==', ['get', 'isSelected'], 1],
   ];
 
@@ -360,7 +365,7 @@ export function StationSymbolLayer({
           entirely at sector scale (<zoom 8) so spots + weather overlays own the
           far view — an individual station's reading isn't a decision driver at
           50 km (v2.81.78). */}
-      {zoom >= 8 && clusterItems.map((cluster) => (
+      {zoom >= minZoom && clusterItems.map((cluster) => (
         <StationClusterMarker key={cluster.id} cluster={cluster} onClick={handleClusterClick} />
       ))}
     </Source>

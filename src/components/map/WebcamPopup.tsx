@@ -36,7 +36,7 @@ export const WebcamPopup = memo(function WebcamPopup({ webcam, onClose }: Webcam
       <div className="gf-head">
         <div className="gf-titles">
           <h2 id={titleId} className="gf-name">{webcam.name}</h2>
-          <div className="gf-sub">{webcam.concello}, {webcam.province} · mira al {degreesToLabel(webcam.azimuth)}</div>
+          <div className="gf-sub">{webcam.concello}, {webcam.province}{webcam.azimuth != null ? ` · mira al ${degreesToLabel(webcam.azimuth)}` : ''}</div>
         </div>
       </div>
 

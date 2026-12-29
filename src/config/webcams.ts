@@ -18,8 +18,8 @@ export interface WebcamStation {
   source: 'meteogalicia' | 'dgt';
   lat: number;
   lon: number;
-  /** Camera viewing direction in degrees from north */
-  azimuth: number;
+  /** Camera viewing direction in degrees from north. Unset = not known: drawn without a direction. */
+  azimuth?: number;
   /** Direct URL to latest image (JPG, auto-refreshed by MG) */
   imageUrl: string;
   /** Refresh interval in seconds */
@@ -417,8 +417,166 @@ export const EMBALSE_WEBCAMS: WebcamStation[] = [
   },
 ];
 
+// ── The rest of MeteoGalicia's cameras ──────
+// The ones their camera list (jsonCamaras.action) has and the lists above did not: name, position and
+// image as that list gives them (29-dic-2026). It gives no viewing direction, so none is set. They show
+// in the whole-Galicia view and in the zone whose circle they stand in; nothing analyses their images.
+
+export const OTHER_MG_WEBCAMS: WebcamStation[] = [
+  {
+    id: 'mg-ribadeo',
+    name: 'Ribadeo',
+    source: 'meteogalicia',
+    lat: 43.5412, lon: -7.03614,
+    imageUrl: `${MG_IMG_BASE}/Ribadeoporto/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Lugo', concello: 'Ribadeo',
+  },
+  {
+    id: 'mg-penedodogalo',
+    name: 'Penedo do Galo',
+    source: 'meteogalicia',
+    lat: 43.66078, lon: -7.56288,
+    imageUrl: `${MG_IMG_BASE}/Penedodogalo/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Lugo', concello: 'Viveiro',
+  },
+  {
+    id: 'mg-carinho',
+    name: 'Cariño',
+    source: 'meteogalicia',
+    lat: 43.734, lon: -7.86335,
+    imageUrl: `${MG_IMG_BASE}/Carinho/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'A Coruña', concello: 'Cariño',
+  },
+  {
+    id: 'mg-aldeanova',
+    name: 'Aldea Nova',
+    source: 'meteogalicia',
+    lat: 43.5625, lon: -8.13282,
+    imageUrl: `${MG_IMG_BASE}/AldeaNova/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'A Coruña', concello: 'Narón',
+  },
+  {
+    id: 'mg-xesteiras',
+    name: 'Xesteiras',
+    source: 'meteogalicia',
+    lat: 42.6756, lon: -8.58618,
+    imageUrl: `${MG_IMG_BASE}/Radar/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Pontevedra', concello: 'Cuntis',
+  },
+  {
+    id: 'mg-ancares',
+    name: 'Ancares',
+    source: 'meteogalicia',
+    lat: 42.8208, lon: -6.9229,
+    imageUrl: `${MG_IMG_BASE}/Ancares/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Lugo', concello: 'Cervantes',
+  },
+  {
+    id: 'mg-cebreiro',
+    name: 'O Cebreiro',
+    source: 'meteogalicia',
+    lat: 42.707184, lon: -7.047038,
+    imageUrl: `${MG_IMG_BASE}/Cebreiro/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Lugo', concello: 'Pedrafita do Cebreiro',
+  },
+  {
+    id: 'mg-santiago',
+    name: 'San Lázaro',
+    source: 'meteogalicia',
+    lat: 42.8866, lon: -8.52099,
+    imageUrl: `${MG_IMG_BASE}/Santiago/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'A Coruña', concello: 'Santiago de Compostela',
+  },
+  {
+    id: 'mg-lardeira',
+    name: 'Lardeira',
+    source: 'meteogalicia',
+    lat: 42.3752, lon: -6.78346,
+    imageUrl: `${MG_IMG_BASE}/Lardeira/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Ourense', concello: 'Carballeda de Valdeorras',
+  },
+  {
+    id: 'mg-riotorto',
+    name: 'Ríotorto',
+    source: 'meteogalicia',
+    lat: 43.351746, lon: -7.265624,
+    imageUrl: `${MG_IMG_BASE}/Riotorto/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Lugo', concello: 'Riotorto',
+  },
+  {
+    id: 'mg-cospeito',
+    name: 'Cospeito',
+    source: 'meteogalicia',
+    lat: 43.24025, lon: -7.555114,
+    imageUrl: `${MG_IMG_BASE}/Cospeito/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Lugo', concello: 'Cospeito',
+  },
+  {
+    id: 'mg-monforte',
+    name: 'Monforte',
+    source: 'meteogalicia',
+    lat: 42.52398, lon: -7.511221,
+    imageUrl: `${MG_IMG_BASE}/Monforte/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Lugo', concello: 'Monforte de Lemos',
+  },
+  {
+    id: 'mg-cristosende',
+    name: 'Cristosende',
+    source: 'meteogalicia',
+    lat: 42.386322, lon: -7.488853,
+    imageUrl: `${MG_IMG_BASE}/Cristosende/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Ourense', concello: 'A Teixeira',
+  },
+  {
+    id: 'mg-cabodomundo',
+    name: 'Cabo do Mundo',
+    source: 'meteogalicia',
+    lat: 42.565315, lon: -7.670684,
+    imageUrl: `${MG_IMG_BASE}/Cabodomundo/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Lugo', concello: 'O Saviñao',
+  },
+  {
+    id: 'mg-rodicio',
+    name: 'Alto do Rodicio',
+    source: 'meteogalicia',
+    lat: 42.29801, lon: -7.595267,
+    imageUrl: `${MG_IMG_BASE}/Rodicio/ultima.jpg`,
+    refreshInterval: 300,
+    sector: 'all',
+    province: 'Ourense', concello: 'Maceda',
+  },
+];
+
 /** All webcams */
-export const ALL_WEBCAMS: WebcamStation[] = [...RIAS_WEBCAMS, ...NORTH_WEBCAMS, ...EMBALSE_WEBCAMS];
+export const ALL_WEBCAMS: WebcamStation[] = [...RIAS_WEBCAMS, ...NORTH_WEBCAMS, ...EMBALSE_WEBCAMS, ...OTHER_MG_WEBCAMS];
 
 const SITE_BY_ID = new Map(ALL_WEBCAMS.map((w) => [w.id, w.site ?? w.id]));
 

@@ -24,8 +24,18 @@ describe('utcDayParam', () => {
 describe('jsonRaiosUrl', () => {
   const now = Date.parse('2026-10-12T14:00:30Z');
 
-  it('just today in the middle of the day after a good poll', () => {
-    expect(jsonRaiosUrl(now, now - 5 * MIN)).toBe(BASE);
+  it('today from an hour before the last good poll, cloud-to-ground strikes', () => {
+    // now 14:00:30, last good poll 13:55:30 → from 12:55
+    expect(jsonRaiosUrl(now, now - 5 * MIN)).toBe(`${BASE}?data=12/10/2026%2012:55&tipo=0`);
+  });
+
+  it('after a long silence it asks from an hour before the last good poll, not from now', () => {
+    expect(jsonRaiosUrl(now, Date.parse('2026-10-12T09:10:00Z'))).toBe(`${BASE}?data=12/10/2026%2008:10&tipo=0`);
+  });
+
+  it('never from before 00:00 of today: that is the range of two days', () => {
+    const t = Date.parse('2026-10-12T00:50:30Z');
+    expect(jsonRaiosUrl(t, Date.parse('2026-10-12T00:45:30Z'))).toBe(`${BASE}?data=12/10/2026%2000:00&tipo=0`);
   });
 
   it('yesterday and today after a restart', () => {
@@ -43,7 +53,7 @@ describe('jsonRaiosUrl', () => {
 
   it('back to today alone once a poll after 00:30 has succeeded', () => {
     const t = Date.parse('2026-10-12T00:35:30Z');
-    expect(jsonRaiosUrl(t, Date.parse('2026-10-12T00:30:30Z'))).toBe(BASE);
+    expect(jsonRaiosUrl(t, Date.parse('2026-10-12T00:30:30Z'))).toBe(`${BASE}?data=12/10/2026%2000:00&tipo=0`);
   });
 
   it('the range crosses months and years', () => {

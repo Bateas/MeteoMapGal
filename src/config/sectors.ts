@@ -41,6 +41,12 @@ export interface Sector {
   blurb: string;
   /** The view of all Galicia at once: every station and every official warning, no zone of its own. */
   whole?: boolean;
+  /**
+   * What the map must show whole when the zone is chosen: [[west, south], [east, north]]. A fixed
+   * zoom fits one screen and cuts another: at zoom 8 a desktop showed Galicia up to A Coruña and
+   * left Ferrol, A Mariña and their buoys above the edge. Without it, `initialView` is used.
+   */
+  bounds?: [[number, number], [number, number]];
 }
 
 export const SECTORS: Sector[] = [
@@ -127,7 +133,9 @@ export const BETA_SECTORS: Sector[] = [
     whole: true,
     center: [-7.95, 42.80],
     radiusKm: 135,
-    initialView: { longitude: -7.95, latitude: 42.80, zoom: 8, pitch: 0, bearing: 0 },
+    initialView: { longitude: -8.05, latitude: 42.97, zoom: 7, pitch: 0, bearing: 0 },
+    // From the Miño to Estaca de Bares and its buoy offshore, from the Silleiro buoy to the Bierzo border.
+    bounds: [[-9.50, 41.80], [-6.70, 44.18]],
     meteoclimaticRegions: ['ESGAL15', 'ESGAL27', 'ESGAL32', 'ESGAL36'],
   },
   // Circles are a first cut by navigation area; the official warning zones are the limits to keep.

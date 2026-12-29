@@ -37,7 +37,7 @@ export function RoadmapSection() {
           <li>Lluvia ahora, niebla, incendios y calidad del aire, que salen solos cuando hace falta.</li>
           <li>Previsión por horas, olas de las próximas 24 horas y mareas.</li>
           <li>Avisos oficiales de MeteoGalicia.</li>
-          <li>{WEBCAM_COUNT} cámaras enlazadas a sus spots: {MG_WEBCAM_COUNT} de MeteoGalicia y {DGT_WEBCAM_COUNT} de la DGT.</li>
+          <li>{WEBCAM_COUNT} cámaras en el mapa: {MG_WEBCAM_COUNT} de MeteoGalicia y {DGT_WEBCAM_COUNT} de la DGT.</li>
           <li>Favoritos y compartir por enlace.</li>
         </ul>
       </section>

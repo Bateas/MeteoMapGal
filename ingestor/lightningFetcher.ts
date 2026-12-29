@@ -16,10 +16,16 @@
  * whole day of the switch, or any re-asked day) and mix two precisions in the archive. Seconds
  * are only used in memory, to measure how late strikes are published.
  *
- * The service answers whole UTC days: no parameters = today; `dataIni`/`dataFin` (dd/mm/yyyy,
- * up to 7 days) = a range. We ask for today, and for yesterday too right after a restart or in
- * the first half hour of the UTC day, so the strikes of 23:55 published at 00:01 are not lost.
+ * The service answers UTC days: no parameters = today; `dataIni`/`dataFin` (dd/mm/yyyy, up to 7
+ * days) = a range; and since 29-dic-2026 `data=dd/mm/yyyy HH:mm` = one day from that UTC hour on
+ * (we had suggested it on 13-oct: a storm day was ~730 KB on every poll). We ask for today from
+ * an hour before the last good poll, and for yesterday and today whole right after a restart or
+ * in the first half hour of the UTC day, so the strikes of 23:55 published at 00:01 are not lost.
  * Dedup is the PK (time, lat, lon) + ON CONFLICT DO NOTHING, so asking again is free.
+ *
+ * Since the same date each strike carries `tipo` (0 cloud-to-ground, 1 intra-cloud), and
+ * `tipo=1` asks for the intra-cloud ones. We read the field; we do not ask for them yet: it would
+ * be a second request every 5 minutes, and what counts a strike must first say which kind it means.
  *
  * Why persist raw strikes: the map keeps ~60 min in memory; without lat/lon/time history there
  * is no heatmap, no storm-path study and no ground truth for the storm predictor.
@@ -49,7 +55,7 @@ const FEED_SILENT_NOTICE_MS = 20 * 60_000;
 // ── Types ─────────────────────────────────────────────
 
 /** One strike as the official service gives it. `peakCurrent` is signed (negative = negative strike). */
-export interface JsonRaio { time: Date; lat: number; lon: number; peakCurrent: number | null }
+export interface JsonRaio { time: Date; lat: number; lon: number; peakCurrent: number | null; /** `tipo: 1`. Absent or 0 = cloud-to-ground. */ intraCloud?: boolean }
 
 export interface PersistedStrike {
   time: Date;
@@ -120,22 +126,25 @@ export function parseJsonRaios(body: unknown): JsonRaio[] | null {
       const t = typeof o.fecha === 'string' ? Date.parse(o.fecha + 'Z') : NaN;   // documented as UTC
       if (!Number.isFinite(t) || typeof o.lat !== 'number' || typeof o.lon !== 'number') continue;
       if (!Number.isFinite(o.lat) || !Number.isFinite(o.lon)) continue;
-      out.push({ time: new Date(t), lat: o.lat, lon: o.lon, peakCurrent: typeof o.peakCurrent === 'number' ? o.peakCurrent : null });
+      out.push({
+        time: new Date(t), lat: o.lat, lon: o.lon,
+        peakCurrent: typeof o.peakCurrent === 'number' ? o.peakCurrent : null,
+        intraCloud: o.tipo === 1,
+      });
     }
   }
   return out;
 }
 
-/** The persisted shape, time truncated to the minute (see the header). The service gives only
- *  cloud-to-ground strikes (MeteoGalicia offered on 9-oct to add intra-cloud ones with a flag:
- *  when it exists, read it here). */
+/** The persisted shape, time truncated to the minute (see the header). `cloudToCloud` is the
+ *  `tipo` of the service (29-dic-2026); we ask for cloud-to-ground only, so today it is false. */
 export function toPersisted(strikes: JsonRaio[]): PersistedStrike[] {
   return strikes.map((s) => ({
     time: new Date(Math.floor(s.time.getTime() / 60_000) * 60_000),
     lat: s.lat,
     lon: s.lon,
     peakCurrent: s.peakCurrent ?? 0,
-    cloudToCloud: false,
+    cloudToCloud: s.intraCloud === true,
     multiplicity: 1,
     isGalicia: isInGaliciaScope(s.lat, s.lon),
   }));
@@ -148,15 +157,31 @@ export function utcDayParam(ms: number): string {
   return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
 }
 
+/** How far before the last good poll the next one asks from: a strike is published ~5 min late,
+ *  and one published an hour late has not been seen. Asking again costs nothing (the PK dedups). */
+const ASK_BACK_MS = 60 * 60_000;
+
+/** HH:mm (UTC) of `ms`, for the `data=dd/mm/yyyy HH:mm` form of the service. */
+export function utcHourParam(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
 /**
- * What to ask for: today, or yesterday and today after a restart (`lastSuccessAt` null), after a
- * poll that missed the day change, or in the first half hour of the UTC day.
+ * What to ask for: today from an hour before the last good poll (cloud-to-ground strikes), or
+ * yesterday and today whole after a restart (`lastSuccessAt` null), after a poll that missed the
+ * day change, or in the first half hour of the UTC day.
  */
 export function jsonRaiosUrl(nowMs: number, lastSuccessAt: number | null): string {
   const dayStart = Math.floor(nowMs / 86_400_000) * 86_400_000;
   const needYesterday = lastSuccessAt == null || lastSuccessAt < dayStart + DAY_EDGE_MS || nowMs - dayStart < DAY_EDGE_MS;
-  if (!needYesterday) return JSON_RAIOS_URL;
-  return `${JSON_RAIOS_URL}?dataIni=${utcDayParam(dayStart - 86_400_000)}&dataFin=${utcDayParam(dayStart)}`;
+  if (needYesterday) {
+    return `${JSON_RAIOS_URL}?dataIni=${utcDayParam(dayStart - 86_400_000)}&dataFin=${utcDayParam(dayStart)}`;
+  }
+  // Never before 00:00 of today: the form takes one day, and yesterday is the branch above.
+  const from = Math.max(dayStart, lastSuccessAt - ASK_BACK_MS);
+  return `${JSON_RAIOS_URL}?data=${utcDayParam(dayStart)}%20${utcHourParam(from)}&tipo=0`;
 }
 
 /** Strike activity near Galicia: one in the last 5 min, or five in the last 15 (the same rule the

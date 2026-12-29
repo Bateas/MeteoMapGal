@@ -1,7 +1,7 @@
 /**
  * WebcamSymbolLayer — GPU-accelerated webcam markers via MapLibre symbol layer.
  *
- * Triangle shape rotated by camera azimuth to show viewing direction.
+ * Triangle shape rotated by camera azimuth to show viewing direction; a square where it is not known.
  * Neutral: green is «navegable» on a spot, and this is context, not a reading. The triangle already tells
  * it from the station circles and the buoy diamonds.
  * Click opens WebcamPopup with live image.
@@ -17,8 +17,12 @@ interface WebcamSymbolLayerProps {
   onSelectWebcam: (id: string | null) => void;
 }
 
-/** Register the webcam triangle icon (SDF mode for recoloring) */
+/** Register the webcam icons (SDF mode for recoloring): the triangle, and the square for no known direction */
 export async function registerWebcamIcon(map: maplibregl.Map): Promise<void> {
+  await Promise.all([registerTriangle(map), registerSquare(map)]);
+}
+
+async function registerTriangle(map: maplibregl.Map): Promise<void> {
   const id = 'webcam-triangle';
   if (map.hasImage(id)) return;
 
@@ -53,6 +57,30 @@ export async function registerWebcamIcon(map: maplibregl.Map): Promise<void> {
   }
 }
 
+/** The square for a camera whose viewing direction is not known: a triangle would point somewhere. */
+async function registerSquare(map: maplibregl.Map): Promise<void> {
+  const id = 'webcam-square';
+  if (map.hasImage(id)) return;
+
+  const size = 36;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(8, 8, size - 16, size - 16);
+
+  const img = await new Promise<HTMLImageElement>((resolve) => {
+    const image = new Image(size, size);
+    image.onload = () => resolve(image);
+    image.src = canvas.toDataURL('image/png');
+  });
+
+  if (!map.hasImage(id)) {
+    map.addImage(id, img, { sdf: true });
+  }
+}
+
 export function WebcamSymbolLayer({
   webcams,
   selectedWebcamId,
@@ -71,7 +99,8 @@ export function WebcamSymbolLayer({
         properties: {
           id: cam.id,
           name: cam.name,
-          azimuth: cam.azimuth,
+          // No key at all when the direction is not known: the layer tells the two apart with `has`.
+          ...(cam.azimuth != null ? { azimuth: cam.azimuth } : {}),
           isSelected: cam.id === selectedWebcamId ? 1 : 0,
         },
       });
@@ -127,11 +156,11 @@ export function WebcamSymbolLayer({
         id="webcams-icons"
         type="symbol"
         layout={{
-          'icon-image': 'webcam-triangle',
+          'icon-image': ['case', ['has', 'azimuth'], 'webcam-triangle', 'webcam-square'],
           'icon-size': iconSize,
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
-          'icon-rotate': ['get', 'azimuth'],
+          'icon-rotate': ['coalesce', ['get', 'azimuth'], 0],
           'icon-rotation-alignment': 'map',
           // Camera name below at higher zoom
           'text-field': ['step', ['zoom'], '', 11, ['get', 'name']],

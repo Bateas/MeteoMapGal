@@ -58,7 +58,9 @@ describe('zones in beta', () => {
 
   it('all Galicia has every camera; a zone in beta, the ones inside its circle', () => {
     expect(getWebcamsForSector(WHOLE_SECTOR_ID)).toEqual(ALL_WEBCAMS);
-    expect(getWebcamsForSector('marina').map((w) => w.name)).toEqual(['Burela']);
+    const marina = getWebcamsForSector('marina').map((w) => w.name);
+    for (const name of ['Burela', 'Ribadeo', 'Penedo do Galo']) expect(marina).toContain(name);
+    expect(marina).not.toContain('Baiona');
     expect(getWebcamsForSector('artabro').map((w) => w.name)).toContain('A Coruna (Dique)');
     expect(getWebcamsForSector('nope')).toEqual([]);
     expect(getWebcamsForSector('rias')).toEqual(RIAS_WEBCAMS);

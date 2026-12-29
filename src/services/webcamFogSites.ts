@@ -33,7 +33,10 @@ export function isUsableVision(sky: string): boolean {
 export const GLARE_MAX_OFF_AXIS_DEG = 60;
 export const GLARE_MAX_SUN_DEG = 35;
 
-export function sunInView(cam: { lat: number; lon: number; azimuth: number }, ms: number): boolean {
+export function sunInView(cam: { lat: number; lon: number; azimuth?: number }, ms: number): boolean {
+  // Direction not known: nothing to compare the sun with. Such a camera is never fog evidence anyway
+  // (see camerasForSector).
+  if (cam.azimuth == null) return false;
   const elev = solarElevationDeg(ms, cam.lat, cam.lon);
   if (elev <= 0 || elev > GLARE_MAX_SUN_DEG) return false;
   const off = Math.abs((((solarAzimuthDeg(ms, cam.lat, cam.lon) - cam.azimuth) % 360) + 540) % 360 - 180);
@@ -44,8 +47,9 @@ export function sunInView(cam: { lat: number; lon: number; azimuth: number }, ms
  * The cameras that can speak for a sector: its own (or shared) cameras within `maxKm` of its centre.
  * The camera feed carries every camera in Galicia; until 12-oct a fog at Cies counted in the Embalse,
  * one at A Coruna in the Rias, and the Ribadavia road camera (valley fog, 44 km inland) would have too.
+ * A camera with no known viewing direction is left out: it cannot be checked for the sun in its view.
  */
-export function camerasForSector<T extends { id: string; lat: number; lon: number; azimuth: number; sector: string }>(
+export function camerasForSector<T extends { id: string; lat: number; lon: number; azimuth?: number; sector: string }>(
   cameras: readonly T[],
   sectorId: string,
   centerLat: number,
@@ -55,6 +59,7 @@ export function camerasForSector<T extends { id: string; lat: number; lon: numbe
   const out = new Map<string, { lat: number; lon: number; azimuth: number }>();
   for (const w of cameras) {
     if (w.sector !== sectorId && w.sector !== 'all') continue;
+    if (w.azimuth == null) continue;
     if (haversineDistance(centerLat, centerLon, w.lat, w.lon) > maxKm) continue;
     out.set(w.id, { lat: w.lat, lon: w.lon, azimuth: w.azimuth });
   }

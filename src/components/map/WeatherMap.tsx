@@ -160,6 +160,9 @@ function buildMapStyle(styleId: MapStyleId): maplibregl.StyleSpecification {
   };
 }
 
+/** Room around a zone shown by its bounds, so nothing on the edge sits under a button. */
+const SECTOR_BOUNDS_PADDING = 28;
+
 export function WeatherMap() {
   const mapRef = useRef<MapRef | null>(null);
   /** A sector switch arrived before the map existed; applied on load. */
@@ -170,6 +173,7 @@ export function WeatherMap() {
   // Its own question: a zone of the north in beta shows its buoys and no other sea layer.
   const hasBuoys = sectorHasBuoys(sectorId);
   const sectorInitialView = useSectorStore((s) => s.activeSector.initialView);
+  const sectorBounds = useSectorStore((s) => s.activeSector.bounds);
   const styleChoice = useMapStyleStore((s) => s.activeStyleId);
   const theme = useThemeStore((s) => s.theme);
   const activeStyleId = resolveStyleId(styleChoice, theme);
@@ -354,17 +358,22 @@ export function WeatherMap() {
     if (selectedUserSpotId) selectUserSpot(null);
     setPlacingSpot(false); // exit "Crear spot" placement mode on sector switch
     const { longitude, latitude, zoom, pitch, bearing } = sectorInitialView;
-    map.flyTo({
-      center: [longitude, latitude],
-      zoom,
-      pitch,
-      bearing,
-      duration: 2000,
-    });
+    if (sectorBounds) {
+      // The whole of it, whatever the size of the screen.
+      map.fitBounds(sectorBounds, { padding: SECTOR_BOUNDS_PADDING, pitch, bearing, duration: 2000 });
+    } else {
+      map.flyTo({
+        center: [longitude, latitude],
+        zoom,
+        pitch,
+        bearing,
+        duration: 2000,
+      });
+    }
   // initialView is derived from sector id (immutable configs), but include it
   // so the linter sees all values used inside the effect are listed.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- selection getters/setters intentionally omitted: only react to sector changes
-  }, [sectorId, sectorInitialView]);
+  }, [sectorId, sectorInitialView, sectorBounds]);
 
   /** Fly to a specific target (triggered from the lists). */
   useEffect(() => {
@@ -436,8 +445,10 @@ export function WeatherMap() {
       // The sector changed before the map existed: put the camera where the
       // sector the app is in now wants it (see the sector effect above).
       pendingSectorViewRef.current = false;
-      const { longitude, latitude, zoom, pitch, bearing } = useSectorStore.getState().activeSector.initialView;
-      map.jumpTo({ center: [longitude, latitude], zoom, pitch, bearing });
+      const now = useSectorStore.getState().activeSector;
+      const { longitude, latitude, zoom, pitch, bearing } = now.initialView;
+      if (now.bounds) map.fitBounds(now.bounds, { padding: SECTOR_BOUNDS_PADDING, pitch, bearing, duration: 0 });
+      else map.jumpTo({ center: [longitude, latitude], zoom, pitch, bearing });
     }
     // The sector effect could not clear the selection without a map: a spot remembered from another
     // sector stays selected, and its card would open over this one. A shared link's spot is of this sector.
@@ -461,7 +472,7 @@ export function WeatherMap() {
         ref={mapRef}
         mapLib={maplibregl}
         locale={MAP_LOCALE}
-        initialViewState={sectorInitialView}
+        initialViewState={sectorBounds ? { bounds: sectorBounds, fitBoundsOptions: { padding: SECTOR_BOUNDS_PADDING } } : sectorInitialView}
         style={{ width: '100%', height: '100%' }}
         mapStyle={mapStyle}
         // Flat 2D only: tilting brings back the terrain-less perspective view

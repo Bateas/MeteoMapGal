@@ -32,6 +32,21 @@ describe('parseJsonRaios', () => {
     expect(strikes[1]).toMatchObject({ lat: 43.7784, lon: -6.6218, peakCurrent: -14 });
   });
 
+  it('reads the kind of each strike (real body of the service, 29-dic-2026)', () => {
+    const body = { raios: [{ data: '2026-04-28T18:00:00', numRaiosTotal: 2, numRaiosGalicia: 789, listaRaios: [
+      { fecha: '2026-04-28T18:01:35', lat: 40.8252, lon: -6.9143, peakCurrent: 91, tipo: 0 },
+      { fecha: '2026-04-28T18:03:31', lat: 42.4325, lon: -9.2193, peakCurrent: 19, tipo: 1 },
+    ] }] };
+    const strikes = parseJsonRaios(body)!;
+    expect(strikes.map((s) => s.intraCloud)).toEqual([false, true]);
+    expect(toPersisted(strikes).map((s) => s.cloudToCloud)).toEqual([false, true]);
+  });
+
+  it('a strike without the field is cloud-to-ground, as before the field existed', () => {
+    const body = { raios: [{ listaRaios: [{ fecha: '2026-10-07T01:46:13', lat: 43, lon: -8, peakCurrent: -9 }] }] };
+    expect(toPersisted(parseJsonRaios(body)!)[0].cloudToCloud).toBe(false);
+  });
+
   it('reads every day of a range answer (one element per day)', () => {
     const body = {
       raios: [
