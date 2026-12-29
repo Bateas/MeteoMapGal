@@ -124,6 +124,8 @@ export interface SailingSpot {
   webcams?: SpotWebcam[];
   /** Nearest IHM tide station ID (from tideClient.ts) for tide summary in popup */
   tideStationId?: string;
+  /** MeteoGalicia's id of this beach in their beach forecast (jsonPredPraia), where the spot is one. */
+  mgBeachId?: number;
 
   // ── Beta / Surf fields ──────────────────────────────────────
   /** Beta flag — spot is experimental, shown with BETA badge */
@@ -149,6 +151,7 @@ export interface SailingSpot {
 export const RIAS_SPOTS: SailingSpot[] = [
   {
     id: 'cesantes',
+    mgBeachId: 2089, // Praia de Cesantes
     name: 'Cesantes (fondo de la ría)',
     shortName: 'Cesantes',
     icon: 'sailboat',
@@ -402,6 +405,7 @@ export const RIAS_SPOTS: SailingSpot[] = [
   },
   {
     id: 'limens',
+    mgBeachId: 2128, // Praia de Liméns
     name: 'Liméns (Cangas)',
     shortName: 'Liméns',
     icon: 'sailboat',
@@ -559,6 +563,7 @@ export const RIAS_SPOTS: SailingSpot[] = [
   },
   {
     id: 'vao',
+    mgBeachId: 2070, // Praia O Vao
     name: 'Praia do Vao (Vigo)',
     shortName: 'Vao',
     icon: 'sailboat',
@@ -612,6 +617,7 @@ export const RIAS_SPOTS: SailingSpot[] = [
   },
   {
     id: 'lanzada',
+    mgBeachId: 2236, // Praia da Lanzada
     name: 'Praia da Lanzada',
     shortName: 'A Lanzada',
     icon: 'sailboat',
@@ -689,6 +695,7 @@ export const RIAS_SPOTS: SailingSpot[] = [
 
   {
     id: 'surf-patos',
+    mgBeachId: 2061, // Praia de Patos
     name: 'Patos (Surf)',
     shortName: 'Patos',
     icon: 'waves',
@@ -735,6 +742,7 @@ export const RIAS_SPOTS: SailingSpot[] = [
   },
   {
     id: 'surf-lanzada',
+    mgBeachId: 2236, // Praia da Lanzada
     name: 'A Lanzada (Surf)',
     shortName: 'Lanzada Surf',
     icon: 'waves',
@@ -958,6 +966,11 @@ export const EMBALSE_SPOTS: SailingSpot[] = [
 
 /** All spots from both sectors */
 export const ALL_SPOTS: SailingSpot[] = [...RIAS_SPOTS, ...EMBALSE_SPOTS];
+
+/** The MeteoGalicia beaches our spots name: the only ones the server asks their beach forecast for. */
+export const MG_BEACH_IDS: ReadonlySet<number> = new Set(
+  ALL_SPOTS.map((s) => s.mgBeachId).filter((id): id is number => id != null),
+);
 
 /**
  * Spots that are actual BEACHES (sand you sit on / swim from) — eligible for

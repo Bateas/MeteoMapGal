@@ -1614,3 +1614,33 @@ DO $$ BEGIN
     GRANT SELECT ON surf_wave_log TO ml_job;
   END IF;
 END $$;
+
+-- ── MeteoGalicia beach forecast log ──────────────────────
+-- A few times a day, what MeteoGalicia's beach forecast says for today at the beaches our spots
+-- name: the sea in their three steps, the water and the UV. One row for the day before their
+-- update of that day and one after it. Kept to compare with surf_wave_log and the buoys; nothing
+-- reads the table and nothing is shown (ingestor/mgBeachLog.ts).
+CREATE TABLE IF NOT EXISTS mg_beach_log (
+  day            DATE        NOT NULL,   -- local day the forecast line is for
+  beach_id       INTEGER     NOT NULL,   -- their id of the beach
+  updated        BOOLEAN     NOT NULL,   -- whether they had updated that day's forecast when read
+  spot_id        TEXT        NOT NULL,   -- our spot that names the beach
+  first_seen     TIMESTAMPTZ NOT NULL,
+  last_seen      TIMESTAMPTZ NOT NULL,
+  updated_at     TIMESTAMPTZ,            -- their update time, NULL while not updated that day
+  sea_morning    SMALLINT,               -- 1 weak, 2 moderate, 3 strong
+  sea_afternoon  SMALLINT,
+  sea_night      SMALLINT,
+  water_c        REAL,
+  uv_max         REAL,
+  PRIMARY KEY (day, beach_id, updated)
+);
+GRANT SELECT, INSERT, UPDATE ON mg_beach_log TO meteomap_app;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grafana_ro') THEN
+    GRANT SELECT ON mg_beach_log TO grafana_ro;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ml_job') THEN
+    GRANT SELECT ON mg_beach_log TO ml_job;
+  END IF;
+END $$;

@@ -44,6 +44,7 @@ import { runMetarArchive, METAR_ARCHIVE_INTERVAL_MS } from './metarArchive.js';
 import { runMgWarningsArchive, MG_WARNINGS_EVERY_MS } from './mgWarningsArchive.js';
 import { runPoemWaveForecast, POEM_WAVE_EVERY_MS } from './poemWaveForecast.js';
 import { runSurfWaveLog, SURF_WAVE_LOG_EVERY_MS } from './surfWaveLog.js';
+import { runMgBeachLog, MG_BEACH_LOG_EVERY_MS } from './mgBeachLog.js';
 import { runIntecmarArchive, INTECMAR_CHECK_MS } from './intecmarArchive.js';
 import { runIntecmarHistory } from './intecmarHistory.js';
 import { runMgHourlyArchive } from './mgHourlyArchive.js';
@@ -125,6 +126,7 @@ let metarTimer: ReturnType<typeof setInterval> | null = null;
 let mgWarningsTimer: ReturnType<typeof setInterval> | null = null;
 let poemWaveTimer: ReturnType<typeof setInterval> | null = null;
 let surfWaveLogTimer: ReturnType<typeof setInterval> | null = null;
+let mgBeachLogTimer: ReturnType<typeof setInterval> | null = null;
 let intecmarTimer: ReturnType<typeof setInterval> | null = null;
 let intecmarHistoryTimer: ReturnType<typeof setInterval> | null = null;
 let mgHourlyTimer: ReturnType<typeof setInterval> | null = null;
@@ -704,6 +706,10 @@ async function start(): Promise<void> {
   setTimeout(() => { void runSurfWaveLog(); }, 440_000);
   surfWaveLogTimer = setInterval(() => { void runSurfWaveLog(); }, SURF_WAVE_LOG_EVERY_MS);
 
+  // What MeteoGalicia's beach forecast says at the beaches our spots name, every four hours (mgBeachLog.ts).
+  setTimeout(() => { void runMgBeachLog(); }, 500_000);
+  mgBeachLogTimer = setInterval(() => { void runMgBeachLog(); }, MG_BEACH_LOG_EVERY_MS);
+
   // INTECMAR's own record of the platforms and the CTD casts (intecmarArchive.ts): checked hourly,
   // runs once per UTC day after 01:00 and asks only what the table still lacks. 300s stagger, after METAR.
   setTimeout(() => { void runIntecmarArchive(); }, 300_000);
@@ -757,6 +763,7 @@ async function shutdown(signal: string): Promise<void> {
   if (mgWarningsTimer) clearInterval(mgWarningsTimer);
   if (poemWaveTimer) clearInterval(poemWaveTimer);
   if (surfWaveLogTimer) clearInterval(surfWaveLogTimer);
+  if (mgBeachLogTimer) clearInterval(mgBeachLogTimer);
   if (intecmarTimer) clearInterval(intecmarTimer);
   if (intecmarHistoryTimer) clearInterval(intecmarHistoryTimer);
   if (mgHourlyTimer) clearInterval(mgHourlyTimer);
