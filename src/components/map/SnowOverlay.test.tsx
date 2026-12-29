@@ -18,7 +18,7 @@ const fetchSnow = vi.fn<() => Promise<SnowState | null>>();
 vi.mock('../../api/snowClient', () => ({ fetchSnow: () => fetchSnow() }));
 
 import { SnowOverlay } from './SnowOverlay';
-import { snowMarks, snowSpan } from '../../services/snowMarks';
+import { snowDay, snowLabel, snowMarks, snowSpan } from '../../services/snowMarks';
 import { useSectorStore } from '../../store/sectorStore';
 import { ALL_SECTORS } from '../../config/sectors';
 
@@ -54,12 +54,32 @@ describe('when', () => {
   });
 });
 
+describe('what is forecast says when', () => {
+  const now = Date.parse('2026-12-29T20:00:00Z');
+  const [m] = snowMarks({ at: '', real: [], possible: [poio] }, 5);
+  it('hoy, mañana, or the weekday, in the time of Galicia', () => {
+    expect(snowDay('2026-12-29T22:00:00Z', now)).toBe('hoy');
+    expect(snowDay('2026-12-29T19:00:00Z', now)).toBe('hoy');
+    expect(snowDay('2026-12-29T23:30:00Z', now)).toBe('mañana');
+    expect(snowDay('2026-12-31T00:00:00Z', now)).toBe('jueves');
+  });
+  it('at every distance: a flake alone read as snow that was there', () => {
+    expect(snowLabel(m, 0, now)).toBe('jueves');
+    expect(snowLabel(m, 1, now)).toBe('jueves · 7-15 cm');
+    expect(snowLabel(m, 2, now)).toBe('Alto do Poio · jueves 1 h · 7-15 cm');
+  });
+  it('snow on the ground carries no day', () => {
+    const [real] = snowMarks({ at: '', real: [ancares], possible: [] }, 5);
+    expect([0, 1, 2].map((n) => snowLabel(real, n, now))).toEqual(['', 'más de 15 cm', 'Ancares · más de 15 cm']);
+  });
+});
+
 describe('the layer', () => {
   it('shows the flakes even when the relief cannot be read, and a tap opens the card', async () => {
     fetchSnow.mockResolvedValue({ at: '', real: [ancares], possible: [manzaneda] });
     render(<SnowOverlay />);
     await vi.advanceTimersByTimeAsync(5_000);
-    const flake = await screen.findByRole('button', { name: /Manzaneda: puede dejar 7-15 cm de nieve/ });
+    const flake = await screen.findByRole('button', { name: /Manzaneda: puede dejar 7-15 cm de nieve, mañana/ });
     expect(screen.getByRole('button', { name: /Ancares: nieve en el suelo, más de 15 cm/ })).toBeTruthy();
     fireEvent.click(flake);
     expect(screen.getByRole('dialog').textContent).toContain('Puede dejar 7-15 cm de nieve, el jueves 31, de 1 a 6 h');

@@ -14,9 +14,9 @@
  * the last archived issue is read from the table, so restarts do not repeat the requests. About
  * 40 points, one after another, twice a day.
  *
- * Since 29-dic-2026 also at fifteen MeteoGalicia stations above 900 m ('monte:<station_id>'), with the snow
+ * Since 29-dic-2026 also in the mountains ('monte:*'), most at MeteoGalicia stations above 900 m, with the snow
  * level: from 21-oct to 22-dic fifteen days had precipitation at 1 °C or less up there, and what the model
- * had said of each could not be recovered. Kept to judge it; nothing is shown.
+ * had said of each could not be recovered. The map shows it (snowState.ts).
  */
 import { getPool } from './db.js';
 import { log } from './logger.js';
@@ -24,23 +24,33 @@ import { fetchWrfForecast, isMeteoSixConfigured } from './meteoSixFetcher.js';
 import { buildArchiveRows, writeArchiveRows } from './forecastArchive.js';
 import { nwpAllPoints, type NwpPoint } from './nwpPreviousLogic.js';
 
-/** Stations with thermometer and rain gauge, from 981 to 1758 m, spread over the mountains of Galicia. */
-export const MOUNTAIN_POINTS: readonly (NwpPoint & { altM: number })[] = [
-  { id: 'monte:mg_10131', lat: 42.2602, lon: -7.2983, altM: 1758 }, // Cabeza de Manzaneda
-  { id: 'monte:mg_10130', lat: 42.3752, lon: -6.7834, altM: 1620 }, // Lardeira
-  { id: 'monte:mg_10062', lat: 42.8208, lon: -6.9229, altM: 1364 }, // Ancares
-  { id: 'monte:mg_10201', lat: 42.7123, lon: -7.1257, altM: 1330 }, // Alto do Poio
-  { id: 'monte:mg_10132', lat: 42.7071, lon: -7.0471, altM: 1310 }, // O Cebreiro
-  { id: 'monte:mg_10204', lat: 42.3406, lon: -6.7652, altM: 1280 }, // Casaio
-  { id: 'monte:mg_10115', lat: 42.3554, lon: -7.0086, altM: 1229 }, // Serra do Eixe
-  { id: 'monte:mg_19037', lat: 42.2111, lon: -6.9918, altM: 1217 }, // Corzos
-  { id: 'monte:mg_10119', lat: 41.9036, lon: -7.9719, altM: 1059 }, // Xurés
-  { id: 'monte:mg_10048', lat: 42.1196, lon: -7.3446, altM: 1026 }, // O Invernadeiro
-  { id: 'monte:mg_10117', lat: 42.3939, lon: -7.2972, altM: 1026 }, // San Xoán de Río
-  { id: 'monte:mg_19041', lat: 42.0175, lon: -7.0489, altM: 1025 }, // A Mezquita
-  { id: 'monte:mg_10122', lat: 42.5798, lon: -7.9331, altM: 991 }, // Serra do Faro
-  { id: 'monte:mg_19018', lat: 43.0319, lon: -7.1878, altM: 990 }, // Fontaneira
-  { id: 'monte:mg_10057', lat: 42.2987, lon: -7.5907, altM: 981 }, // Alto do Rodicio
+export interface MountainPoint extends NwpPoint { name: string; altM: number }
+
+/**
+ * Where the snow is asked for. First the stations with thermometer and rain gauge, from 981 to 1758 m, where the
+ * forecast can be judged. Then summits with no such station within 35 km or well above it: without them
+ * the map borrowed the snow of the next range (29-dec: Faro de Avión drawn from Serra do Faro, 41 km away).
+ */
+export const MOUNTAIN_POINTS: readonly MountainPoint[] = [
+  { id: 'monte:mg_10131', name: 'Cabeza de Manzaneda', lat: 42.2602, lon: -7.2983, altM: 1758 },
+  { id: 'monte:mg_10130', name: 'Lardeira', lat: 42.3752, lon: -6.7834, altM: 1620 },
+  { id: 'monte:mg_10062', name: 'Ancares', lat: 42.8208, lon: -6.9229, altM: 1364 },
+  { id: 'monte:mg_10201', name: 'Alto do Poio', lat: 42.7123, lon: -7.1257, altM: 1330 },
+  { id: 'monte:mg_10132', name: 'O Cebreiro', lat: 42.7071, lon: -7.0471, altM: 1310 },
+  { id: 'monte:mg_10204', name: 'Casaio', lat: 42.3406, lon: -6.7652, altM: 1280 },
+  { id: 'monte:mg_10115', name: 'Serra do Eixe', lat: 42.3554, lon: -7.0086, altM: 1229 },
+  { id: 'monte:mg_19037', name: 'Corzos', lat: 42.2111, lon: -6.9918, altM: 1217 },
+  { id: 'monte:mg_10119', name: 'Xurés', lat: 41.9036, lon: -7.9719, altM: 1059 },
+  { id: 'monte:mg_10048', name: 'O Invernadeiro', lat: 42.1196, lon: -7.3446, altM: 1026 },
+  { id: 'monte:mg_10117', name: 'San Xoán de Río', lat: 42.3939, lon: -7.2972, altM: 1026 },
+  { id: 'monte:mg_19041', name: 'A Mezquita', lat: 42.0175, lon: -7.0489, altM: 1025 },
+  { id: 'monte:mg_10122', name: 'Serra do Faro', lat: 42.5798, lon: -7.9331, altM: 991 },
+  { id: 'monte:mg_19018', name: 'Fontaneira', lat: 43.0319, lon: -7.1878, altM: 990 },
+  { id: 'monte:mg_10057', name: 'Alto do Rodicio', lat: 42.2987, lon: -7.5907, altM: 981 },
+  { id: 'monte:faro_avion', name: 'Faro de Avión', lat: 42.300, lon: -8.262, altM: 1155 },
+  { id: 'monte:xistral', name: 'O Xistral', lat: 43.450, lon: -7.530, altM: 1000 },
+  { id: 'monte:larouco', name: 'Larouco', lat: 41.880, lon: -7.720, altM: 1525 },
+  { id: 'monte:trevinca', name: 'Pena Trevinca', lat: 42.243, lon: -6.796, altM: 2127 },
 ];
 
 /** What one cycle asks: the buoys first (the due check reads them), then the spots and the mountains. */

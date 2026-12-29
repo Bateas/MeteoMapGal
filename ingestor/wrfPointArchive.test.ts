@@ -54,9 +54,10 @@ describe('snow level in the mountains (29-dic)', () => {
   });
 
   it('they stand high and inside Galicia', () => {
-    expect(MOUNTAIN_POINTS.length).toBe(15);
+    expect(MOUNTAIN_POINTS.length).toBe(19);
+    expect(new Set(MOUNTAIN_POINTS.map((p) => p.name)).size).toBe(19);
     for (const p of MOUNTAIN_POINTS) {
-      expect(p.id).toMatch(/^monte:mg_\d+$/);
+      expect(p.id).toMatch(/^monte:(mg_\d+|[a-z_]+)$/);
       expect(p.altM, p.id).toBeGreaterThan(900);
       expect(p.lat).toBeGreaterThan(41.8);
       expect(p.lat).toBeLessThan(43.9);

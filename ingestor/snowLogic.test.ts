@@ -71,8 +71,10 @@ describe('since when it counts', () => {
 
 describe('the forecast rows', () => {
   it('one point per place, with every hour for the graph and the wet ones for the sum', () => {
-    const row = (h: number, level: number, mm: number | null) => ({ station_id: 'mg_10132', name: 'O Cebreiro', lat: 42.7, lon: -7.05, alt: 1310, valid_time: new Date(Date.UTC(2026, 11, 31, h)), level, mm });
-    const [p] = groupForecast([row(0, 1137.4, 0), row(1, 1100, 0.44), row(2, 1080, null)]);
+    const row = (h: number, level: number, mm: number | null) => ({ sector: 'monte:mg_10132', valid_time: new Date(Date.UTC(2026, 11, 31, h)), level, mm });
+    const [p, ...rest] = groupForecast([row(0, 1137.4, 0), row(1, 1100, 0.44), row(2, 1080, null), { ...row(3, 900, 1), sector: 'monte:gone' }]);
+    expect(rest).toEqual([]);
+    expect(p).toMatchObject({ id: 'mg_10132', name: 'O Cebreiro', altM: 1310 });
     expect(p.series).toHaveLength(3);
     expect(p.series![0]).toEqual(['2026-12-31T00:00:00.000Z', 1137, 0]);
     expect(p.hours).toEqual([[1100, 0.4]]);

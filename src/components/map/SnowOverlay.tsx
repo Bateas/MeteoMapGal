@@ -1,7 +1,8 @@
 /**
  * Snow on the relief. White: there is snow on the ground, by the mountain stations, more solid the
  * thicker it is. White dots: it may snow in the next 48 h, bigger where more is expected. Each range carries a
- * flake; closer it says the centimetres, closer still the name, and a tap opens its card.
+ * flake and the day it starts; closer it says the centimetres, closer still the name and the hour, and a tap
+ * opens its card.
  *
  * It draws only when there is something to say, so on most days it costs one small request. Demo links:
  * `?simnieve=real` is 19 to 21-dec-2026 as the stations measured it, `?simnieve=posible` the forecast of 29-dec,
@@ -12,7 +13,7 @@ import { Source, Layer, Marker, useMap, type SourceProps } from 'react-map-gl/ma
 import { loadElevationSampler, lngLatToTileXY, type Bbox } from '../../api/demElevation';
 import { fetchSnow } from '../../api/snowClient';
 import { paintSnow, paintVeil, snowAmounts, snowDepthWords, snowDots, snowMmAt, type SnowGrid, type SnowKind, type SnowPoint, type SnowState } from '../../services/snowField';
-import { snowMarks } from '../../services/snowMarks';
+import { snowDay, snowLabel, snowMarks } from '../../services/snowMarks';
 import { useVisibilityPolling } from '../../hooks/useVisibilityPolling';
 import { useSectorStore } from '../../store/sectorStore';
 import { resolveStyleId, useMapStyleStore } from '../../store/mapStyleStore';
@@ -29,7 +30,7 @@ const ZOOM = 9;
 const TILE = 256;
 const CELL_M = 226;
 const UP = 3;
-const AREA: Bbox = { west: -8.6, east: -6.05, south: 41.7, north: 43.3 };
+const AREA: Bbox = { west: -8.6, east: -6.05, south: 41.7, north: 43.75 };
 
 const simMode = (): string | null => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('simnieve'));
 
@@ -155,7 +156,9 @@ export const SnowOverlay = memo(function SnowOverlay() {
     return () => { map.off('zoom', read); };
   }, [mapRef, any]);
 
-  if (!any) return null;
+  if (!any || !state) return null;
+  // The demo links show a day of their own; everything else is told from the present.
+  const now = sim !== null ? Date.parse(state.at) : Date.now();
   const open = marks.find((m) => `${m.kind}:${m.point.id}` === openId);
   return (
     <>
@@ -164,22 +167,24 @@ export const SnowOverlay = memo(function SnowOverlay() {
           <Layer id={p.id} type="raster" paint={{ 'raster-opacity': 1, 'raster-resampling': 'linear', 'raster-fade-duration': 0 }} />
         </Source>
       ))}
-      {marks.map(({ point, kind, words }) => {
+      {marks.map((mark) => {
+        const { point, kind, words, from } = mark;
         const real = kind === 'real';
+        const label = snowLabel(mark, near, now);
         const ink = real ? '#ffffff' : '#1d4ed8';
         return (
           <Marker key={`${kind}:${point.id}`} longitude={point.lon} latitude={point.lat} anchor="bottom" style={{ zIndex: 22 }}>
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setOpenId(`${kind}:${point.id}`); }}
-              aria-label={real ? `${point.name}: nieve en el suelo${words ? `, ${words}` : ''}` : `${point.name}: puede dejar ${words} de nieve`}
+              aria-label={real ? `${point.name}: nieve en el suelo${words ? `, ${words}` : ''}` : `${point.name}: puede dejar ${words} de nieve${from ? `, ${snowDay(from, now)}` : ''}`}
               style={{
                 display: 'flex', alignItems: 'center', gap: 4, borderRadius: 999, fontSize: 11, fontWeight: 600, lineHeight: 1, whiteSpace: 'nowrap', cursor: 'pointer',
-                padding: near === 0 ? 4 : '4px 8px', background: real ? '#1d4ed8' : '#ffffff', color: ink, border: real ? '1.5px solid #ffffff' : '1.5px dashed #1d4ed8',
+                padding: label ? '4px 8px' : 4, background: real ? '#1d4ed8' : '#ffffff', color: ink, border: real ? '1.5px solid #ffffff' : '1.5px dashed #1d4ed8',
               }}
             >
               <WeatherIcon id="snowflake" size={13} />
-              {near === 0 ? null : <span>{near === 2 ? `${point.name}${words ? ' · ' : ''}` : ''}{words ?? (near === 1 ? 'nieve' : '')}</span>}
+              {label && <span>{label}</span>}
             </button>
           </Marker>
         );
