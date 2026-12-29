@@ -100,7 +100,7 @@ describe('useSurfMarineData', () => {
     useSpotStore.setState({ scores: new Map([['surf-lanzada', score('surf-lanzada', 60)]]) });
     renderHook(() => useSurfMarineData());
 
-    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(3));
+    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(4));
     const e = useSpotStore.getState().surfWaveCache.get('surf-lanzada')!;
     expect(e.hours).toHaveLength(48);
     expect(e.basis).toBe('modelo');
@@ -113,9 +113,9 @@ describe('useSurfMarineData', () => {
   it('a wind shift re-decides from the stored hours without downloading again', async () => {
     useSpotStore.setState({ scores: new Map([['surf-lanzada', score('surf-lanzada', 60)]]) });
     renderHook(() => useSurfMarineData());
-    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(3));
+    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(4));
     const calls = fetchMock.mock.calls.length;
-    expect(calls).toBe(3);
+    expect(calls).toBe(4);
 
     act(() => {
       useSpotStore.setState({ scores: new Map([['surf-lanzada', score('surf-lanzada', 270)]]) });
@@ -131,7 +131,7 @@ describe('useSurfMarineData', () => {
 
   it('flags a pending wind while the spot has no score, and clears it when one arrives', async () => {
     renderHook(() => useSurfMarineData());
-    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(3));
+    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(4));
     expect(useSpotStore.getState().surfWaveCache.get('surf-lanzada')!.windPending).toBe(true);
 
     act(() => {
@@ -155,10 +155,11 @@ describe('useSurfMarineData', () => {
     expect(useSpotStore.getState().surfWaveCache.size).toBe(0);
 
     act(() => setSector('rias'));
-    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(3));
+    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(4));
     expect(fetchMock.mock.calls.map((c) => String(c[0]))).toEqual([
       '/api/v1/marine?spot=surf-patos',
       '/api/v1/marine?spot=surf-lanzada',
+      '/api/v1/marine?spot=surf-montalvo',
       '/api/v1/marine?spot=surf-corrubedo',
     ]);
   });
@@ -167,7 +168,7 @@ describe('useSurfMarineData', () => {
     readingSet(10, 1); // 10 % fresh → still arriving
     useSpotStore.setState({ scores: new Map([['surf-lanzada', noWindScore('surf-lanzada')]]) });
     renderHook(() => useSurfMarineData());
-    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(3));
+    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(4));
     expect(useSpotStore.getState().surfWaveCache.get('surf-lanzada')!.windPending).toBe(true);
 
     // The set completes; the engine re-scores (a new scores Map) and the spot
@@ -204,7 +205,7 @@ describe('useSurfMarineData', () => {
     fetchMock.mockImplementation(async () => ({ ok: false, json: async () => ({}) }));
     useSpotStore.setState({ scores: new Map([['surf-patos', score('surf-patos', 190)]]) });
     renderHook(() => useSurfMarineData());
-    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(3));
+    await waitFor(() => expect(useSpotStore.getState().surfWaveCache.size).toBe(4));
     const e = useSpotStore.getState().surfWaveCache.get('surf-patos')!;
     expect(e.verdict).toBeNull();
     expect(e.waveHeight).toBeNull();

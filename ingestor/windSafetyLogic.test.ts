@@ -295,8 +295,8 @@ describe('wind areas', () => {
   it('every spot of the config falls in the area of its ría', () => {
     const by: Record<string, string[]> = {};
     for (const s of safetySpots()) (by[windAreaOf(s)] ??= []).push(s.id);
-    expect(by.vigo?.sort()).toEqual(['bocana', 'centro-ria', 'cesantes', 'cies-ria', 'limens', 'surf-patos', 'vao']);
-    expect(by.pontevedra?.sort()).toEqual(['lanzada', 'lourido', 'surf-lanzada']);
+    expect(by.vigo?.sort()).toEqual(['bocana', 'centro-ria', 'cesantes', 'cies-ria', 'limens', 'praia-america', 'rodas', 'samil', 'surf-patos', 'vao']);
+    expect(by.pontevedra?.sort()).toEqual(['lanzada', 'lourido', 'silgar', 'surf-lanzada', 'surf-montalvo']);
     expect(by.arousa?.sort()).toEqual(['castineiras', 'illa-arousa', 'surf-corrubedo']);
     expect(by.embalse?.sort()).toEqual(['belesar', 'castrelo', 'velle']);
   });

@@ -19,7 +19,8 @@ import type { IconId } from '../components/icons/WeatherIcons';
 
 /** Type-safe spot identifiers for exhaustive matching */
 export type SpotId = 'cesantes' | 'bocana' | 'centro-ria' | 'cies-ria' | 'lourido' | 'castineiras' | 'vao' | 'lanzada' | 'illa-arousa' | 'limens' | 'castrelo' | 'belesar' | 'velle'
-  | 'surf-patos' | 'surf-lanzada' | 'surf-corrubedo';
+  | 'samil' | 'praia-america' | 'silgar' | 'rodas'
+  | 'surf-patos' | 'surf-lanzada' | 'surf-corrubedo' | 'surf-montalvo';
 
 export interface WindPattern {
   name: string;
@@ -693,6 +694,106 @@ export const RIAS_SPOTS: SailingSpot[] = [
   // Swell-oriented spots. Scoring uses wind data for now;
   // surf-specific scoring (swell + tide + direction) is planned.
 
+  // ── Beaches added on 29-dic-2026 ─────────────────────────────
+  // Position from MeteoGalicia's beach list; stations and buoys are the nearest ones with wind, by
+  // distance. No named wind pattern: none has been observed here by us, so the spot scores on what
+  // is measured and nothing else. In beta until someone who sails or bathes there has checked it.
+  {
+    id: 'samil',
+    mgBeachId: 2074, // Praia de Samil
+    name: 'Praia de Samil (Vigo)',
+    shortName: 'Samil',
+    icon: 'beach',
+    center: [-8.77606, 42.2098],
+    radiusKm: 8,
+    description: 'Playa de Samil, en Vigo. Abierta al oeste, frente a las Cíes.',
+    beta: true,
+    windPatterns: [],
+    preferredStations: [
+      'mg_10514', // Vigo-Navia (64 m), 1.7 km
+      'mc_ESGAL3600000036209A', // Vigo Centro (15 m), 3.8 km
+    ],
+    preferredBuoys: [
+      3221, // Vigo REDMAR, 5 km
+      2248, // Cabo Silleiro, open sea
+    ],
+    waveRelevance: 'moderate',
+    thermalDetection: false,
+    hardGates: { maxWindKt: 30, maxWaveHeight: 2.5 },
+    tideStationId: '29', // Vigo
+  },
+  {
+    id: 'praia-america',
+    mgBeachId: 2056, // Praia América
+    name: 'Praia América (Nigrán)',
+    shortName: 'Praia América',
+    icon: 'beach',
+    center: [-8.81792, 42.1358],
+    radiusKm: 8,
+    description: 'Praia América, en Nigrán, al fondo de la ensenada de Baiona.',
+    beta: true,
+    windPatterns: [],
+    preferredStations: [
+      'mg_10515', // Nigrán-Panasco (21 m), 0.9 km
+      'mc_ESGAL3600000036350C', // Meteoclimatic station (39 m), 0.8 km
+      'mg_10169', // Baiona (3 m), 2.8 km
+    ],
+    preferredBuoys: [
+      1253, // A Guarda, 26 km S
+      2248, // Cabo Silleiro, open sea
+    ],
+    waveRelevance: 'moderate',
+    thermalDetection: false,
+    hardGates: { maxWindKt: 30, maxWaveHeight: 2.5 },
+    tideStationId: '30', // Baiona
+  },
+  {
+    id: 'silgar',
+    mgBeachId: 2217, // Praia de Silgar
+    name: 'Praia de Silgar (Sanxenxo)',
+    shortName: 'Silgar',
+    icon: 'beach',
+    center: [-8.81196, 42.4012],
+    radiusKm: 8,
+    description: 'Playa de Silgar, en Sanxenxo, dentro de la ría de Pontevedra. Mira al sur.',
+    beta: true,
+    windPatterns: [],
+    preferredStations: [
+      'mg_10129', // Sanxenxo (34 m), 1.1 km
+      'mg_10905', // Cabo Udra (44 m), 7.1 km
+    ],
+    preferredBuoys: [
+      4273, // Cabo Udra REMPOR, 7 km
+      4272, // Ons REMPOR, 11 km
+    ],
+    waveRelevance: 'moderate',
+    thermalDetection: false,
+    hardGates: { maxWindKt: 30, maxWaveHeight: 2.5 },
+    tideStationId: '27', // Sanxenxo
+  },
+  {
+    id: 'rodas',
+    mgBeachId: 2144, // Praia de Rodas
+    name: 'Praia de Rodas (Cíes)',
+    shortName: 'Rodas',
+    icon: 'beach',
+    center: [-8.90253, 42.2234],
+    radiusKm: 8,
+    description: 'Playa de Rodas, en las islas Cíes. Mira al este, hacia la ría de Vigo.',
+    beta: true,
+    windPatterns: [],
+    preferredStations: [
+      'mg_10125', // Illas Cíes (25 m), 1 km
+    ],
+    preferredBuoys: [
+      3221, // Vigo REDMAR, 14 km
+      2248, // Cabo Silleiro, open sea
+    ],
+    waveRelevance: 'moderate',
+    thermalDetection: false,
+    hardGates: { maxWindKt: 30, maxWaveHeight: 2.5 },
+    tideStationId: '29', // Vigo
+  },
   {
     id: 'surf-patos',
     mgBeachId: 2061, // Praia de Patos
@@ -787,6 +888,40 @@ export const RIAS_SPOTS: SailingSpot[] = [
     webcams: [
       { label: 'Salvora (MG)', url: 'https://www.meteogalicia.gal/datosred/camaras/MeteoGalicia/Salvora/ultima.jpg', type: 'image', source: 'MeteoGalicia', azimuth: 180, refreshInterval: 300 },
     ],
+  },
+  // Montalvo, added on 29-dic-2026 with the beaches above. PROVISIONAL, set from the map and not checked
+  // on site or against a single session: the way the beach faces, the offshore wind, the swell that gets
+  // in and above all the coastal factor (between Patos, behind the Cíes, and the open Lanzada). The hourly
+  // surf wave log keeps what comes out of it; correct these from that and from who surfs there.
+  {
+    id: 'surf-montalvo',
+    mgBeachId: 2222, // Praia de Montalvo
+    name: 'Montalvo (Surf)',
+    shortName: 'Montalvo',
+    icon: 'waves',
+    center: [-8.84922, 42.3978],
+    radiusKm: 8,
+    description: 'Playa de Montalvo, en Sanxenxo, abierta al suroeste con la isla de Ons delante.',
+    beta: true,
+    category: 'surf',
+    beachOrientation: 225, // SW-facing (from the map)
+    offshoreWindDir: [45, 30], // NE, NNE (from the map)
+    swellDirections: [270, 225], // W, SW (from the map)
+    coastalFactor: 0.55, // provisional, see above
+    windPatterns: [],
+    preferredStations: [
+      'mg_10129', // Sanxenxo (34 m), 4.2 km
+      'mg_10905', // Cabo Udra (44 m), 6.6 km
+      'mg_19069', // A Lanzada (9 m), 7 km
+    ],
+    preferredBuoys: [
+      4272, // Ons REMPOR, 8 km
+      4273, // Cabo Udra REMPOR, 7 km
+    ],
+    waveRelevance: 'critical',
+    thermalDetection: false,
+    hardGates: { maxWindKt: 25, maxWaveHeight: 4.0 },
+    tideStationId: '27', // Sanxenxo
   },
   {
     id: 'surf-corrubedo',
@@ -991,6 +1126,11 @@ export const BEACH_SPOT_IDS = new Set<string>([
   'surf-patos',
   'surf-lanzada',
   'surf-corrubedo',
+  'samil',
+  'praia-america',
+  'silgar',
+  'rodas',
+  'surf-montalvo',
 ]);
 
 /** True if the spot is a beach (sand), eligible for the beach-day verdict. */
