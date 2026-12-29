@@ -10,6 +10,7 @@
  */
 
 import type { SpotId } from './spots';
+import { WHOLE_SECTOR_ID, sectorById } from './sectors';
 
 export interface WebcamStation {
   id: string;
@@ -448,5 +449,20 @@ export function webcamSite(id: string): string {
 export function getWebcamsForSector(sectorId: string): WebcamStation[] {
   if (sectorId === 'rias') return RIAS_WEBCAMS;
   if (sectorId === 'embalse') return EMBALSE_WEBCAMS;
-  return [];
+  if (sectorId === WHOLE_SECTOR_ID) return ALL_WEBCAMS; // every camera, each where it is
+  // A zone in beta: the cameras that stand inside its circle (the northern ones were listed long
+  // before the zones existed). A camera is shown where it is, never as another zone's.
+  const sector = sectorById(sectorId);
+  if (!sector?.beta) return [];
+  const [lon0, lat0] = sector.center;
+  return ALL_WEBCAMS.filter((w) => kmBetween(lat0, lon0, w.lat, w.lon) <= sector.radiusKm);
+}
+
+/** Great-circle distance in km. Local on purpose: this file is config and imports no service. */
+function kmBetween(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(a));
 }

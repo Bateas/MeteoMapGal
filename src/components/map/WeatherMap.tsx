@@ -62,6 +62,7 @@ import { WebcamSymbolLayer, registerWebcamIcon } from './WebcamSymbolLayer';
 import { WebcamPopup } from './WebcamPopup';
 import { useWebcamStore } from '../../store/webcamStore';
 import { getWebcamsForSector } from '../../config/webcams';
+import { isCoastalSector } from '../../config/sectors';
 import { PwaInstallBanner } from '../common/PwaInstallBanner';
 import { MoveNotice } from '../common/MoveNotice';
 import { NewVersionBanner } from '../common/NewVersionBanner';
@@ -163,7 +164,8 @@ export function WeatherMap() {
   /** A sector switch arrived before the map existed; applied on load. */
   const pendingSectorViewRef = useRef(false);
   const sectorId = useSectorStore((s) => s.activeSector.id);
-  const isCoastal = useSectorStore((s) => s.activeSector.coastal);
+  // Not the raw `coastal` flag: a coastal zone in beta has no marine layer of its own yet.
+  const isCoastal = isCoastalSector(sectorId);
   const sectorInitialView = useSectorStore((s) => s.activeSector.initialView);
   const styleChoice = useMapStyleStore((s) => s.activeStyleId);
   const theme = useThemeStore((s) => s.theme);

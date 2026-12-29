@@ -27,7 +27,7 @@ import { useBuoyStore } from '../store/buoyStore';
 import { useLightningStore } from './useLightningData';
 import { useNotificationStore } from '../store/notificationStore';
 import { useSectorStore } from '../store/sectorStore';
-import { isCoastalSector } from '../config/sectors';
+import { isBetaSector, isCoastalSector } from '../config/sectors';
 import { useStormShadowStore } from './useStormShadow';
 import { useTemperatureOverlayStore } from '../store/temperatureOverlayStore';
 import { useWeatherStore } from '../store/weatherStore';
@@ -61,6 +61,9 @@ export function useUnifiedAlertPipeline({
 }: PipelineParams): void {
   // ── Inputs from stores ───────────────────────────────
   const sectorId = useSectorStore((s) => s.activeSector.id);
+  // Cross-sea and sea-fog alerts are built from the buoys and tuned for a zone of its own. The view
+  // of all Galicia draws the buoys, but does not raise these alerts over the whole of it.
+  const maritimeAlerts = isCoastalSector(sectorId) && !isBetaSector(sectorId);
   const sectorCenter = useSectorStore((s) => s.activeSector.center);
   const sectorRadiusKm = useSectorStore((s) => s.activeSector.radiusKm);
   const convectionData = useForecastStore((s) => s.convectionData);
@@ -305,7 +308,7 @@ export function useUnifiedAlertPipeline({
           webcamFogIds,
           fogSources: fogSources.length,
           sectorId: sectorId,
-          willCallBuildMaritimeFog: isCoastalSector(sectorId) && buoys.length > 0,
+          willCallBuildMaritimeFog: maritimeAlerts && buoys.length > 0,
         });
       }
 
@@ -318,7 +321,7 @@ export function useUnifiedAlertPipeline({
         currentReadings,
         readingHistory,
         // Maritime alerts (cross-sea, fog) only apply to coastal sectors
-        buoys: isCoastalSector(sectorId) && buoys.length > 0 ? buoys : undefined,
+        buoys: maritimeAlerts && buoys.length > 0 ? buoys : undefined,
         stationsGeo: stationsGeo.length > 0 ? stationsGeo : undefined,
         rainNow: rainSummary && !rainSummary.sim ? { gauges: rainSummary.gauges } : undefined,
         teleconnections: teleconnectionsRef.current.length > 0 ? teleconnectionsRef.current : undefined,

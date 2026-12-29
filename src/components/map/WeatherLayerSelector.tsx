@@ -13,10 +13,12 @@ import { useDismiss } from '../../hooks/useDismiss';
 import { WeatherIcon } from '../icons/WeatherIcons';
 import { windSpeedColor, WIND_TONE_STEPS_KT } from '../../services/windUtils';
 import { mapIsDark } from '../../hooks/useMapInk';
+import { isCoastalSector } from '../../config/sectors';
 
 export const WeatherLayerSelector = memo(function WeatherLayerSelector() {
   const isMobile = useUIStore((s) => s.isMobile);
-  const isCoastal = useSectorStore((s) => s.activeSector.coastal);
+  // Not the raw `coastal` flag: a coastal zone in beta has no marine layer of its own yet.
+  const isCoastal = useSectorStore((s) => isCoastalSector(s.activeSector.id));
   const activeLayer = useWeatherLayerStore((s) => s.activeLayer);
   const layerOpacity = useWeatherLayerStore((s) => s.layerOpacity);
   const setActiveLayer = useWeatherLayerStore((s) => s.setActiveLayer);

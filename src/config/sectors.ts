@@ -121,8 +121,8 @@ export const BETA_SECTORS: Sector[] = [
     name: 'Toda Galicia',
     shortName: 'Galicia',
     icon: 'map',
-    blurb: 'Todas las estaciones y los avisos oficiales',
-    coastal: false,
+    blurb: 'Estaciones, boyas, cámaras y avisos oficiales',
+    coastal: true,
     beta: true,
     whole: true,
     center: [-7.95, 42.80],
@@ -169,7 +169,7 @@ export const BETA_SECTORS: Sector[] = [
     coastal: true,
     beta: true,
     center: [-8.3, 43.45],
-    radiusKm: 30,
+    radiusKm: 36, // reaches Cedeira and Punta Candieira, as the name of the zone says
     initialView: { longitude: -8.3, latitude: 43.45, zoom: 10, pitch: 0, bearing: 0 },
     meteoclimaticRegions: ['ESGAL15'],
   },
@@ -220,8 +220,9 @@ export function isCoastalSector(sectorId: string | null | undefined): boolean {
   if (sectorId == null) return false;
   const sector = SECTOR_BY_ID.get(sectorId);
   // A zone in beta gets no marine feature yet: the buoys, tide gauges and wave points the page
-  // knows are those of the Rías Baixas, and would be shown as this zone's.
-  return sector != null && sector.coastal && sector.beta !== true;
+  // knows are those of the Rías Baixas, and would be shown as this zone's. The view of all
+  // Galicia does: there they are drawn where they are, as part of the whole.
+  return sector != null && sector.coastal && (sector.beta !== true || sector.whole === true);
 }
 
 /** The sector with this id, or undefined. */

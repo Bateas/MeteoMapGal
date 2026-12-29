@@ -3,6 +3,7 @@ import { ALL_SECTORS, BETA_SECTORS, SECTORS, WHOLE_SECTOR_ID, isBetaSector, isCo
 import { BETA_SECTOR_ZONES, SECTOR_ZONES, getWarningsForSector, type MGWarning } from '../api/mgWarningsClient';
 import { getIpmaWarningsForSector, type IpmaWarning } from '../api/ipmaWarningsClient';
 import { getSpotsForSector } from './spots';
+import { ALL_WEBCAMS, RIAS_WEBCAMS, getWebcamsForSector } from './webcams';
 
 const warning = (zone: string): MGWarning => ({
   zones: [{ name: zone, level: 2, startTime: new Date(Date.now() - 3600_000), endTime: new Date(Date.now() + 3600_000), comment: '' }],
@@ -20,7 +21,8 @@ describe('zones in beta', () => {
     for (const s of BETA_SECTORS) {
       expect(isBetaSector(s.id), s.id).toBe(true);
       expect(getSpotsForSector(s.id), s.id).toEqual([]);
-      expect(isCoastalSector(s.id), s.id).toBe(false);
+      // Only the view of all Galicia draws the buoys and the sea layers: there they are where they are.
+      expect(isCoastalSector(s.id), s.id).toBe(s.whole === true);
     }
     expect(isCoastalSector('rias')).toBe(true);
     expect(isBetaSector('rias')).toBe(false);
@@ -52,6 +54,14 @@ describe('zones in beta', () => {
   it('all Galicia lists the warnings of every zone, also one never seen before', () => {
     const all = [warning('A Mariña'), warning('Miño de Pontevedra'), warning('Zona nueva')];
     expect(getWarningsForSector(all, WHOLE_SECTOR_ID)).toHaveLength(3);
+  });
+
+  it('all Galicia has every camera; a zone in beta, the ones inside its circle', () => {
+    expect(getWebcamsForSector(WHOLE_SECTOR_ID)).toEqual(ALL_WEBCAMS);
+    expect(getWebcamsForSector('marina').map((w) => w.name)).toEqual(['Burela']);
+    expect(getWebcamsForSector('artabro').map((w) => w.name)).toContain('A Coruna (Dique)');
+    expect(getWebcamsForSector('nope')).toEqual([]);
+    expect(getWebcamsForSector('rias')).toEqual(RIAS_WEBCAMS);
   });
 
   it('an id nobody knows shows no warning and does not throw', () => {
