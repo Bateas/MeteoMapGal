@@ -1578,6 +1578,7 @@ GRANT SELECT, INSERT, UPDATE ON feed_status TO meteomap_app;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'meteomap_api') THEN
     GRANT SELECT ON feed_status TO meteomap_api;
+    GRANT SELECT ON forecast_archive, mg_aux_readings TO meteomap_api;  -- /api/v1/snow
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grafana_ro') THEN
     GRANT SELECT ON feed_status TO grafana_ro;

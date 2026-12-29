@@ -178,6 +178,8 @@
 .gg-levels .gg-swatch, .gg-ages .gg-swatch { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; }
 .gg-list .gg-ages { display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .gg-ages > span { display: inline-flex; align-items: center; gap: 6px; }
+.gg-list .gg-snow { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 8px; }
+.gg-snow > span { display: inline-flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--g-muted); }
 
 /* Movement: the same keyframes as the menus (chrome.css), curve and durations in v3tokens.css */
 .gg-shell { animation: gc-in-fade var(--g-t) var(--g-ease); }

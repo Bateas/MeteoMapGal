@@ -3,6 +3,7 @@
  * day to read a forecast against. Every line was checked against the code; a new layer or a change of
  * shape belongs here too.
  */
+import type { ReactNode } from 'react';
 import { VERDICT_FILL, VERDICT_LINE } from '../../../config/verdictStyles';
 import { temperatureColor } from '../../../services/windUtils';
 import { MeasuredVsForecast, WindTonesStrip } from '../guideCharts';
@@ -26,6 +27,26 @@ function Diamond() {
 }
 function Arrow() {
   return <svg width={SIZE} height={SIZE} aria-hidden="true"><path d="M14 24V6M7 12l7-7 7 7" fill="none" stroke="var(--g-ink)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+
+const PEAK = 'M2 44 L22 20 L32 30 L50 8 L70 32 L80 24 L98 44 Z';
+const CAP = 'M14 30 L22 20 L32 30 L50 8 L70 32 L80 24 L86 31 L74 30 L66 34 L56 27 L48 33 L40 29 L30 35 Z';
+const FLAKES: [number, number][] = [[24, 25], [31, 34], [40, 24], [46, 33], [50, 14], [56, 24], [52, 40], [64, 34], [72, 38], [80, 30], [18, 36], [38, 40]];
+
+/** How snow is drawn: the cover by its thickness, and what may come by how much of it. */
+function SnowScale() {
+  const cover = (o: number) => <path d={CAP} fill="#f4f8ff" fillOpacity={o} stroke="#2563eb" strokeOpacity={0.4 + 0.5 * o} strokeWidth={1} />;
+  const dots = (r: number) => FLAKES.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill="#ffffff" />);
+  const items: [string, ReactNode][] = [
+    ['Hay nieve, 1-5 cm', cover(0.35)], ['Hay nieve, más de 15 cm', cover(1)], ['Puede caer poca', dots(1)], ['Puede caer mucha', dots(2.5)],
+  ];
+  return (
+    <span className="gg-snow">
+      {items.map(([label, drawing]) => (
+        <span key={label}><svg width={100} height={46} aria-hidden="true"><path d={PEAK} fill="#3f4652" />{drawing}</svg>{label}</span>
+      ))}
+    </span>
+  );
 }
 
 const KEYS: [string, string][] = [
@@ -61,6 +82,7 @@ export function ReadingMapSection() {
           </span></span></li>
           <li><Ico id="cloud-rain" tone="rain" /><span><b>Lluvia ahora</b><span className="gg-muted">Dónde llueve y hacia dónde va. El radar dibuja la zona y los pluviómetros confirman. La flecha de cada mancha llega hasta donde estaría en media hora; si viene hacia aquí, lleva en la punta la hora aproximada de llegada. El pluviómetro que late está midiendo lluvia ahora. Con tiempo seco no aparece.</span></span></li>
           <li><Ico id="fog" tone="fog" /><span><b>Niebla</b><span className="gg-muted">Se pinta con varias señales o con una medida oficial, nunca por una sola cámara.</span></span></li>
+          <li><Ico id="snowflake" tone="fog" /><span><b>Nieve</b><span className="gg-muted">De lejos, un copo en cada sierra; al acercarte, los centímetros y el nombre; al tocarlo, a qué altura baja la nieve hora a hora. Copo azul y manto blanco: la hay en el suelo, según las estaciones de montaña. Copo blanco y puntos: puede caer en las próximas 48 horas. Los centímetros son una estimación. Hacia León y Portugal se va borrando, porque allí no tenemos estaciones. En «Galicia» e «Interior», de noviembre a abril.</span><SnowScale /></span></li>
           <li><Ico id="flame" tone="fire" /><span><b>Incendios</b><span className="gg-muted">Lo que detectan los satélites y, cuando ya está consolidado, el incendio con su concello y sus hectáreas. Rojo si el satélite está seguro, naranja si menos; con aro morado, lo encendió un rayo.</span></span></li>
           <li><Ico id="alert-triangle" tone="danger" /><span><b>Aviso arriba del mapa</b><span className="gg-muted">Rojo o morado, para lo más grave. Que no salga no significa que no haya peligro.</span></span></li>
         </ul>

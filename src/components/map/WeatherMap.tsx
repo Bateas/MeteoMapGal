@@ -31,6 +31,7 @@ const SwanWaveOverlay = lazy(() => import('./SwanWaveOverlay').then(m => ({ defa
 const AlertPanel = lazy(() => import('./AlertPanel').then(m => ({ default: m.AlertPanel })));
 const WindParticleOverlay = lazy(() => import('./WindParticleOverlay').then(m => ({ default: m.WindParticleOverlay })));
 const RadarOverlay = lazy(() => import('./RadarOverlay').then(m => ({ default: m.RadarOverlay })));
+const SnowOverlay = lazy(() => import('./SnowOverlay').then(m => ({ default: m.SnowOverlay })));
 const RainNowOverlay = lazy(() => import('./RainNowOverlay').then(m => ({ default: m.RainNowOverlay })));
 const RainNowChip = lazy(() => import('./RainNowChip').then(m => ({ default: m.RainNowChip })));
 import { TemperatureOverlay } from './TemperatureOverlay';
@@ -544,6 +545,9 @@ export function WeatherMap() {
 
         {/* Fog overlay — terrain-based valley fill when fog detected */}
         <Suspense fallback={null}><FogOverlay /></Suspense>
+
+        {/* Snow on the relief: demo links only (?simnieve) */}
+        <Suspense fallback={null}><SnowOverlay /></Suspense>
 
         {/* Rain now: radar rain the gauges did not deny + gauges that measured it. Wakes only on measured rain */}
         <Suspense fallback={null}><RainNowOverlay /></Suspense>

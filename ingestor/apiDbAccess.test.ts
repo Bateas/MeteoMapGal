@@ -33,6 +33,7 @@ const GRANTS: Record<string, Op[]> = {
   metar_reports: ['SELECT'], ml_models: ['SELECT'], ml_predictions: ['SELECT'],
   readings: ['SELECT'], spot_scores: ['SELECT'], station_calibration: ['SELECT'], stations: ['SELECT'],
   upper_air_hourly: ['SELECT'], webcam_readings: ['SELECT'],
+  forecast_archive: ['SELECT'], mg_aux_readings: ['SELECT'], // snow in the mountains
   // TimescaleDB aggregates: they inherit nothing from their tables
   readings_hourly: ['SELECT'], buoy_readings_hourly: ['SELECT'], lightning_hourly_zone: ['SELECT'],
   convection_daily_sector: ['SELECT'], ica_daily_station: ['SELECT'],

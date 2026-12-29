@@ -27,6 +27,7 @@ export const ROUTE_PARAMS: Record<string, readonly string[] | null> = {
   '/api/v1/meteo-point/status': ['id'],
   '/api/v1/meteo-point/rain': ['id'],
   '/api/v1/readings/recent': [],
+  '/api/v1/snow': [],
   '/api/v1/teleconnections': [],
   '/api/v1/readings/compare': ['station_ids', 'interval', 'limit', 'from', 'to'],
   '/api/v1/stats': ['station_id', 'from', 'to'],

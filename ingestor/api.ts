@@ -75,6 +75,7 @@ import {
   queryWitnessRain,
 } from './queries.js';
 import { getPool } from './db.js';
+import { querySnowState } from './snowState.js';
 import { assessWindSafetyNow } from './windSafetyNow.js';
 import { clientKeyOf, clampInt, isSpotIdShape, hitBucket, trimOldest, isAllowedPushEndpoint, isValidPushSpotList, parseTimeRange, memoAsync, stripTrailingSlashes, MAX_API_PATH } from './requestGuards.js';
 import { feedFreshness } from './feedFreshness.js';
@@ -989,6 +990,20 @@ async function handleRecentPrecip(
   }
 }
 
+async function handleSnow(
+  _params: Record<string, string>,
+  res: http.ServerResponse,
+  origin?: string,
+): Promise<void> {
+  try {
+    const data = await querySnowState();
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    json(res, data, 200, origin);
+  } catch (err) {
+    dbError(res, err, 'handleSnow', origin);
+  }
+}
+
 async function handleRecentReadings(
   _params: Record<string, string>,
   res: http.ServerResponse,
@@ -1037,6 +1052,7 @@ const routes: Record<string, RouteHandler> = {
   '/api/v1/meteo-point/status': handleMeteoPointStatus,
   '/api/v1/meteo-point/rain': handleMeteoPointRain,
   '/api/v1/readings/recent': handleRecentReadings,
+  '/api/v1/snow': handleSnow,
   '/api/v1/teleconnections': handleTeleconnections,
   '/api/v1/readings/compare': handleCompare,
   // No caller in the web since the dead-code cleanup of 14-dic; kept as a read-only query.
