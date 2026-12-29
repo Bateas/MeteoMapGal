@@ -50,12 +50,12 @@ describe('snow level in the mountains (29-dic)', () => {
     const ids = wrfArchivePoints().map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.slice(0, nwpAllPoints().length)).toEqual(nwpAllPoints().map((p) => p.id));
-    expect(ids.length).toBeLessThanOrEqual(45); // one request each, twice a day
+    expect(ids.length).toBeLessThanOrEqual(50); // one request each, twice a day
   });
 
-  it('they stand high and inside Galicia', () => {
-    expect(MOUNTAIN_POINTS.length).toBe(19);
-    expect(new Set(MOUNTAIN_POINTS.map((p) => p.name)).size).toBe(19);
+  it('they stand high, in Galicia or on its edge', () => {
+    expect(MOUNTAIN_POINTS.length).toBe(24);
+    expect(new Set(MOUNTAIN_POINTS.map((p) => p.name)).size).toBe(24);
     for (const p of MOUNTAIN_POINTS) {
       expect(p.id).toMatch(/^monte:(mg_\d+|[a-z_]+)$/);
       expect(p.altM, p.id).toBeGreaterThan(900);

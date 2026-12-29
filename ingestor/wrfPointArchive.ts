@@ -12,7 +12,7 @@
  * Rows go to forecast_archive with the point id as the sector ('boya:4272', 'spot:cesantes') and
  * model 'wrf': no schema change. WRF runs twice a day, so every 12 h is enough, and before asking
  * the last archived issue is read from the table, so restarts do not repeat the requests. About
- * 40 points, one after another, twice a day.
+ * 50 points, one after another, twice a day.
  *
  * Since 29-dic-2026 also in the mountains ('monte:*'), most at MeteoGalicia stations above 900 m, with the snow
  * level: from 21-oct to 22-dic fifteen days had precipitation at 1 °C or less up there, and what the model
@@ -29,7 +29,8 @@ export interface MountainPoint extends NwpPoint { name: string; altM: number }
 /**
  * Where the snow is asked for. First the stations with thermometer and rain gauge, from 981 to 1758 m, where the
  * forecast can be judged. Then summits with no such station within 35 km or well above it: without them
- * the map borrowed the snow of the next range (29-dec: Faro de Avión drawn from Serra do Faro, 41 km away).
+ * the map borrowed the snow of the next range (29-dec: Faro de Avión drawn from Serra do Faro, 41 km away) or
+ * drew dots with no flake to say the day, because the only station near stands lower (Soajo, from Xurés).
  */
 export const MOUNTAIN_POINTS: readonly MountainPoint[] = [
   { id: 'monte:mg_10131', name: 'Cabeza de Manzaneda', lat: 42.2602, lon: -7.2983, altM: 1758 },
@@ -51,6 +52,11 @@ export const MOUNTAIN_POINTS: readonly MountainPoint[] = [
   { id: 'monte:xistral', name: 'O Xistral', lat: 43.450, lon: -7.530, altM: 1000 },
   { id: 'monte:larouco', name: 'Larouco', lat: 41.880, lon: -7.720, altM: 1525 },
   { id: 'monte:trevinca', name: 'Pena Trevinca', lat: 42.243, lon: -6.796, altM: 2127 },
+  { id: 'monte:soajo', name: 'Serra do Soajo', lat: 41.9294, lon: -8.2919, altM: 1416 },
+  { id: 'monte:laboreiro', name: 'Serra do Laboreiro', lat: 42.0398, lon: -8.1030, altM: 1336 },
+  { id: 'monte:nevosa', name: 'Pico da Nevosa', lat: 41.8249, lon: -8.0411, altM: 1546 },
+  { id: 'monte:san_mamede', name: 'San Mamede', lat: 42.2112, lon: -7.4996, altM: 1616 },
+  { id: 'monte:courel', name: 'O Courel', lat: 42.6057, lon: -7.0999, altM: 1641 },
 ];
 
 /** What one cycle asks: the buoys first (the due check reads them), then the spots and the mountains. */
