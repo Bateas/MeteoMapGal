@@ -156,6 +156,39 @@ describe('detectStrikes — a module that measures the house (warm nights)', () 
   });
 });
 
+describe('detectStrikes — a module indoors that the warm-night rule does not see', () => {
+  const night = (temperature: number, humidity: number) => day((i) => (i >= 6 && i <= 35 ? { temperature, humidity } : {}));
+  const atAlt = (id: string, dLatKm: number, alt: number | null, rows = day()): HealthStation => ({ ...at(id, dLatKm, rows), alt });
+  /** Its own height, 12-20 km away, and a valley far below. */
+  const around = (cold = 6) => [
+    atAlt('mg_1', 12, 600, night(cold, 82)), atAlt('mg_2', -15, 700, night(cold + 1, 80)), atAlt('nt_1', 20, 560, night(cold - 1, 85)),
+    atAlt('mg_v1', 3, 80, night(1, 99)), atAlt('mg_v2', -4, 60, night(1, 99)), atAlt('mg_v3', 5, 90, night(2, 99)),
+  ];
+  const RULE = ['humidity:dentro de casa', 'temperature:dentro de casa'];
+
+  it('Melgaço (nt_8381ca): 18 C with the air as damp as outside, its height at 6 C', () => {
+    const strikes = detectStrikes([atAlt('nt_8381ca', 0, 646, night(18, 80)), ...around()], DAY, END);
+    expect(rulesFor(strikes, 'nt_8381ca')).toEqual(RULE);
+    expect(strikes.find((s) => s.stationId === 'nt_8381ca')?.detail).toBe('+12 C frente a 3 vecinas de su altura (1-5 h)');
+  });
+
+  it('a hill above the inversion: far warmer than the valley, like the others of its height', () => {
+    const strikes = detectStrikes([atAlt('mg_hill', 0, 646, night(13, 40)), ...around(11)], DAY, END);
+    expect(rulesFor(strikes, 'mg_hill')).toEqual([]);
+  });
+
+  it('nine degrees above its height is not enough, nor is one neighbour as warm', () => {
+    expect(rulesFor(detectStrikes([atAlt('mg_a', 0, 646, night(15, 80)), ...around()], DAY, END), 'mg_a')).toEqual([]);
+    const asWarm = atAlt('mg_b2', 18, 640, night(18.5, 70));
+    expect(rulesFor(detectStrikes([atAlt('mg_b', 0, 646, night(18, 80)), ...around(), asWarm], DAY, END), 'mg_b')).toEqual([]);
+  });
+
+  it('silent without its altitude or with fewer than three of its height', () => {
+    expect(rulesFor(detectStrikes([atAlt('nt_n', 0, null, night(18, 80)), ...around()], DAY, END), 'nt_n')).toEqual([]);
+    expect(rulesFor(detectStrikes([atAlt('nt_f', 0, 646, night(18, 80)), ...around().slice(1)], DAY, END), 'nt_f')).toEqual([]);
+  });
+});
+
 describe('detectStrikes — what the per-reading QC already nulled (anulado por QC)', () => {
   it('stopped anemometer (wu_ITRUTE1, week to 20-oct): every wind reading nulled with mark 8', () => {
     const stopped = at('wu_ITRUTE1', 0, day(() => ({ windSpeed: null, windGust: null, qc: 8 })));

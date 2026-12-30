@@ -29,6 +29,12 @@
  *    while in the afternoon it is near them. On the dry run over 14 nights (1-oct) it singled out
  *    six Netatmo modules at sea level and no official station; the one at Vao is the nearest
  *    thermometer to that spot.
+ *    A damp house escapes the dry part, and one that says it is on a hill escapes the height part:
+ *    nt_8381ca (Melgaço) sent 16-21 C through ten days of late December. Ten degrees or more above
+ *    every station of its own height is a house whatever its humidity (indoorNight). In the 58 nights
+ *    to 30-dic no official station did it more than once, and it takes three days to go out; in the
+ *    62 nights before, looked at after fixing the limit, only home units did (three of them, three
+ *    nights or more).
  *  · a sensor that the per-reading quality control nulls all day (qcNulled): wu_ITRUTE1 and
  *    wu_IVIGO48, anemometers stopped in every reading of the week to 20-oct, and wu_IVILAG10, a
  *    pressure outside 900-1100 hPa in every reading. The QC leaves those values null and the other
@@ -101,6 +107,9 @@ export const NIGHT_WARM_C = 4;
 export const NIGHT_DRY_PCT = 10;
 /** A station this far above its neighbours can be warm at night for real: above the inversion. */
 export const NIGHT_MAX_ABOVE_M = 50;
+/** Indoors: this much above the stations of its own height, all of them, whatever the humidity. */
+export const INDOOR_WARM_C = 10;
+export const INDOOR_ALT_M = 150;
 /** Share of the day's readings of a variable nulled by the QC above which the sensor counts as failed. */
 export const QC_NULLED_SHARE = 0.5;
 export const QC_NULLED_MIN_READINGS = 12;
@@ -350,6 +359,25 @@ function warmNight(
   return (['temperature', 'humidity'] as const).map((variable) => ({ day, stationId: st.id, variable, rule: 'calor de noche', detail }));
 }
 
+/** Far warmer in the small hours than every station of its own height within the wide radius: it is
+ *  indoors. The height keeps the inversion out, so the humidity is not asked. */
+function indoorNight(
+  st: HealthStation, near: { st: HealthStation; km: number }[], day: string, means: Map<string, NightMean | null>,
+): DetectedStrike[] {
+  const mine = means.get(st.id);
+  const alt = st.alt;
+  if (!mine || alt == null || !Number.isFinite(alt)) return [];
+  const temps = near
+    .filter((n) => n.st.alt != null && Math.abs(n.st.alt - alt) < INDOOR_ALT_M)
+    .map((n) => means.get(n.st.id)?.t)
+    .filter((t): t is number => t != null);
+  if (temps.length < NIGHT_MIN_NEIGHBOURS) return [];
+  const dT = mine.t - median(temps);
+  if (dT < INDOOR_WARM_C || mine.t <= Math.max(...temps)) return [];
+  const detail = `+${round(dT)} C frente a ${temps.length} vecinas de su altura (${NIGHT_HOURS[0]}-${NIGHT_HOURS[1]} h)`;
+  return (['temperature', 'humidity'] as const).map((variable) => ({ day, stationId: st.id, variable, rule: 'dentro de casa', detail }));
+}
+
 /** Every failure of the day. `dayEndMs` = end of the local day. */
 export function detectStrikes(stations: HealthStation[], day: string, dayEndMs: number): DetectedStrike[] {
   const near = neighboursOf(stations);
@@ -357,9 +385,10 @@ export function detectStrikes(stations: HealthStation[], day: string, dayEndMs: 
   const out: DetectedStrike[] = [];
   for (const st of stations) {
     const n = near.get(st.id) ?? [];
+    const warm = warmNight(st, n, day, night);
     out.push(
       ...frozen(st, n, day), ...spikes(st, day), ...humidityStuck(st, n, day), ...rain(st, n, day, dayEndMs),
-      ...solar(st, n, day), ...windWithoutMean(st, day), ...pressureOffset(st, n, day), ...warmNight(st, n, day, night), ...qcNulled(st, day),
+      ...solar(st, n, day), ...windWithoutMean(st, day), ...pressureOffset(st, n, day), ...(warm.length > 0 ? warm : indoorNight(st, n, day, night)), ...qcNulled(st, day),
     );
   }
   return out;
