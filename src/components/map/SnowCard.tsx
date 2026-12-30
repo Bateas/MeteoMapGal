@@ -64,7 +64,7 @@ export function SnowCard({ mark, onClose }: { mark: SnowMark; onClose: () => voi
             <b>Puede dejar {words} de nieve</b>{snowing.length > 1 ? `, ${snowSpan(snowing[0][0], snowing[snowing.length - 1][0])}` : ''}
           </Note>
           <LevelGraph point={point} />
-          <p className="gf-credit">Línea azul: altura a la que baja la nieve. Barras azules: horas en que aquí caería nieve; grises, agua. Modelo WRF de MeteoGalicia.</p>
+          <p className="gf-credit">Línea azul: altura a la que baja la nieve. Barras azules: horas en que aquí caería nieve; grises, agua. Calculado con la temperatura y la humedad del modelo WRF de MeteoGalicia.</p>
         </>
       ) : (
         <Note icon="snowflake" tone="riesgo">

@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import fixture from './snowLogic.fixture.json';
-import { lastBareMs, localSnowLevel, measuredSnowLevel, snowOnGround, wetBulb, type MountainHour, type StationHour } from './snowLogic';
+import { forecastSnowLevel, lastBareMs, localSnowLevel, measuredSnowLevel, snowOnGround, wetBulb, type MountainHour, type StationHour } from './snowLogic';
 import { groupForecast, groupHours } from './snowState';
+import { MOUNTAIN_POINTS } from './wrfPointArchive';
+import { snowMmAt } from '../src/services/snowField';
 
 /** Fourteen MeteoGalicia stations from 19-dec 10 h to 20-dec 12 h: the snowfall that covered the summits. */
 const ROWS = (fixture as { id: string; name: string; lat: number; lon: number; alt: number; h: (number | null)[][] }[])
@@ -71,12 +73,30 @@ describe('since when it counts', () => {
 
 describe('the forecast rows', () => {
   it('one point per place, with every hour for the graph and the wet ones for the sum', () => {
-    const row = (h: number, level: number, mm: number | null) => ({ sector: 'monte:mg_10132', valid_time: new Date(Date.UTC(2026, 11, 31, h)), level, mm });
-    const [p, ...rest] = groupForecast([row(0, 1137.4, 0), row(1, 1100, 0.44), row(2, 1080, null), { ...row(3, 900, 1), sector: 'monte:gone' }]);
+    const row = (h: number, t: number, mm: number | null) => ({ sector: 'monte:mg_10132', valid_time: new Date(Date.UTC(2026, 11, 31, h)), t, rh: 99, mm });
+    const [p, ...rest] = groupForecast([row(0, 1, 0), row(1, 0, 0.44), row(2, 0, null), { ...row(3, -2, 1), sector: 'monte:gone' }]);
     expect(rest).toEqual([]);
     expect(p).toMatchObject({ id: 'mg_10132', name: 'O Cebreiro', altM: 1310 });
     expect(p.series).toHaveLength(3);
-    expect(p.series![0]).toEqual(['2026-12-31T00:00:00.000Z', 1137, 0]);
-    expect(p.hours).toEqual([[1100, 0.4]]);
+    const level = (t: number) => forecastSnowLevel({ altM: 1310, modelAltM: 1036 }, t, 99);
+    expect(p.series![0]).toEqual(['2026-12-31T00:00:00.000Z', level(1), 0]);
+    expect(p.hours).toEqual([[level(0), 0.4]]);
+  });
+
+  it('the temperature is the one of the real height, not of the ground of the model', () => {
+    const same = forecastSnowLevel({ altM: 1500, modelAltM: 1500 }, 1, 99);
+    expect(Math.abs(same - 1500)).toBeLessThan(60); // 1 °C and saturated: about there
+    expect(forecastSnowLevel({ altM: 1500, modelAltM: 1200 }, 3, 99)).toBeLessThan(1550); // 3 °C at 1,200 m is 1 °C up there
+    expect(forecastSnowLevel({ altM: 1200, modelAltM: 1500 }, 1, 99)).toBeGreaterThan(1400);
+  });
+
+  it('30-dec-2026, 17 h: rain on Lardeira and Cebreiro, where MeteoGalicia put the snow at 1,478 and 1,405 m', () => {
+    const asSnow = (id: string, t: number, rh: number) => {
+      const m = MOUNTAIN_POINTS.find((p) => p.id === `monte:${id}`)!;
+      return snowMmAt({ hours: [[forecastSnowLevel(m, t, rh), 1]] }, m.altM);
+    };
+    expect(asSnow('mg_10130', 3, 99)).toBeLessThan(0.02);
+    expect(asSnow('mg_10132', 4, 100)).toBe(0);
+    expect(asSnow('trevinca', 0, 99)).toBe(1); // up there it does snow
   });
 });

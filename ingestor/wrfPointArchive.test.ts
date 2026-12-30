@@ -59,6 +59,7 @@ describe('snow level in the mountains (29-dic)', () => {
     for (const p of MOUNTAIN_POINTS) {
       expect(p.id).toMatch(/^monte:(mg_\d+|[a-z_]+)$/);
       expect(p.altM, p.id).toBeGreaterThan(900);
+      expect(Math.abs(p.altM - p.modelAltM), p.id).toBeLessThan(350);
       expect(p.lat).toBeGreaterThan(41.8);
       expect(p.lat).toBeLessThan(43.9);
       expect(p.lon).toBeGreaterThan(-9.4);

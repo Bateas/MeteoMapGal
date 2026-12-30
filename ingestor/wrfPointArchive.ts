@@ -24,7 +24,12 @@ import { fetchWrfForecast, isMeteoSixConfigured } from './meteoSixFetcher.js';
 import { buildArchiveRows, writeArchiveRows } from './forecastArchive.js';
 import { nwpAllPoints, type NwpPoint } from './nwpPreviousLogic.js';
 
-export interface MountainPoint extends NwpPoint { name: string; altM: number }
+export interface MountainPoint extends NwpPoint {
+  name: string;
+  altM: number;
+  /** Height of the ground in the model there (1 km grid), up to 330 m off the real one: its temperature is for that height. */
+  modelAltM: number;
+}
 
 /**
  * Where the snow is asked for. First the stations with thermometer and rain gauge, from 981 to 1758 m, where the
@@ -33,30 +38,30 @@ export interface MountainPoint extends NwpPoint { name: string; altM: number }
  * drew dots with no flake to say the day, because the only station near stands lower (Soajo, from Xurés).
  */
 export const MOUNTAIN_POINTS: readonly MountainPoint[] = [
-  { id: 'monte:mg_10131', name: 'Cabeza de Manzaneda', lat: 42.2602, lon: -7.2983, altM: 1758 },
-  { id: 'monte:mg_10130', name: 'Lardeira', lat: 42.3752, lon: -6.7834, altM: 1620 },
-  { id: 'monte:mg_10062', name: 'Ancares', lat: 42.8208, lon: -6.9229, altM: 1364 },
-  { id: 'monte:mg_10201', name: 'Alto do Poio', lat: 42.7123, lon: -7.1257, altM: 1330 },
-  { id: 'monte:mg_10132', name: 'O Cebreiro', lat: 42.7071, lon: -7.0471, altM: 1310 },
-  { id: 'monte:mg_10204', name: 'Casaio', lat: 42.3406, lon: -6.7652, altM: 1280 },
-  { id: 'monte:mg_10115', name: 'Serra do Eixe', lat: 42.3554, lon: -7.0086, altM: 1229 },
-  { id: 'monte:mg_19037', name: 'Corzos', lat: 42.2111, lon: -6.9918, altM: 1217 },
-  { id: 'monte:mg_10119', name: 'Xurés', lat: 41.9036, lon: -7.9719, altM: 1059 },
-  { id: 'monte:mg_10048', name: 'O Invernadeiro', lat: 42.1196, lon: -7.3446, altM: 1026 },
-  { id: 'monte:mg_10117', name: 'San Xoán de Río', lat: 42.3939, lon: -7.2972, altM: 1026 },
-  { id: 'monte:mg_19041', name: 'A Mezquita', lat: 42.0175, lon: -7.0489, altM: 1025 },
-  { id: 'monte:mg_10122', name: 'Serra do Faro', lat: 42.5798, lon: -7.9331, altM: 991 },
-  { id: 'monte:mg_19018', name: 'Fontaneira', lat: 43.0319, lon: -7.1878, altM: 990 },
-  { id: 'monte:mg_10057', name: 'Alto do Rodicio', lat: 42.2987, lon: -7.5907, altM: 981 },
-  { id: 'monte:faro_avion', name: 'Faro de Avión', lat: 42.300, lon: -8.262, altM: 1155 },
-  { id: 'monte:xistral', name: 'O Xistral', lat: 43.450, lon: -7.530, altM: 1000 },
-  { id: 'monte:larouco', name: 'Larouco', lat: 41.880, lon: -7.720, altM: 1525 },
-  { id: 'monte:trevinca', name: 'Pena Trevinca', lat: 42.243, lon: -6.796, altM: 2127 },
-  { id: 'monte:soajo', name: 'Serra do Soajo', lat: 41.9294, lon: -8.2919, altM: 1416 },
-  { id: 'monte:laboreiro', name: 'Serra do Laboreiro', lat: 42.0398, lon: -8.1030, altM: 1336 },
-  { id: 'monte:nevosa', name: 'Pico da Nevosa', lat: 41.8249, lon: -8.0411, altM: 1546 },
-  { id: 'monte:san_mamede', name: 'San Mamede', lat: 42.2112, lon: -7.4996, altM: 1616 },
-  { id: 'monte:courel', name: 'O Courel', lat: 42.6057, lon: -7.0999, altM: 1641 },
+  { id: 'monte:mg_10131', name: 'Cabeza de Manzaneda', lat: 42.2602, lon: -7.2983, altM: 1758, modelAltM: 1626 },
+  { id: 'monte:mg_10130', name: 'Lardeira', lat: 42.3752, lon: -6.7834, altM: 1620, modelAltM: 1451 },
+  { id: 'monte:mg_10062', name: 'Ancares', lat: 42.8208, lon: -6.9229, altM: 1364, modelAltM: 1340 },
+  { id: 'monte:mg_10201', name: 'Alto do Poio', lat: 42.7123, lon: -7.1257, altM: 1330, modelAltM: 1256 },
+  { id: 'monte:mg_10132', name: 'O Cebreiro', lat: 42.7071, lon: -7.0471, altM: 1310, modelAltM: 1036 },
+  { id: 'monte:mg_10204', name: 'Casaio', lat: 42.3406, lon: -6.7652, altM: 1280, modelAltM: 1541 },
+  { id: 'monte:mg_10115', name: 'Serra do Eixe', lat: 42.3554, lon: -7.0086, altM: 1229, modelAltM: 1153 },
+  { id: 'monte:mg_19037', name: 'Corzos', lat: 42.2111, lon: -6.9918, altM: 1217, modelAltM: 1242 },
+  { id: 'monte:mg_10119', name: 'Xurés', lat: 41.9036, lon: -7.9719, altM: 1059, modelAltM: 1047 },
+  { id: 'monte:mg_10048', name: 'O Invernadeiro', lat: 42.1196, lon: -7.3446, altM: 1026, modelAltM: 1087 },
+  { id: 'monte:mg_10117', name: 'San Xoán de Río', lat: 42.3939, lon: -7.2972, altM: 1026, modelAltM: 973 },
+  { id: 'monte:mg_19041', name: 'A Mezquita', lat: 42.0175, lon: -7.0489, altM: 1025, modelAltM: 991 },
+  { id: 'monte:mg_10122', name: 'Serra do Faro', lat: 42.5798, lon: -7.9331, altM: 991, modelAltM: 895 },
+  { id: 'monte:mg_19018', name: 'Fontaneira', lat: 43.0319, lon: -7.1878, altM: 990, modelAltM: 821 },
+  { id: 'monte:mg_10057', name: 'Alto do Rodicio', lat: 42.2987, lon: -7.5907, altM: 981, modelAltM: 926 },
+  { id: 'monte:faro_avion', name: 'Faro de Avión', lat: 42.300, lon: -8.262, altM: 1155, modelAltM: 1008 },
+  { id: 'monte:xistral', name: 'O Xistral', lat: 43.450, lon: -7.530, altM: 1000, modelAltM: 755 },
+  { id: 'monte:larouco', name: 'Larouco', lat: 41.880, lon: -7.720, altM: 1525, modelAltM: 1341 },
+  { id: 'monte:trevinca', name: 'Pena Trevinca', lat: 42.243, lon: -6.796, altM: 2127, modelAltM: 1932 },
+  { id: 'monte:soajo', name: 'Serra do Soajo', lat: 41.9294, lon: -8.2919, altM: 1416, modelAltM: 1285 },
+  { id: 'monte:laboreiro', name: 'Serra do Laboreiro', lat: 42.0398, lon: -8.1030, altM: 1336, modelAltM: 1259 },
+  { id: 'monte:nevosa', name: 'Pico da Nevosa', lat: 41.8249, lon: -8.0411, altM: 1546, modelAltM: 1405 },
+  { id: 'monte:san_mamede', name: 'San Mamede', lat: 42.2112, lon: -7.4996, altM: 1616, modelAltM: 1472 },
+  { id: 'monte:courel', name: 'O Courel', lat: 42.6057, lon: -7.0999, altM: 1641, modelAltM: 1310 },
 ];
 
 /** What one cycle asks: the buoys first (the due check reads them), then the spots and the mountains. */

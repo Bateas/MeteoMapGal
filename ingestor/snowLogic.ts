@@ -47,6 +47,21 @@ export function localSnowLevel(row: StationHour): number {
   return Math.round(row.altM + (wetBulb(row.tempC, row.humidity) - SNOW_WET_BULB_C) / LAPSE);
 }
 
+/** Usual change of the air temperature with height, °C per m. */
+const AIR_LAPSE = 0.0065;
+
+/**
+ * The same height from a forecast hour: the model's temperature, taken from the height of its ground to the real
+ * one. MeteoGalicia also gives a snow level of its own, and until 30-dec-2026 it was the one drawn: it came out
+ * too low (that day snow at 1,450 m with 2.5 °C and saturated air at 1,620 m, and none in the cameras). In the wet
+ * hours of nov and dec at six stations above 900 m, against 1 °C of measured wet bulb, 58 % of the hours it painted
+ * were rain; with this one, 26 %. It misses more: 25 % of the hours of snow instead of 6 %.
+ */
+export function forecastSnowLevel(place: { altM: number; modelAltM: number }, tempC: number, humidity: number): number {
+  const t = tempC - AIR_LAPSE * (place.altM - place.modelAltM);
+  return localSnowLevel({ altM: place.altM, tempC: t, humidity, mm: 0 });
+}
+
 export interface MountainHour extends StationHour { hourMs: number; grassMax: number | null; grassMin: number | null }
 export interface MountainStation { id: string; name: string; lat: number; lon: number; altM: number; hours: MountainHour[] }
 

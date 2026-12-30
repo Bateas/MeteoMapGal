@@ -5,7 +5,7 @@
 import { getPool } from './db.js';
 import { memoAsync } from './requestGuards.js';
 import { MOUNTAIN_POINTS } from './wrfPointArchive.js';
-import { measuredSnowLevel, snowOnGround, type MountainHour, type MountainStation } from './snowLogic.js';
+import { forecastSnowLevel, measuredSnowLevel, snowOnGround, type MountainHour, type MountainStation } from './snowLogic.js';
 import type { SnowPoint, SnowState } from '../src/services/snowField.js';
 
 /** How far back the snow on the ground is counted. */
@@ -18,7 +18,7 @@ interface HourRow {
   station_id: string; name: string; lat: number; lon: number; alt: number; hr: Date;
   t: number | null; rh: number | null; mm: number | null; gmax: number | null; gmin: number | null;
 }
-interface ForecastRow { sector: string; valid_time: Date; level: number; mm: number | null }
+interface ForecastRow { sector: string; valid_time: Date; t: number; rh: number; mm: number | null }
 
 const HOURS_SQL = `
   WITH st AS (
@@ -44,10 +44,10 @@ const FORECAST_SQL = `
     SELECT sector, max(issued_at) AS issued_at FROM forecast_archive
      WHERE sector LIKE 'monte:%' AND issued_at > NOW() - INTERVAL '30 hours' GROUP BY sector
   )
-  SELECT f.sector, f.valid_time, f.snow_level_m::float8 AS level, f.precip_mm::float8 AS mm
+  SELECT f.sector, f.valid_time, f.temp_c::float8 AS t, f.humidity::float8 AS rh, f.precip_mm::float8 AS mm
     FROM last JOIN forecast_archive f USING (sector, issued_at)
    WHERE f.valid_time > NOW() - INTERVAL '1 hour' AND f.valid_time <= NOW() + make_interval(hours => $1)
-     AND f.snow_level_m IS NOT NULL
+     AND f.temp_c IS NOT NULL AND f.humidity IS NOT NULL
    ORDER BY f.valid_time`;
 
 /** Rows to stations and the measured level of each hour (pure, tested). */
@@ -78,8 +78,9 @@ export function groupForecast(rows: readonly ForecastRow[]): SnowPoint[] {
     const id = place.id.slice('monte:'.length);
     const p = out.get(id) ?? { id, name: place.name, lat: place.lat, lon: place.lon, altM: place.altM, hours: [], series: [] };
     const mm = Math.round(Math.max(0, r.mm ?? 0) * 10) / 10;
-    p.series.push([r.valid_time.toISOString(), Math.round(r.level), mm]);
-    if (mm >= 0.1) p.hours.push([Math.round(r.level), mm]);
+    const level = forecastSnowLevel(place, r.t, r.rh);
+    p.series.push([r.valid_time.toISOString(), level, mm]);
+    if (mm >= 0.1) p.hours.push([level, mm]);
     out.set(id, p);
   }
   return [...out.values()];
