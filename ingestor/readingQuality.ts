@@ -173,6 +173,20 @@ export const OUTFLOW_HUMIDITY_RISE = 10;
 export const LAST_GOOD_MAX_AGE_MS = 12 * 3_600_000;
 export const LAST_GOOD_MAX_SILENCE_MS = 65 * 60_000;
 
+/**
+ * The humidity can fail alone, with a good temperature next to it (Lourizán, 13 Nov 2026: hours without any, then 5 %
+ * for two and a half hours at 15.7 C, with every neighbour at 92-100 %). Dry air does arrive in minutes, so a low
+ * humidity its own last reading does not explain is judged only when many stations at the same height are near enough
+ * to have felt it, and dropped only when almost none did.
+ */
+export const HUMIDITY_MIN_NEIGHBOURS = 20;
+/** Over a summit or an inversion the air is another one: only neighbours within this height count. */
+export const HUMIDITY_NEIGHBOUR_ALT_M = 200;
+export const HUMIDITY_AGREE_PCT = 20;
+/** Fewer than two, or than this share, and it is the sensor. Replayed on ten dry days of 2026 (254,000 readings) it
+ *  drops nothing: in the closest real fall a third of the neighbours were as dry. */
+export const HUMIDITY_AGREE_SHARE = 0.05;
+
 /** How near, how close in time, how strong and how many, for a neighbour's gust to vouch for one. */
 export const CORROBORATE_KM = 30;
 export const CORROBORATE_WINDOW_MS = 15 * 60_000;
@@ -454,6 +468,13 @@ export interface LastGoodTemperature {
   seenAt: number;
 }
 
+/** Where a station is. The height is absent when its network gives none. */
+export interface StationPlace {
+  lat: number;
+  lon: number;
+  alt?: number;
+}
+
 /** A dropped temperature, for the log: the value is not kept anywhere else, and a threshold needs it to be re-tuned. */
 export interface DroppedJump {
   stationId: string;
@@ -473,14 +494,15 @@ export interface DroppedJump {
  * like its neighbours. The rest of the drops are home stations in direct sun and A Lanzada at 45 C in June.
  *
  * Some readings of a failure come with the temperature empty and the humidity still there. Those lose the humidity
- * too when it is far off the last good one (PROBE_HUMIDITY_JUMP).
+ * too when it is far off the last good one (PROBE_HUMIDITY_JUMP). A humidity that fails alone, with a good
+ * temperature, goes by itself (HUMIDITY_MIN_NEIGHBOURS).
  *
  * Pure: the caller keeps the state between cycles and passes it in. Empty (a cold start) nothing is judged.
  */
 export function dropIsolatedTemperatureJumps(
   batch: QualityControlled[],
   lastGood: ReadonlyMap<string, LastGoodTemperature>,
-  coordsOf: (stationId: string) => { lat: number; lon: number } | undefined,
+  coordsOf: (stationId: string) => StationPlace | undefined,
 ): { batch: QualityControlled[]; lastGood: Map<string, LastGoodTemperature>; dropped: DroppedJump[] } {
   const state = new Map(lastGood);
   const dropped: DroppedJump[] = [];
@@ -488,10 +510,15 @@ export function dropIsolatedTemperatureJumps(
   // What each station says now, or said last: the witnesses. A suspect may vouch for another, so a real change
   // that reaches several stations at once is kept; one broken probe is alone.
   const witnesses = new Map<string, { t: number; temp: number }>();
-  for (const [id, g] of lastGood) if (g.temp != null) witnesses.set(id, { t: g.t, temp: g.temp });
+  const damp = new Map<string, { t: number; humidity: number }>();
+  for (const [id, g] of lastGood) {
+    if (g.temp != null) witnesses.set(id, { t: g.t, temp: g.temp });
+    if (g.humidity != null) damp.set(id, { t: g.t, humidity: g.humidity });
+  }
   for (const { reading: r } of batch) {
     const t = r.timestamp.getTime();
     if (r.temperature != null && t >= (witnesses.get(r.stationId)?.t ?? -Infinity)) witnesses.set(r.stationId, { t, temp: r.temperature });
+    if (r.humidity != null && t >= (damp.get(r.stationId)?.t ?? -Infinity)) damp.set(r.stationId, { t, humidity: r.humidity });
   }
 
   const measuredNearby = (id: string, t: number, temp: number): boolean => {
@@ -507,6 +534,25 @@ export function dropIsolatedTemperatureJumps(
       if (Math.abs(w.temp - temp) <= TEMP_JUMP_AGREE_C) agree++;
     }
     return near < TEMP_JUMP_MIN_NEIGHBOURS || agree >= Math.max(2, Math.ceil(near * TEMP_JUMP_AGREE_SHARE));
+  };
+
+  /** A low humidity that its own last good one does not explain, and that nobody else at that height has. */
+  const dryAlone = (id: string, t: number, humidity: number, prev: LastGoodTemperature): boolean => {
+    if (humidity > PROBE_LOW_HUMIDITY_PCT) return false;
+    if (prev.humidity != null && t - prev.t <= LAST_GOOD_MAX_AGE_MS && prev.humidity - humidity < PROBE_HUMIDITY_JUMP) return false;
+    const here = coordsOf(id);
+    if (here?.alt == null) return false;
+    let near = 0;
+    let agree = 0;
+    for (const [other, w] of damp) {
+      if (other === id || Math.abs(w.t - t) > TEMP_JUMP_WINDOW_MS) continue;
+      const at = coordsOf(other);
+      if (at?.alt == null || Math.abs(at.alt - here.alt) > HUMIDITY_NEIGHBOUR_ALT_M) continue;
+      if (fastDistanceKm(here.lat, here.lon, at.lat, at.lon) > TEMP_JUMP_NEIGHBOUR_KM) continue;
+      near++;
+      if (Math.abs(w.humidity - humidity) <= HUMIDITY_AGREE_PCT) agree++;
+    }
+    return near >= HUMIDITY_MIN_NEIGHBOURS && agree < Math.max(2, Math.ceil(near * HUMIDITY_AGREE_SHARE));
   };
 
   const out = [...batch];
@@ -526,7 +572,7 @@ export function dropIsolatedTemperatureJumps(
         // The last thing it said was wrong: half a reading from the same probe is not believed. This alone does not
         // keep the failure alive, so a station that only lost its thermometer gets its humidity back within the hour.
         const inFailure = t - prev.seenAt <= LAST_GOOD_MAX_SILENCE_MS && (prev.seenAt > prev.t || prev.temp == null);
-        if (jump || inFailure) {
+        if (jump || inFailure || dryAlone(id, t, humidity, prev)) {
           out[i] = { ...q, reading: { ...q.reading, humidity: null, dewPoint: null }, qcFlag: q.qcFlag | QC_HUMIDITY_IMPLAUSIBLE };
           changed = true;
         }
@@ -553,6 +599,13 @@ export function dropIsolatedTemperatureJumps(
         if (known != null) state.set(id, { ...prev, seenAt: Math.max(t, prev.seenAt) });
         continue;
       }
+    }
+    if (humidity != null && prev && dryAlone(id, t, humidity, prev)) {
+      // Not kept as the last good one: a sensor stuck at 5 % does not become its own proof.
+      out[i] = { ...q, reading: { ...q.reading, humidity: null, dewPoint: null }, qcFlag: q.qcFlag | QC_HUMIDITY_IMPLAUSIBLE };
+      changed = true;
+      state.set(id, { t, temp, humidity: null, seenAt: t });
+      continue;
     }
     state.set(id, { t, temp, humidity, seenAt: t });
   }

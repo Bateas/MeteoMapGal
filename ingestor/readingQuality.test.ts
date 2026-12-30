@@ -655,6 +655,58 @@ describe('dropIsolatedTemperatureJumps — the two ends of a probe failure', () 
     expect(second.batch[0].reading.humidity).toBe(40);
   });
 
+  describe('a humidity that fails alone, with a good temperature', () => {
+    // 24 stations around Lourizán at its height, and four on the hills above.
+    const placeOf = (id: string) => {
+      if (id === 'mg_probe') return { lat: 42.409, lon: -8.664, alt: 52 };
+      const n = Number(id.split('_')[1]);
+      return { lat: 42.409 + (n % 5) * 0.02, lon: -8.664 + (n % 7) * 0.02, alt: id.startsWith('hill') ? 600 : 10 + n * 3 };
+    };
+    const around = (hhmm: string, humidity: number, count = 24, dry = 0) => [
+      ...Array.from({ length: count }, (_, i) => one(`mg_${i}`, hhmm, 15.5, i < dry ? 12 : humidity)),
+      ...Array.from({ length: 4 }, (_, i) => one(`hill_${i}`, hhmm, 12, 8)),
+    ];
+    const humidities = (cycles: [string, number | null, number | null, ReturnType<typeof around>][], place: typeof placeOf | ((id: string) => { lat: number; lon: number }) = placeOf) => {
+      let state: ReadonlyMap<string, LastGoodTemperature> = new Map();
+      return cycles.map(([hhmm, temp, humidity, others]) => {
+        const r = dropIsolatedTemperatureJumps([one('mg_probe', hhmm, temp, humidity), ...others], state, place);
+        state = r.lastGood;
+        return [r.batch[0].reading.temperature, r.batch[0].reading.humidity];
+      });
+    };
+
+    it('Lourizán, 13-nov-2026: hours without humidity, then 5 % among neighbours at 98 %, then back at 100 %', () => {
+      expect(humidities([
+        ['09:10', 15.3, null, around('09:10', 98)],
+        ['09:30', 15.7, 5, around('09:30', 98)],
+        ['11:40', 15.7, 5, around('11:40', 98)],
+        ['12:10', 15.6, 13, around('12:10', 98)],
+        ['12:20', 15.4, 100, around('12:20', 98)],
+      ])).toEqual([[15.3, null], [15.7, null], [15.7, null], [15.6, null], [15.4, 100]]);
+    });
+
+    it('Lourizán, 10-nov-2026: 72 % and ten minutes later 24 %, marked with its reason', () => {
+      const first = dropIsolatedTemperatureJumps([one('mg_probe', '13:50', 16.7, 72), ...around('13:50', 90)], new Map(), placeOf);
+      const second = dropIsolatedTemperatureJumps([one('mg_probe', '14:10', 16.25, 24), ...around('14:10', 90)], first.lastGood, placeOf);
+      expect(second.batch[0].reading.humidity).toBeNull();
+      expect(second.batch[0].reading.dewPoint).toBeNull();
+      expect(second.batch[0].qcFlag).toBe(QC_HUMIDITY_IMPLAUSIBLE);
+      expect(second.dropped).toEqual([]);
+    });
+
+    it('keeps dry air that a few neighbours feel too, and one that dries little by little', () => {
+      expect(humidities([['13:50', 16, 70, around('13:50', 80)], ['14:00', 20, 14, around('14:00', 80, 24, 2)]])[1]).toEqual([20, 14]);
+      expect(humidities([['13:50', 20, 45, around('13:50', 80)], ['14:00', 21, 28, around('14:00', 80)]])[1]).toEqual([21, 28]);
+    });
+
+    it('does not judge without enough neighbours at its height, without its height, or on the first reading', () => {
+      const flat = (id: string) => ({ lat: placeOf(id).lat, lon: placeOf(id).lon });
+      expect(humidities([['13:50', 16, 70, around('13:50', 90, 19)], ['14:00', 16, 14, around('14:00', 90, 19)]])[1]).toEqual([16, 14]);
+      expect(humidities([['13:50', 16, 70, around('13:50', 90)], ['14:00', 16, 14, around('14:00', 90)]], flat)[1]).toEqual([16, 14]);
+      expect(humidities([['14:00', 16, 14, around('14:00', 90)]])[0]).toEqual([16, 14]);
+    });
+  });
+
   it('the same reading sent again gets the same answer, and an older one that arrives late moves nothing', () => {
     const good = [one('mg_probe', '07:10', 7.81), ...zone('07:10', 7.5)];
     const bad = [one('mg_probe', '07:20', -14.28, 58), ...zone('07:20', 7.6)];

@@ -6,7 +6,7 @@ import pg from 'pg';
 import type { NormalizedReading } from '../src/types/station.js';
 import {
   applyQualityControl, keepCorroboratedGusts, dropIsolatedTemperatureJumps, summariseQualityControl, describeQualityControl,
-  type LastGoodTemperature, type QualityControlled,
+  type LastGoodTemperature, type QualityControlled, type StationPlace,
 } from './readingQuality.js';
 import { log } from './logger.js';
 
@@ -153,7 +153,7 @@ export function readingRow(q: QualityControlled): unknown[] {
 let stuckAnemometers: ReadonlySet<string> = new Set();
 
 /** Where each station is, as of the last `batchUpsertStations`: what quality control needs to ask the neighbours. */
-const stationCoords = new Map<string, { lat: number; lon: number }>();
+const stationCoords = new Map<string, StationPlace>();
 
 /** Each station's last temperature that passed, between cycles. Empty after a restart: the first reading is trusted. */
 let lastGoodTemperatures: ReadonlyMap<string, LastGoodTemperature> = new Map();
@@ -336,7 +336,9 @@ export async function batchUpsertStations(
   const entries = Array.from(stations.values());
   if (entries.length === 0) return 0;
   for (const s of entries) {
-    if (Number.isFinite(s.lat) && Number.isFinite(s.lon)) stationCoords.set(s.id, { lat: s.lat, lon: s.lon });
+    if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue;
+    // A height of 0 is a network that sends none (see stationAltitudeSql), not the sea.
+    stationCoords.set(s.id, { lat: s.lat, lon: s.lon, alt: s.altitude > 0 ? s.altitude : undefined });
   }
 
   const BATCH_SIZE = 100;
