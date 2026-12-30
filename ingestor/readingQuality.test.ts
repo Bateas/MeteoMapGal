@@ -340,6 +340,16 @@ describe('physical impossibilities — radiation, dew point and temperature', ()
     expect(applyQualityControl(r).reading).toBe(r);
   });
 
+  it('drops the 4 % of a failed probe that comes with no temperature, and keeps a station that has none', () => {
+    // Ordes, 21-dec-2026 22:10: no temperature and 5 %, between a -39 C and a good 10.7 C.
+    const failed = applyQualityControl(reading({ temperature: null, humidity: 5, dewPoint: null }));
+    expect(failed.reading.humidity).toBeNull();
+    expect(failed.qcFlag).toBe(QC_HUMIDITY_IMPLAUSIBLE);
+    // O Xistral has no thermometer: its humidity is all it sends, down to 6 % so far.
+    const r = reading({ temperature: null, humidity: 6, dewPoint: null });
+    expect(applyQualityControl(r).reading).toBe(r);
+  });
+
   it('stores a sensor a little over saturation as 100 %, and drops zero and anything further off', () => {
     const wet = applyQualityControl(reading({ humidity: 106 }));
     expect(wet.reading.humidity).toBe(100);
@@ -599,6 +609,50 @@ describe('dropIsolatedTemperatureJumps — the two ends of a probe failure', () 
       [one('mg_probe', '06:00', -3, 80), ...zone('06:00', 7)],
     ]);
     expect(out.map((q) => q?.reading.temperature)).toEqual([null, null, -3]);
+  });
+
+  it('Lourizán, 10-nov-2026: the humidity on the way into a failure goes, even with the temperature empty', () => {
+    let state: ReadonlyMap<string, LastGoodTemperature> = new Map();
+    const humidities = ([['13:40', 16.7, 82], ['14:20', null, 24], ['14:30', null, 4], ['16:20', null, 4], ['19:10', 16.45, 75]] as const).map(([h, temp, rh]) => {
+      const r = dropIsolatedTemperatureJumps([one('mg_probe', h, temp, rh), ...zone(h, 16)], state, coordsOf);
+      state = r.lastGood;
+      return r.batch[0].reading.humidity;
+    });
+    expect(humidities).toEqual([82, null, null, null, 75]);
+  });
+
+  it('a station that comes back without its thermometer gets its humidity back within the hour', () => {
+    const out = run([
+      [one('mg_probe', '07:10', 7.8, 96), ...zone('07:10', 7.5)],
+      [one('mg_probe', '07:20', -39.5, 4), ...zone('07:20', 7.5)],
+      [one('mg_probe', '07:30', null, 90), ...zone('07:30', 7.5)],
+      [one('mg_probe', '08:20', null, 91), ...zone('08:20', 7.5)],
+      [one('mg_probe', '08:30', null, 92), ...zone('08:30', 7.5)],
+    ]);
+    expect(out.map((q) => q?.reading.humidity)).toEqual([96, null, null, null, 92]);
+  });
+
+  it('Lourizán, 24-nov-2026: after hours of silence a 14 % with no temperature is still the failure', () => {
+    const out = run([
+      [one('mg_probe', '02:00', 9.6, 88), ...zone('02:00', 9)],
+      [one('mg_probe', '04:50', null, 14), ...zone('04:50', 9)],
+    ]);
+    expect(out.map((q) => q?.reading.humidity)).toEqual([88, null]);
+  });
+
+  it('a gap in the thermometer alone keeps its humidity', () => {
+    const out = run([
+      [one('mg_probe', '07:10', 7.8, 96), ...zone('07:10', 7.5)],
+      [one('mg_probe', '07:20', null, 94), ...zone('07:20', 7.5)],
+      [one('mg_probe', '12:20', null, 60), ...zone('12:20', 11)], // five hours on, the air has dried: nothing to compare with
+    ]);
+    expect(out.map((q) => q?.reading.humidity)).toEqual([96, 94, 60]);
+  });
+
+  it('a station that never had a thermometer is left alone', () => {
+    const first = dropIsolatedTemperatureJumps([one('mg_probe', '07:10', null, 90), ...zone('07:10', 7.5)], new Map(), coordsOf);
+    const second = dropIsolatedTemperatureJumps([one('mg_probe', '07:20', null, 40), ...zone('07:20', 7.5)], first.lastGood, coordsOf);
+    expect(second.batch[0].reading.humidity).toBe(40);
   });
 
   it('the same reading sent again gets the same answer, and an older one that arrives late moves nothing', () => {

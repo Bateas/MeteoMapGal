@@ -133,12 +133,21 @@ export const QC_PRESSURE_IMPLAUSIBLE = 128;
 export const QC_GUST_RATIO_CORROBORATED = 256;
 /** Temperature far from the station's own last good one, and no neighbour measured it (dropIsolatedTemperatureJumps). */
 export const QC_TEMP_JUMP = 512;
-/** Humidity no air has: zero, or above saturation. */
+/** Humidity no air has (zero, or above saturation), or sent by a probe whose temperature is missing because it failed. */
 export const QC_HUMIDITY_IMPLAUSIBLE = 1024;
 
 /** Under this, no humidity. The driest air measured here is 4-5 % (Cabeza de Manzaneda and Lardeira, above the
  *  inversion of 25-26 Dec 2026), so a low value is not a fault by itself: only zero is. */
 export const MIN_PLAUSIBLE_HUMIDITY_PCT = 1;
+/** Without a temperature next to it, humidity this low is a failed probe: MeteoGalicia leaves the temperature empty
+ *  in some of those readings and still sends the 4 %. The real 4-5 % came with a good temperature. */
+export const PROBE_FAILED_HUMIDITY_PCT = 5;
+/** Without a temperature, humidity this far off the station's last good one within the hour is the way in or out
+ *  of the failure (Lourizán, 10 Nov 2026: 72 %, then 24 %, then 4 %). */
+export const PROBE_HUMIDITY_JUMP = 30;
+/** Under this, and that far off the last good one, it is not believed even after hours without a word: a failure
+ *  that sends nothing at all ends the same way (Lourizán, 24 Nov 2026: silence, then 14 %, then 12 C). */
+export const PROBE_LOW_HUMIDITY_PCT = 30;
 /** Up to this, a sensor reading a little over saturation (Coruña-Dique sent 105-106 % for days): stored as 100. */
 export const MAX_OVERSHOOT_HUMIDITY_PCT = 110;
 
@@ -293,6 +302,10 @@ export function applyQualityControl(
   } else if (cleanHumidity != null && (cleanHumidity > 100 || cleanHumidity < MIN_PLAUSIBLE_HUMIDITY_PCT)) {
     qcFlag |= QC_HUMIDITY_IMPLAUSIBLE;
     cleanHumidity = cleanHumidity > 100 && cleanHumidity <= MAX_OVERSHOOT_HUMIDITY_PCT ? 100 : null;
+  } else if (cleanHumidity != null && cleanTemp == null && cleanHumidity <= PROBE_FAILED_HUMIDITY_PCT) {
+    qcFlag |= QC_HUMIDITY_IMPLAUSIBLE;
+    cleanHumidity = null;
+    cleanDew = null;
   }
 
   // The dew point is the one that gets dropped, not the temperature. Both are
@@ -459,6 +472,9 @@ export interface DroppedJump {
  * drops 135, none of them from AEMET or IPMA, whose hourly jumps the neighbours confirm, and none that looked
  * like its neighbours. The rest of the drops are home stations in direct sun and A Lanzada at 45 C in June.
  *
+ * Some readings of a failure come with the temperature empty and the humidity still there. Those lose the humidity
+ * too when it is far off the last good one (PROBE_HUMIDITY_JUMP).
+ *
  * Pure: the caller keeps the state between cycles and passes it in. Empty (a cold start) nothing is judged.
  */
 export function dropIsolatedTemperatureJumps(
@@ -494,6 +510,7 @@ export function dropIsolatedTemperatureJumps(
   };
 
   const out = [...batch];
+  let changed = false;
   const inOrder = batch.map((_, i) => i).sort((a, b) => batch[a].reading.timestamp.getTime() - batch[b].reading.timestamp.getTime());
   for (const i of inOrder) {
     const q = batch[i];
@@ -501,7 +518,21 @@ export function dropIsolatedTemperatureJumps(
     const t = timestamp.getTime();
     const prev = state.get(id);
     if (temp == null) {
-      if (q.qcFlag & QC_TEMP_IMPLAUSIBLE && t > (prev?.seenAt ?? -Infinity)) {
+      let failing = (q.qcFlag & QC_TEMP_IMPLAUSIBLE) !== 0
+        || (q.qcFlag & QC_HUMIDITY_IMPLAUSIBLE) !== 0 && prev != null; // a station that never had a thermometer has no state
+      if (humidity != null && prev != null && t > prev.t
+        && (t - prev.seenAt <= LAST_GOOD_MAX_SILENCE_MS || humidity < PROBE_LOW_HUMIDITY_PCT)) {
+        const jump = prev.humidity != null && t - prev.t <= LAST_GOOD_MAX_AGE_MS && Math.abs(humidity - prev.humidity) >= PROBE_HUMIDITY_JUMP;
+        // The last thing it said was wrong: half a reading from the same probe is not believed. This alone does not
+        // keep the failure alive, so a station that only lost its thermometer gets its humidity back within the hour.
+        const inFailure = t - prev.seenAt <= LAST_GOOD_MAX_SILENCE_MS && (prev.seenAt > prev.t || prev.temp == null);
+        if (jump || inFailure) {
+          out[i] = { ...q, reading: { ...q.reading, humidity: null, dewPoint: null }, qcFlag: q.qcFlag | QC_HUMIDITY_IMPLAUSIBLE };
+          changed = true;
+        }
+        failing ||= jump;
+      }
+      if (failing && t > (prev?.seenAt ?? -Infinity)) {
         state.set(id, prev ? { ...prev, seenAt: t } : { t, temp: null, humidity: null, seenAt: t });
       }
       continue;
@@ -517,6 +548,7 @@ export function dropIsolatedTemperatureJumps(
       if (suspect && !measuredNearby(id, t, temp)) {
         out[i] = { ...q, reading: { ...q.reading, temperature: null, humidity: null, dewPoint: null }, qcFlag: q.qcFlag | QC_TEMP_JUMP };
         dropped.push({ stationId: id, temp, lastGood: known });
+        changed = true;
         // With nothing known the clock is left alone: an hour after its last impossible value it is trusted again.
         if (known != null) state.set(id, { ...prev, seenAt: Math.max(t, prev.seenAt) });
         continue;
@@ -524,7 +556,7 @@ export function dropIsolatedTemperatureJumps(
     }
     state.set(id, { t, temp, humidity, seenAt: t });
   }
-  return { batch: dropped.length > 0 ? out : batch, lastGood: state, dropped };
+  return { batch: changed ? out : batch, lastGood: state, dropped };
 }
 
 /** One line for the cycle log, or null when there was nothing to say. */
@@ -551,6 +583,6 @@ export function describeQcFlag(qcFlag: number): string[] {
   if (qcFlag & QC_TEMP_IMPLAUSIBLE) reasons.push('temperature outside the regional range');
   if (qcFlag & QC_PRESSURE_IMPLAUSIBLE) reasons.push('pressure outside 900-1100 hPa');
   if (qcFlag & QC_TEMP_JUMP) reasons.push('temperature jump no neighbour measured');
-  if (qcFlag & QC_HUMIDITY_IMPLAUSIBLE) reasons.push('humidity outside 1-100 %');
+  if (qcFlag & QC_HUMIDITY_IMPLAUSIBLE) reasons.push('humidity outside 1-100 % or from a failed probe');
   return reasons;
 }
