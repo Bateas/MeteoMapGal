@@ -1,11 +1,12 @@
 /**
- * Nightly judgement of the sensors (station health), IN SHADOW.
+ * Nightly judgement of the sensors (station health).
  *
  * Every night, before the calibration, the detectors (healthDetectors.ts) read the previous day
  * and store what failed (station_health_strikes). The rule of stationHealth.ts then says which
  * variables of which stations would be out: failures on 3 distinct days within 30, back after 14
- * clean days. For now it only says so in the log; nothing is removed, so the rules can be checked
- * against a few days of real output before anything depends on them.
+ * clean days. Temperature and humidity really go out since 30-dec (stationHealthOut.ts), and only
+ * for the rules of RULES_THAT_ACT. Every other failure is still IN SHADOW: the log says what it would
+ * take out, so a rule can be checked against its own output before anything depends on it.
  *
  * The first nights fill in the 30-day window, MAX_DAYS_PER_RUN days a night, oldest first; each
  * day is one query bounded to that day.
@@ -17,7 +18,8 @@
 import { getPool, stationAltitudeSql } from './db.js';
 import { log } from './logger.js';
 import { madridHour } from '../src/services/localTime.js';
-import { judgeHealth, outKeys, HEALTH_WINDOW_DAYS, type HealthVariable, type HealthVerdict } from '../src/services/stationHealth.js';
+import { judgeHealth, outKeys, healthKey, strikeActs, HEALTH_WINDOW_DAYS, type HealthStrike, type HealthVerdict } from '../src/services/stationHealth.js';
+import { madridDay, readStrikes } from './stationHealthOut.js';
 import { detectStrikes, type DetectedStrike, type HealthStation } from './healthDetectors.js';
 import { changePointStrikes, CP_BASE_NIGHTS, type NightMean } from './changePointLogic.js';
 
@@ -27,12 +29,6 @@ export const HEALTH_SLOT: readonly [number, number] = [1, 3];
 const MAX_DAYS_PER_RUN = 10;
 const PAUSE_MS = 2_000;
 const INSERT_CHUNK = 200;
-
-/** Local day (Galicia) of an instant, YYYY-MM-DD. */
-export function madridDay(ms: number): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' })
-    .format(new Date(ms));
-}
 
 /** The days of the window still to judge, oldest first. Today is not complete, so never today. */
 export function daysToJudge(done: ReadonlySet<string>, today: string): string[] {
@@ -45,11 +41,20 @@ export function daysToJudge(done: ReadonlySet<string>, today: string): string[] 
   return out;
 }
 
-/** One line for the log: what would be out, in shadow. */
-export function shadowSummary(verdicts: readonly HealthVerdict[]): string {
+/** The verdicts of the failures that act, and those of the rest (in shadow). A variable already out
+ *  is not repeated in the shadow. */
+export function judgeBoth(strikes: readonly HealthStrike[], today: string): { acting: HealthVerdict[]; shadow: HealthVerdict[] } {
+  const acting = judgeHealth(strikes.filter(strikeActs), today);
+  const gone = outKeys(acting);
+  const shadow = judgeHealth(strikes.filter((s) => !strikeActs(s)), today).filter((v) => !gone.has(healthKey(v.stationId, v.variable)));
+  return { acting, shadow };
+}
+
+/** One line for the log: what is out, or what would be in shadow. */
+export function healthSummary(verdicts: readonly HealthVerdict[], inShadow: boolean): string {
   const out = verdicts.filter((v) => v.out);
   const stations = new Set(out.map((v) => v.stationId)).size;
-  const head = `[Salud] en sombra (no se quita nada): ${out.length} variables fuera en ${stations} estaciones`;
+  const head = `[Salud] ${inShadow ? 'en sombra (solo se apunta)' : 'no cuentan'}: ${out.length} variables de ${stations} estaciones`;
   if (out.length === 0) return head;
   const shown = out.slice(0, 12).map((v) => `${v.stationId} ${v.variable} (${v.strikeDays} d: ${v.rules.join(', ')})`);
   return `${head} — ${shown.join('; ')}${out.length > 12 ? `; y ${out.length - 12} mas` : ''}`;
@@ -165,26 +170,16 @@ async function saveDay(day: string, strikes: DetectedStrike[], stations: number)
   );
 }
 
-async function judge(nowMs: number): Promise<HealthVerdict[]> {
-  const r = await getPool().query<{ d: string; station_id: string; variable: string; rule: string }>(
-    `SELECT to_char(day, 'YYYY-MM-DD') AS d, station_id, variable, rule
-       FROM station_health_strikes WHERE day >= CURRENT_DATE - $1::int`,
-    [HEALTH_WINDOW_DAYS + 2],
-  );
-  return judgeHealth(
-    r.rows.map((x) => ({ day: x.d, stationId: x.station_id, variable: x.variable as HealthVariable, rule: x.rule })),
-    madridDay(nowMs),
-  );
-}
-
-function report(verdicts: HealthVerdict[]): void {
-  log.info(shadowSummary(verdicts));
-  const now = outKeys(verdicts);
+async function report(nowMs: number): Promise<void> {
+  const { acting, shadow } = judgeBoth(await readStrikes(), madridDay(nowMs));
+  log.info(healthSummary(acting, false));
+  log.info(healthSummary(shadow, true));
+  const now = outKeys(acting);
   if (lastOut) {
     const entered = [...now].filter((k) => !lastOut!.has(k));
     const left = [...lastOut].filter((k) => !now.has(k));
-    if (entered.length) log.warn(`[Salud] en sombra, entrarian fuera: ${entered.join(', ')}`);
-    if (left.length) log.info(`[Salud] en sombra, volverian: ${left.join(', ')}`);
+    if (entered.length) log.warn(`[Salud] dejan de contar: ${entered.join(', ')}`);
+    if (left.length) log.info(`[Salud] vuelven a contar: ${left.join(', ')}`);
   }
   lastOut = now;
 }
@@ -199,10 +194,10 @@ function failed(err: unknown): void {
   }
 }
 
-/** At start: say in the log what the stored failures would take out. */
+/** At start: say in the log what the stored failures take out. */
 export async function loadStationHealth(nowMs = Date.now()): Promise<void> {
   try {
-    report(await judge(nowMs));
+    await report(nowMs);
   } catch (err) {
     failed(err);
   }
@@ -222,7 +217,7 @@ export async function runStationHealthCycle(nowMs = Date.now()): Promise<void> {
       log.info(`[Salud] ${day}: ${strikes.length} fallos en ${new Set(strikes.map((s) => s.stationId)).size} de ${stations.length} estaciones`);
       await new Promise((r) => setTimeout(r, PAUSE_MS));
     }
-    if (pending.length > 0) report(await judge(nowMs));
+    if (pending.length > 0) await report(nowMs);
   } catch (err) {
     failed(err);
   } finally {

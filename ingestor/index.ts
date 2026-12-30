@@ -664,9 +664,9 @@ async function start(): Promise<void> {
     runCalibrationCycle().catch((err) => log.warn('[Calibration] timer err: ' + (err as Error).message));
   }, CALIBRATION_CHECK_INTERVAL_MS);
 
-  // Station health, IN SHADOW (stationHealthJob.ts): at 01-03 h the detectors judge the previous
-  // day's sensors and the log says which variables would be out. Nothing is removed yet. The
-  // hourly timer only asks whether it is the hour; fail-soft like the others.
+  // Station health (stationHealthJob.ts): at 01-03 h the detectors judge the previous day's sensors.
+  // A thermometer or hygrometer that keeps failing stops counting (stationHealthOut.ts); the other
+  // variables are only written down. The hourly timer only asks whether it is the hour; fail-soft.
   void loadStationHealth();
   stationHealthTimer = setInterval(() => { void runStationHealthCycle(); }, HEALTH_CHECK_INTERVAL_MS);
 

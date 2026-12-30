@@ -10,9 +10,9 @@
  * decides who uses it, not what is kept.
  *
  * The failures ("strikes") come from the nightly detectors of the server; this module only
- * holds the rule, so the server and the map apply the same one.
+ * holds the rule. The server applies it to what it reads (ingestor/stationHealthOut.ts), and the
+ * map gets its readings from the server, so both leave out the same sensors.
  */
-import type { NormalizedReading } from '../types/station';
 
 export type HealthVariable = 'wind' | 'temperature' | 'humidity' | 'precipitation' | 'solar' | 'pressure';
 
@@ -42,6 +42,24 @@ export const HEALTH_CLEAN_DAYS = 14;
 
 const DAY_MS = 86_400_000;
 const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
+
+/**
+ * The failures that take a variable out. A rule is here only if months of its own output point at
+ * broken or badly placed sensors and would not have dropped a good station; the rest are written
+ * down and take nothing out. Looked at on 30-dec over the 121 days stored:
+ *  - temperature, «cambio brusco»: stays out of the list. It would have dropped Beariz and
+ *    Rebordelo, which fail no other rule.
+ *  - humidity, «congelado» and «humedad clavada» (no longer written): 100 % all day on a hill is
+ *    cloud, and they pointed at Alto do Faro, Xesteiras, Manzaneda or San Nomedio. «humedad fija»
+ *    replaces them.
+ *  - wind, rain, sun and pressure: not yet; each needs the same look first.
+ */
+export const RULES_THAT_ACT: Partial<Record<HealthVariable, ReadonlySet<string>>> = {
+  temperature: new Set(['calor de noche', 'dentro de casa', 'picos', 'congelado', 'anulado por QC']),
+  humidity: new Set(['calor de noche', 'dentro de casa', 'picos', 'humedad fija']),
+};
+
+export const strikeActs = (s: Pick<HealthStrike, 'variable' | 'rule'>): boolean => RULES_THAT_ACT[s.variable]?.has(s.rule) ?? false;
 
 export const healthKey = (stationId: string, variable: HealthVariable) => `${stationId}|${variable}`;
 
@@ -78,28 +96,4 @@ export function judgeHealth(strikes: readonly HealthStrike[], today: string): He
 /** The keys (healthKey) of the station-variables that are out. */
 export function outKeys(verdicts: readonly HealthVerdict[]): Set<string> {
   return new Set(verdicts.filter((v) => v.out).map((v) => healthKey(v.stationId, v.variable)));
-}
-
-/** The reading fields each variable feeds. The dew point comes from temperature and humidity. */
-export const HEALTH_FIELDS: Record<HealthVariable, (keyof NormalizedReading)[]> = {
-  wind: ['windSpeed', 'windGust', 'windDirection'],
-  temperature: ['temperature', 'dewPoint'],
-  humidity: ['humidity', 'dewPoint'],
-  precipitation: ['precipitation'],
-  solar: ['solarRadiation'],
-  pressure: ['pressure'],
-};
-
-const VARIABLES = Object.keys(HEALTH_FIELDS) as HealthVariable[];
-
-/** The reading without the variables that are out for its station (the same object if none). */
-export function withoutOutVariables(reading: NormalizedReading, out: ReadonlySet<string>): NormalizedReading {
-  if (out.size === 0) return reading;
-  let copy: NormalizedReading | null = null;
-  for (const variable of VARIABLES) {
-    if (!out.has(healthKey(reading.stationId, variable))) continue;
-    copy ??= { ...reading };
-    for (const field of HEALTH_FIELDS[variable]) (copy as unknown as Record<string, unknown>)[field] = null;
-  }
-  return copy ?? reading;
 }

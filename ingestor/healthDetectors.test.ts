@@ -41,10 +41,10 @@ describe('detectStrikes — a normal day raises nothing', () => {
 });
 
 describe('detectStrikes — the failures of this network', () => {
-  it('frozen outdoor unit (wu_IVIGO83): temperature, humidity, wind and sun stuck; the indoor barometer still moves', () => {
+  it('frozen outdoor unit (wu_IVIGO83): temperature, wind and sun stuck; the indoor barometer still moves', () => {
     const stuck = at('wu_IVIGO83', 0, day(() => ({ temperature: 29, humidity: 56, windSpeed: 2, solar: 720.7 })));
     const strikes = detectStrikes([stuck, at('mg_2', 3), at('mg_3', -4)], DAY, END);
-    expect(rulesFor(strikes, 'wu_IVIGO83')).toEqual(['humidity:congelado', 'solar:congelado', 'solar:sol de noche', 'temperature:congelado', 'wind:congelado']);
+    expect(rulesFor(strikes, 'wu_IVIGO83')).toEqual(['solar:congelado', 'solar:sol de noche', 'temperature:congelado', 'wind:congelado']);
   });
 
   it('frozen needs two neighbours that move: a twin on another network does not count', () => {
@@ -62,12 +62,6 @@ describe('detectStrikes — the failures of this network', () => {
   it('one spike in the day is a bad reading, not a bad sensor', () => {
     const once = at('mg_10087', 0, day((i) => (i === 10 ? { temperature: -16.1 } : {})));
     expect(rulesFor(detectStrikes([once], DAY, END), 'mg_10087')).toEqual([]);
-  });
-
-  it('humidity stuck at 99-100 % while the neighbours dry out', () => {
-    const wet = at('wu_IPONTE102', 0, day((i) => ({ humidity: i % 2 ? 99 : 100 })));
-    const strikes = detectStrikes([wet, at('mg_2', 3), at('mg_3', -4)], DAY, END);
-    expect(rulesFor(strikes, 'wu_IPONTE102')).toEqual(['humidity:humedad clavada']);
   });
 
   it('a dry gauge between two wet neighbours within 6 km', () => {
@@ -117,6 +111,40 @@ describe('detectStrikes — the failures of this network', () => {
     const counter = day((i) => { if (i >= 90 && i < 110) total += 90; return { precip: total }; });
     const strikes = detectStrikes([at('mg_dry', 0), at('mg_w1', 2, day(rainy)), at('wu_counter', -3, counter)], DAY, END);
     expect(rulesFor(strikes, 'mg_dry')).toEqual([]);
+  });
+});
+
+describe('detectStrikes — humidity that does not move', () => {
+  const atAlt = (id: string, dLatKm: number, alt: number | null, rows = day()): HealthStation => ({ ...at(id, dLatKm, rows), alt });
+  /** The fixture day dries out about 20 points in the afternoon. */
+  const valley = () => [atAlt('mg_1', 3, 20), atAlt('wu_1', -4, 40), atAlt('nt_1', 12, 30)];
+  const wet = day((i) => ({ humidity: i % 2 ? 99 : 100 }));
+
+  it('at 100 % all day while three stations of its height dry out (nt_839520, a month like that)', () => {
+    const strikes = detectStrikes([atAlt('nt_839520', 0, 18, wet), ...valley()], DAY, END);
+    expect(rulesFor(strikes, 'nt_839520')).toEqual(['humidity:humedad fija']);
+    expect(strikes[0].detail).toContain('100 % todo el dia; 3 vecinas de su altura');
+  });
+
+  it('stuck at any value, not only at the top (nt_177ca6, at 94 %)', () => {
+    const strikes = detectStrikes([atAlt('nt_177ca6', 0, 80, day(() => ({ humidity: 94 }))), ...valley()], DAY, END);
+    expect(rulesFor(strikes, 'nt_177ca6')).toEqual(['humidity:humedad fija']);
+  });
+
+  it('a hill inside the cloud above a valley in the sun is right at 100 % (Xesteiras, Alto do Faro)', () => {
+    const strikes = detectStrikes([atAlt('mg_10133', 0, 715, wet), ...valley()], DAY, END);
+    expect(rulesFor(strikes, 'mg_10133')).toEqual([]);
+  });
+
+  it('fog everywhere: nobody at its height moves', () => {
+    const foggy = valley().map((s) => ({ ...s, rows: wet }));
+    expect(detectStrikes([atAlt('nt_x', 0, 18, wet), ...foggy], DAY, END)).toEqual([]);
+  });
+
+  it('silent without its altitude, with two of its height, or with half a day of data', () => {
+    expect(rulesFor(detectStrikes([atAlt('a', 0, null, wet), ...valley()], DAY, END), 'a')).toEqual([]);
+    expect(rulesFor(detectStrikes([atAlt('a', 0, 18, wet), ...valley().slice(0, 2)], DAY, END), 'a')).toEqual([]);
+    expect(rulesFor(detectStrikes([atAlt('a', 0, 18, wet.slice(0, 80)), ...valley()], DAY, END), 'a')).toEqual([]);
   });
 });
 

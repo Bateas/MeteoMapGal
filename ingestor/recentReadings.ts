@@ -12,6 +12,7 @@
  */
 import { getPool } from './db.js';
 import { memoAsync } from './requestGuards.js';
+import { dropOutSensors, outSensors } from './stationHealthOut.js';
 
 /** The in-memory charts reach 3 h back and the sparklines 2 h; the detectors look at 30-60 min. */
 export const RECENT_READINGS_MIN = 180;
@@ -65,5 +66,5 @@ export const queryRecentReadings = memoAsync(MEMO_MS, async () => {
       ORDER BY station_id, time`,
     [RECENT_READINGS_MIN],
   );
-  return { windowMin: RECENT_READINGS_MIN, fields: RECENT_FIELDS, stations: groupRecentRows(result.rows) };
+  return { windowMin: RECENT_READINGS_MIN, fields: RECENT_FIELDS, stations: groupRecentRows(dropOutSensors(result.rows, await outSensors())) };
 });

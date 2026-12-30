@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-  judgeHealth, outKeys, withoutOutVariables, healthKey,
+  judgeHealth, outKeys, strikeActs, healthKey,
   HEALTH_OUT_MIN_DAYS, HEALTH_CLEAN_DAYS, HEALTH_WINDOW_DAYS, type HealthStrike,
 } from './stationHealth';
-import type { NormalizedReading } from '../types/station';
 
 const strike = (day: string, stationId = 'mg_10087', variable: HealthStrike['variable'] = 'temperature', rule = 'spike'): HealthStrike =>
   ({ day, stationId, variable, rule });
@@ -40,23 +39,22 @@ describe('judgeHealth — out only when the failure repeats on distinct days', (
   });
 });
 
-describe('withoutOutVariables — who uses the data, not what is kept', () => {
-  const reading: NormalizedReading = {
-    stationId: 'mg_10087', timestamp: new Date('2026-09-29T16:30:00Z'), windSpeed: 12, windGust: 20, windDirection: 200,
-    temperature: -13.2, humidity: 97, precipitation: 1.2, solarRadiation: 40, pressure: 1006, dewPoint: -13.6,
-  };
-
-  it('nulls the variables that are out and the dew point that depends on them', () => {
-    const r = withoutOutVariables(reading, new Set([healthKey('mg_10087', 'temperature')]));
-    expect(r.temperature).toBeNull();
-    expect(r.dewPoint).toBeNull();
-    expect(r.windSpeed).toBe(12);
-    expect(r.humidity).toBe(97);
-    expect(reading.temperature).toBe(-13.2); // the original is untouched
+describe('strikeActs — which failures take a variable out', () => {
+  it('a house, spikes or a stuck sensor do; what weather can also do does not', () => {
+    for (const rule of ['calor de noche', 'dentro de casa', 'picos', 'congelado', 'anulado por QC']) {
+      expect(strikeActs({ variable: 'temperature', rule }), rule).toBe(true);
+    }
+    expect(strikeActs({ variable: 'temperature', rule: 'cambio brusco' })).toBe(false); // Beariz: fails no other rule
+    expect(strikeActs({ variable: 'humidity', rule: 'humedad fija' })).toBe(true);
+    // Stored before 30-dec: 100 % on a hill inside the cloud
+    expect(strikeActs({ variable: 'humidity', rule: 'congelado' })).toBe(false);
+    expect(strikeActs({ variable: 'humidity', rule: 'humedad clavada' })).toBe(false);
   });
 
-  it('another station, or nothing out: the same object', () => {
-    expect(withoutOutVariables(reading, new Set([healthKey('mg_14001', 'temperature')]))).toBe(reading);
-    expect(withoutOutVariables(reading, new Set())).toBe(reading);
+  it('wind, rain, sun and pressure are only written down', () => {
+    expect(strikeActs({ variable: 'wind', rule: 'anulado por QC' })).toBe(false);
+    expect(strikeActs({ variable: 'precipitation', rule: 'pluviometro seco' })).toBe(false);
+    expect(strikeActs({ variable: 'solar', rule: 'sol de noche' })).toBe(false);
+    expect(strikeActs({ variable: 'pressure', rule: 'presion desfasada' })).toBe(false);
   });
 });

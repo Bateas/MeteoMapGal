@@ -11,8 +11,11 @@
  *    humidity, wind and radiation for weeks while its indoor barometer kept moving;
  *  · spikes: Fontecada (mg_10087) in the rain of 29-sep, -16 C and humidity of 3-21 % that came
  *    back within ten minutes;
- *  · humidity stuck at 99-100 % for days while the neighbours dried out (two home stations that
- *    feed the fog evidence);
+ *  · humidity that does not move in the whole day while the stations of its own height go up and
+ *    down 15 points (nt_839520, at 100 % for a month; others hang at 74 or 94). Until 30-dec this
+ *    was «99 % all day with drier neighbours» or «one value for 12 h», and both fired on hills
+ *    inside the cloud, where 100 % is the right reading. In the 60 days to 30-dec used to set the
+ *    15 points no official station did it once; in the 60 before, one did (Esposende, 13 days);
  *  · rain: the gauge that stays dry while two neighbours within 6 km collect 5 mm or more (19 on
  *    29-sep, most of them home stations without a gauge that send 0: their 0 is not a measurement,
  *    and it would tell the fire watch a strike fell dry), and the counter that jumps 10-80 mm every
@@ -89,7 +92,12 @@ export const SPIKE_TEMP_C = 5;
 export const SPIKE_HUMIDITY_PCT = 25;
 /** Spikes in the day that make a strike: one is a bad reading, not a bad sensor. */
 export const SPIKE_MIN_COUNT = 2;
-export const HUMIDITY_STUCK_PCT = 99;
+/** Humidity that does not move: hourly means within FLAT_SPREAD_PCT over FLAT_MIN_HOURS or more... */
+export const FLAT_SPREAD_PCT = 1.5;
+export const FLAT_MIN_HOURS = 20;
+/** ...while the stations of its height (INDOOR_ALT_M) this close, three or more, move this much. */
+export const FLAT_NEIGHBOUR_KM = 15;
+export const FLAT_NEIGHBOUR_SPREAD_PCT = 15;
 export const DRY_GAUGE_NEIGHBOUR_MM = 5;
 /** A neighbour's day total above this is its own broken counter, not rain to compare with. */
 export const MAX_DAY_RAIN_MM = 250;
@@ -145,10 +153,11 @@ function neighboursOf(stations: HealthStation[]): Map<string, { st: HealthStatio
 
 const values = (rows: DayRow[], f: Field) => rows.map((r) => r[f]).filter((v): v is number => v != null && Number.isFinite(v));
 
-/** One and the same value for FROZEN_MIN_HOURS or more while two neighbours move. */
+/** One and the same value for FROZEN_MIN_HOURS or more while two neighbours move. Not the humidity:
+ *  100 % for half a day is fog as often as a fault (humidityFlat judges it). */
 function frozen(st: HealthStation, near: { st: HealthStation; km: number }[], day: string): DetectedStrike[] {
   const out: DetectedStrike[] = [];
-  for (const f of ['temperature', 'humidity', 'windSpeed', 'pressure', 'solar'] as Field[]) {
+  for (const f of ['temperature', 'windSpeed', 'pressure', 'solar'] as Field[]) {
     let rows = st.rows.filter((r) => r[f] != null);
     if (f === 'solar') rows = rows.filter((r) => solarElevationDeg(r.t, st.lat, st.lon) > 10);
     if (rows.length < 12) continue;
@@ -195,13 +204,40 @@ function spikes(st: HealthStation, day: string): DetectedStrike[] {
   return out;
 }
 
-/** Saturated all day while the neighbours dried out. */
-function humidityStuck(st: HealthStation, near: { st: HealthStation; km: number }[], day: string): DetectedStrike[] {
-  const hum = values(st.rows, 'humidity');
-  if (hum.length < 20 || hum.some((h) => h < HUMIDITY_STUCK_PCT)) return [];
-  const dry = near.filter((n) => n.km <= NEIGHBOUR_KM && median(values(n.st.rows, 'humidity')) < 90);
-  if (dry.length < 2) return [];
-  return [{ day, stationId: st.id, variable: 'humidity', rule: 'humedad clavada', detail: `>= ${HUMIDITY_STUCK_PCT} % todo el dia; ${dry.length} vecinas por debajo de 90 %` }];
+interface HumiditySpread { min: number; max: number }
+
+/** Lowest and highest hourly mean of the day's humidity; null with fewer than FLAT_MIN_HOURS hours. */
+function humiditySpread(st: HealthStation): HumiditySpread | null {
+  const hours = new Map<number, { sum: number; n: number }>();
+  for (const r of st.rows) {
+    if (r.humidity == null || !Number.isFinite(r.humidity)) continue;
+    const k = Math.floor(r.t / HOUR);
+    const h = hours.get(k) ?? { sum: 0, n: 0 };
+    h.sum += r.humidity;
+    h.n++;
+    hours.set(k, h);
+  }
+  if (hours.size < FLAT_MIN_HOURS) return null;
+  const means = [...hours.values()].map((h) => h.sum / h.n);
+  return { min: Math.min(...means), max: Math.max(...means) };
+}
+
+/** The same humidity all day while the air at its height was drying and damping. Compared with its
+ *  own height, so a hill inside the cloud above a valley in the sun stays in. */
+function humidityFlat(
+  st: HealthStation, near: { st: HealthStation; km: number }[], day: string, spreads: Map<string, HumiditySpread | null>,
+): DetectedStrike[] {
+  const mine = spreads.get(st.id);
+  const alt = st.alt;
+  if (!mine || mine.max - mine.min > FLAT_SPREAD_PCT || alt == null || !Number.isFinite(alt)) return [];
+  const theirs = near
+    .filter((n) => n.km <= FLAT_NEIGHBOUR_KM && n.st.alt != null && Math.abs(n.st.alt - alt) < INDOOR_ALT_M)
+    .map((n) => spreads.get(n.st.id))
+    .filter((s): s is HumiditySpread => s != null)
+    .map((s) => s.max - s.min);
+  if (theirs.length < NIGHT_MIN_NEIGHBOURS || median(theirs) < FLAT_NEIGHBOUR_SPREAD_PCT) return [];
+  const detail = `${Math.round((mine.min + mine.max) / 2)} % todo el dia; ${theirs.length} vecinas de su altura se mueven ${Math.round(median(theirs))} puntos`;
+  return [{ day, stationId: st.id, variable: 'humidity', rule: 'humedad fija', detail }];
 }
 
 function precipSamples(st: HealthStation): PrecipSample[] {
@@ -382,12 +418,13 @@ function indoorNight(
 export function detectStrikes(stations: HealthStation[], day: string, dayEndMs: number): DetectedStrike[] {
   const near = neighboursOf(stations);
   const night = nightMeans(stations);
+  const spreads = new Map(stations.map((s) => [s.id, humiditySpread(s)]));
   const out: DetectedStrike[] = [];
   for (const st of stations) {
     const n = near.get(st.id) ?? [];
     const warm = warmNight(st, n, day, night);
     out.push(
-      ...frozen(st, n, day), ...spikes(st, day), ...humidityStuck(st, n, day), ...rain(st, n, day, dayEndMs),
+      ...frozen(st, n, day), ...spikes(st, day), ...humidityFlat(st, n, day, spreads), ...rain(st, n, day, dayEndMs),
       ...solar(st, n, day), ...windWithoutMean(st, day), ...pressureOffset(st, n, day), ...(warm.length > 0 ? warm : indoorNight(st, n, day, night)), ...qcNulled(st, day),
     );
   }

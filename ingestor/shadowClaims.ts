@@ -18,6 +18,7 @@
  */
 import { getPool, stationAltitudeSql, sourceLabel } from './db.js';
 import { log } from './logger.js';
+import { dropOutSensors, outSensors } from './stationHealthOut.js';
 import { getForecast } from './forecastFetcher.js';
 import { buoyWindToBuoyReading, type BuoyWind } from './analyzerLogic.js';
 import { SECTORS, type Sector } from '../src/config/sectors.js';
@@ -89,7 +90,7 @@ async function loadStations(): Promise<{ stations: NormalizedStation[]; readings
   `);
   const stations: NormalizedStation[] = [];
   const readings = new Map<string, NormalizedReading>();
-  for (const r of rows) {
+  for (const r of dropOutSensors(rows, await outSensors())) {
     if (r.latitude == null || r.longitude == null || (!r.latitude && !r.longitude)) continue;
     const label = r.source ?? sourceLabel(r.station_id);
     const source = (SOURCES.has(label as StationSource) ? label : 'wunderground') as StationSource;

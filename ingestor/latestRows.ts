@@ -6,6 +6,7 @@
 import { getPool, stationAltitudeSql } from './db.js';
 import { log } from './logger.js';
 import { RIAS_BUOY_STATIONS } from '../src/api/buoyClient.js';
+import { dropOutSensors, outSensors } from './stationHealthOut.js';
 import { SINGLE_SOURCE_GUST_STATIONS, WIND_AVISO_GUST_KT, WIND_HISTORY_MIN } from './windSafetyLogic.js';
 import type { BuoyWind, StationReading } from './analyzerLogic.js';
 
@@ -41,7 +42,7 @@ export async function getLatestReadings(): Promise<StationReading[]> {
       WHERE r.time > NOW() - INTERVAL '4 hours'
       ORDER BY r.station_id, r.time DESC
     `);
-    return result.rows;
+    return dropOutSensors(result.rows, await outSensors());
   } catch (err) {
     log.warn(`getLatestReadings failed: ${(err as Error).message}`);
     return [];

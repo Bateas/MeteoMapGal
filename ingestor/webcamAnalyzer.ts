@@ -12,6 +12,7 @@ import { createHash } from 'crypto';
 import { log } from './logger.js';
 import { SERVER_USER_AGENT } from '../src/config/serverIdentity.js';
 import { batchUpsertWebcamReadings, getPool } from './db.js';
+import { dropOutSensors, outSensors } from './stationHealthOut.js';
 import { fogCorroborated, fogWorthALook, nearbyFromRows, type NearbyRow, type NearbyWeather } from './fogAlertGate.js';
 
 /**
@@ -30,7 +31,7 @@ async function nearbyWeather(lat: number, lon: number): Promise<NearbyWeather[]>
         ORDER BY r.station_id, r.time`,
       [lat, lon],
     );
-    return nearbyFromRows(rows, lat, lon, Date.now());
+    return nearbyFromRows(dropOutSensors(rows, await outSensors()), lat, lon, Date.now());
   } catch (err) {
     log.warn(`[Webcam] nearby stations for the fog check failed: ${(err as Error).message}`);
     return [];
