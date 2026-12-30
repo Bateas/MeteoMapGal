@@ -10,7 +10,7 @@
  */
 import { degreesToCardinal } from './windUtils';
 import type { HourlyForecast } from '../types/forecast';
-import { msToKnots, windTone as windToneIndex, WIND_TONE_NAMES, type WindToneName } from './windUtils';
+import { coherentGustMs, msToKnots, windTone as windToneIndex, WIND_TONE_NAMES, type WindToneName } from './windUtils';
 import { isDaylight } from './solarUtils';
 
 export type Tone = WindToneName;
@@ -81,8 +81,10 @@ export function daySentence(hours: PartHour[]): string {
   const strongRuns = runsOf(hours, (h) => isStrongTone(h.tone));
   const strong = strongRuns.flat();
   if (strong.length) {
-    const gust = Math.max(...strong.map((h) => h.gustKt ?? h.kt));
-    parts.push(`Fuerte ${listEs(strongRuns.map(span))} (rachas de ${Math.round(gust)} kt)`);
+    // With no gust for those hours it gives the mean as what it is, not as a gust.
+    const gusts = strong.map((h) => h.gustKt).filter((g): g is number => g != null);
+    const most = gusts.length ? `rachas de ${Math.round(Math.max(...gusts))} kt` : `hasta ${Math.round(peak(strong).kt)} kt`;
+    parts.push(`Fuerte ${listEs(strongRuns.map(span))} (${most})`);
   }
   const runs = runsOf(hours, (h) => sailable(h.tone));
   if (runs.length) {
@@ -134,9 +136,10 @@ const middleIsDaylight = (t: Date) => isDaylight(new Date(t.getTime() + 30 * 60_
 
 function toPartHour(p: HourlyForecast & { windSpeed: number }): PartHour {
   const kt = msToKnots(p.windSpeed);
+  const gustMs = coherentGustMs(p.windGusts, p.windSpeed);
   return {
     time: p.time, kt,
-    gustKt: p.windGusts != null ? msToKnots(p.windGusts) : null,
+    gustKt: gustMs != null ? msToKnots(gustMs) : null,
     dirDeg: p.windDirection ?? null,
     tone: windTone(kt),
     rainMm: p.precipitation ?? 0,

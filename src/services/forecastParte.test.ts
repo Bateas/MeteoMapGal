@@ -56,6 +56,10 @@ describe('daySentence', () => {
     const s = daySentence([ph(12, 14), ph(13, 20, { gustKt: 31 }), ph(14, 19, { gustKt: 28 }), ph(15, 10)]);
     expect(s.startsWith('Fuerte de 13 a 15 h (rachas de 31 kt); ')).toBe(true);
   });
+  it('strong wind with no gust for those hours gives the mean, never as a gust', () => {
+    const s = daySentence([ph(12, 14), ph(13, 20, { gustKt: null }), ph(14, 19, { gustKt: null }), ph(15, 10)]);
+    expect(s.startsWith('Fuerte de 13 a 15 h (hasta 20 kt); ')).toBe(true);
+  });
   it('rain only when the model gives it even odds', () => {
     expect(daySentence([ph(13, 9, { rainMm: 1.2, rainProb: 70 }), ph(14, 9), ph(15, 9), ph(16, 9)])).toMatch(/Lluvia hacia las 13 h\.$/);
     expect(daySentence([ph(13, 9, { rainMm: 1.2, rainProb: 20 }), ph(14, 9)])).not.toMatch(/Lluvia/);
@@ -63,6 +67,13 @@ describe('daySentence', () => {
 });
 
 describe('buildDayParts', () => {
+  it('a gust below the mean of its own hour is left out (Castrelo, 30-dic: 14 kt with gusts of 7)', () => {
+    const now = new Date(2026, 9, 6, 13, 0);
+    const hourly = [hour(6, 13, 7, { windGusts: 8 * KT }), hour(6, 14, 14, { windGusts: 7 * KT }), hour(6, 15, 12, { windGusts: 12.2 * KT })];
+    const gusts = buildDayParts(hourly, now, 1, () => true)[0].hours.map((h) => (h.gustKt == null ? null : Math.round(h.gustKt)));
+    expect(gusts).toEqual([8, null, 12]);
+  });
+
   it('night hours are left out by the daylight test, not by the model flag', () => {
     const now = new Date(2026, 9, 6, 6, 0);
     const hourly = Array.from({ length: 24 }, (_, h) => hour(6, h, 9, { isDay: true }));

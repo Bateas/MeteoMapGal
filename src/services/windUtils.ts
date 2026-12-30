@@ -81,6 +81,18 @@ export function msToKnots(speed: number): number {
   return speed * 1.94384;
 }
 
+/**
+ * The forecast gust of an hour, or null when it is below the hour's own mean. Inland the mean comes from
+ * MeteoGalicia's WRF, which gives no gust, and the gust from Open-Meteo: when the two disagree on the wind
+ * the pair is impossible (30-dic: «14 nudos, rachas de 7» at Castrelo, 21 of 47 hours). Compared as drawn,
+ * in whole knots.
+ */
+export function coherentGustMs(gustMs: number | null | undefined, windMs: number | null | undefined): number | null {
+  if (gustMs == null) return null;
+  if (windMs != null && Math.round(msToKnots(gustMs)) < Math.round(msToKnots(windMs))) return null;
+  return gustMs;
+}
+
 // ── Pressure & dew point utilities ──────────────────────
 
 // ── Direction utilities ──────────────────────────────────

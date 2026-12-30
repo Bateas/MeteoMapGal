@@ -35,7 +35,7 @@ import { silentLabel } from '../../services/buoyUtils';
 import { mgWarningsAt } from '../../services/warningReach';
 import { useWarningsStore } from '../../hooks/useWarnings';
 import { useWeatherStore } from '../../store/weatherStore';
-import { degreesToCardinal, scaleGustToSpot } from '../../services/windUtils';
+import { coherentGustMs, degreesToCardinal, scaleGustToSpot } from '../../services/windUtils';
 import { fetchMarineData } from '../../api/marineClient';
 import { fetchMeteoSixSeaTemp } from '../../api/meteoSixClient';
 import { fetchSpotForecast, isSpotForecastStale, windChartPlace } from '../../services/spotForecastFetch';
@@ -1028,7 +1028,7 @@ export function forecastRows(forecast: HourlyForecast[], now: Date): HourlyForec
       ...stretch[0],
       windSpeed: strongest.windSpeed,
       windDirection: strongest.windDirection,
-      windGusts: peakOf(stretch.map((h) => h.windGusts)),
+      windGusts: coherentGustMs(peakOf(stretch.map((h) => h.windGusts)), strongest.windSpeed),
       precipProbability: peakOf(stretch.map((h) => h.precipProbability)),
     });
   }
