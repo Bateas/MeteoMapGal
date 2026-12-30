@@ -106,6 +106,7 @@ describe('findStaleBuoys', () => {
 
 describe('formatSilence', () => {
   it('reports hours below two days', () => {
+    expect(formatSilence(HOUR * 0.75)).toBe('45 min');
     expect(formatSilence(13 * HOUR)).toBe('13h');
     expect(formatSilence(47 * HOUR)).toBe('47h');
   });

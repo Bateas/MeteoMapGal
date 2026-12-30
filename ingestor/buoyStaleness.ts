@@ -81,6 +81,7 @@ export function findStaleReporters<K extends ReporterId = number>(
 
 /** Compact duration for log lines: "13h", "2d". */
 export function formatSilence(ms: number): string {
+  if (ms < 3_600_000) return `${Math.floor(ms / 60_000)} min`; // some sources are missed within the hour: never «0h»
   const hours = Math.floor(ms / 3_600_000);
   if (hours < 48) return `${hours}h`;
   return `${Math.floor(hours / 24)}d`;

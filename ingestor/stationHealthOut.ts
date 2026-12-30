@@ -65,3 +65,19 @@ export function dropOutSensors<T extends WeatherRow>(rows: T[], out: ReadonlySet
     return copy as T;
   });
 }
+
+/** What a sensor that is out was reading, by variable. Only for the card of the station. */
+export type Doubtful = Partial<Record<HealthVariable, number>>;
+
+/** The same rows, and in the ones that lost something, what it was: the card shows it as doubtful. */
+export function dropAndTellOutSensors<T extends WeatherRow>(rows: T[], out: ReadonlySet<string>): (T & { doubtful?: Doubtful })[] {
+  return dropOutSensors(rows, out).map((row, i) => {
+    const was = rows[i];
+    if (row === was) return row;
+    const doubtful: Doubtful = {};
+    if (row.temperature == null && typeof was.temperature === 'number') doubtful.temperature = was.temperature;
+    if (row.humidity == null && typeof was.humidity === 'number') doubtful.humidity = was.humidity;
+    if (row.precip == null && typeof was.precip === 'number') doubtful.precipitation = was.precip;
+    return Object.keys(doubtful).length > 0 ? { ...row, doubtful } : row;
+  });
+}

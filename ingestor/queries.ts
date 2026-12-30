@@ -6,7 +6,7 @@
 import { getPool, stationAltitudeSql } from './db.js';
 import { memoByKey } from './singleFlight.js';
 import { withPublicLocation } from './publicLocation.js';
-import { dropOutSensors, outSensors } from './stationHealthOut.js';
+import { dropAndTellOutSensors, outSensors, type Doubtful } from './stationHealthOut.js';
 import { rollingWindowTotalMm } from '../src/services/precipSemantics.js';
 import type { RecentReportRow } from '../src/services/fieldReport.js';
 
@@ -278,7 +278,7 @@ export async function queryHourly(
 }
 
 /** Get latest reading per station (optionally filtered), without the sensors that are out: the map paints this. */
-export async function queryLatest(stationId?: string, source?: string): Promise<ReadingRow[]> {
+export async function queryLatest(stationId?: string, source?: string): Promise<(ReadingRow & { doubtful?: Doubtful })[]> {
   const db = getPool();
 
   if (stationId) {
@@ -295,7 +295,7 @@ export async function queryLatest(stationId?: string, source?: string): Promise<
       LIMIT 1`,
       [stationId]
     );
-    return dropOutSensors(result.rows, await outSensors());
+    return dropAndTellOutSensors(result.rows, await outSensors());
   }
 
   // Latest reading per station using DISTINCT ON. AEMET and IPMA publish HOURLY and late
@@ -314,7 +314,7 @@ export async function queryLatest(stationId?: string, source?: string): Promise<
     WHERE time > NOW() - make_interval(hours => $1) ${sourceFilter}
     ORDER BY station_id, time DESC
   `, params);
-  return dropOutSensors(result.rows, await outSensors());
+  return dropAndTellOutSensors(result.rows, await outSensors());
 }
 
 /** Get aggregate statistics for a station over a period */

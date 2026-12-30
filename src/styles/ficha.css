@@ -226,6 +226,7 @@ button.gf-handle:focus-visible { outline: 2px solid var(--g-ink); outline-offset
 /* The colour of a figure goes in a chip, the words in ink (station card, 18-nov) */
 .gf-figchip { padding: 0 .16em; border-radius: 6px; }
 .gf-chip { display: inline-block; min-width: 1.6em; padding: 0 5px; border-radius: 4px; font-weight: 700; text-align: center; }
+.gf-doubtful { color: var(--g-muted); }
 .gf-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; }
 /* How much of the free wind a station reads (StationExposure, 21-dec): a bar for the direction blowing now, the wheel
    folded. Shades of ink, not the wind's colours: it is a share, not a strength. */

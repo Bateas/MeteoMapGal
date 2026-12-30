@@ -33,4 +33,6 @@ export interface NormalizedReading {
   sunFrac?: number | null;        // 0..1 — share of the period with sun (MG 10 min, AEMET 1 h)
   temp10cm?: number | null;       // °C — air 10 cm above ground (MeteoGalicia only)
   soilTemp?: number | null;       // °C — soil 10 cm deep (MeteoGalicia only)
+  /** What a sensor that keeps failing reads (the field itself is null). For the card only: nothing is worked out with it. */
+  doubtful?: Partial<Record<'temperature' | 'humidity' | 'precipitation', number>>;
 }

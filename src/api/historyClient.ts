@@ -36,6 +36,8 @@ export interface HistoryReading {
   solar_rad: number | null;
   /** km; only the ~8 AEMET stations with a visibility sensor (and only from /readings/latest). */
   visibility?: number | null;
+  /** Only from /readings/latest: what the sensors that do not count read. */
+  doubtful?: import('../types/station').NormalizedReading['doubtful'];
 }
 
 export interface HourlyReading {
@@ -185,6 +187,7 @@ export function historyToNormalized(rows: HistoryReading[]): import('../types/st
     pressure: r.pressure,
     dewPoint: r.dew_point,
     ...(r.visibility != null ? { visibility: r.visibility } : {}),
+    ...(r.doubtful ? { doubtful: r.doubtful } : {}),
   }));
 }
 

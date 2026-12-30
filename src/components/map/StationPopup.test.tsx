@@ -44,6 +44,20 @@ describe('StationPopup', () => {
     expect(document.body.textContent).toContain('racha 15');
   });
 
+  it('a sensor that keeps failing: its value in grey and two words, nothing else', () => {
+    render(<StationPopup station={station()} reading={{ ...reading(3), temperature: 11.6, humidity: null, precipitation: null, doubtful: { humidity: 90, precipitation: 0 } }} />);
+    const said = screen.getAllByText('posible anomalía');
+    expect(said).toHaveLength(1); // the gauge stuck at zero is not worth a line
+    expect(said[0].parentElement!.textContent).toBe('90 % posible anomalía');
+    expect(screen.getByText('90 %').className).toBe('gf-doubtful');
+    expect(screen.queryByText('Lluvia')).toBeNull();
+  });
+
+  it('with every sensor fine the card says nothing about it', () => {
+    render(<StationPopup station={station()} reading={{ ...reading(3), temperature: 11.6, humidity: 90 }} />);
+    expect(screen.queryByText('posible anomalía')).toBeNull();
+  });
+
   it('has no wind rose', () => {
     render(<StationPopup station={station()} reading={reading(3)} />);
     expect(screen.queryByText('De dónde sopla')).toBeNull();

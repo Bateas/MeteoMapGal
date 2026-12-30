@@ -4,7 +4,7 @@ const query = vi.fn();
 vi.mock('./db.js', () => ({ getPool: () => ({ query }) }));
 vi.mock('./logger.js', () => ({ log: { info: vi.fn(), warn: vi.fn(), ok: vi.fn(), error: vi.fn() } }));
 
-import { dropOutSensors, madridDay } from './stationHealthOut';
+import { dropAndTellOutSensors, dropOutSensors, madridDay } from './stationHealthOut';
 import { healthKey } from '../src/services/stationHealth';
 
 describe('madridDay', () => {
@@ -42,6 +42,18 @@ describe('dropOutSensors', () => {
     const rows = [row];
     expect(dropOutSensors(rows, new Set())).toBe(rows);
     expect(dropOutSensors(rows, new Set([healthKey('mg_14001', 'temperature')]))[0]).toBe(row);
+  });
+});
+
+describe('dropAndTellOutSensors — the card still knows what it read', () => {
+  const read = { station_id: 'nt_8381ca', temperature: 18.9, humidity: 80, dew_point: 15, precip: null };
+  it('the value goes, and is told apart, only for the sensors that are out', () => {
+    const [r] = dropAndTellOutSensors([read], new Set([healthKey('nt_8381ca', 'temperature'), healthKey('nt_8381ca', 'precipitation')]));
+    expect(r).toEqual({ ...read, temperature: null, dew_point: null, doubtful: { temperature: 18.9 } });
+  });
+  it('a row with nothing out is the same object and says nothing more', () => {
+    expect(dropAndTellOutSensors([read], new Set([healthKey('nt_otra', 'humidity')]))[0]).toBe(read);
+    expect(dropAndTellOutSensors([{ ...read, humidity: null }], new Set([healthKey('nt_8381ca', 'humidity')]))[0]).not.toHaveProperty('doubtful');
   });
 });
 

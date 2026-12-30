@@ -108,6 +108,11 @@ function StationDrift({ stationId }: { stationId: string }) {
   return <TrendMark drift={drift} />;
 }
 
+/** A sensor that keeps failing: what it reads, in grey, and two words. Nothing is worked out with it. */
+function DoubtfulCell({ label, value }: { label: string; value: string }) {
+  return <Cell label={label}><span className="gf-doubtful">{value}</span><small> posible anomalía</small></Cell>;
+}
+
 /** Where a measured value is going, from what the page already holds. Shown, never interpreted. */
 function StationValueTrend({ stationId, kind, unit }: { stationId: string; kind: DriftKind; unit?: string }) {
   const history = useWeatherStore((s) => s.readingHistory.get(stationId));
@@ -213,17 +218,27 @@ export const StationPopup = memo(function StationPopup({ station, reading }: Sta
                 {!isStale && <StationValueTrend stationId={station.id} kind="temperature" unit="°" />}
               </Cell>
             )}
+            {reading.temperature == null && reading.doubtful?.temperature != null && (
+              <DoubtfulCell label="Temperatura" value={`${dec(reading.doubtful.temperature)} °C`} />
+            )}
             {reading.humidity != null && (
               <Cell label="Humedad">
                 {reading.humidity.toFixed(0)} %
                 {!isStale && <StationValueTrend stationId={station.id} kind="humidity" />}
               </Cell>
             )}
+            {reading.humidity == null && reading.doubtful?.humidity != null && (
+              <DoubtfulCell label="Humedad" value={`${reading.doubtful.humidity.toFixed(0)} %`} />
+            )}
             {reading.precipitation != null && reading.precipitation > 0 && (
               <Cell label="Lluvia">
                 <i className="gf-dot" style={{ background: 'var(--g-s-flojo)' }} aria-hidden="true" />
                 {dec(reading.precipitation)} mm
               </Cell>
+            )}
+            {/* A gauge stuck at zero says nothing here, like any other at zero */}
+            {reading.precipitation == null && (reading.doubtful?.precipitation ?? 0) > 0 && (
+              <DoubtfulCell label="Lluvia" value={`${dec(reading.doubtful!.precipitation!)} mm`} />
             )}
             {!simpleMode && reading.solarRadiation != null && <Cell label="Radiación" value={`${reading.solarRadiation.toFixed(0)} W/m²`} />}
             {!simpleMode && reading.pressure != null && (
