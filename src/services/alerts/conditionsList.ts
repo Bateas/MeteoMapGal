@@ -17,7 +17,7 @@ import type { IcaReading } from '../../api/meteoGaliciaIcaClient';
 import { icaCategory } from '../../api/meteoGaliciaIcaClient';
 import type { HazeAssessment } from '../hazeService';
 import { formatFireAge, type aggregateFiresForSector } from '../fireService';
-import { describeFireLocation, fireDisclaimer } from '../fireRegion';
+import { describeFireLocation, fireDisclaimer, fireRegion } from '../fireRegion';
 import type { AlertCategory, AlertSeverity, UnifiedAlert } from './types';
 import { checkFrost, rainLevelForHours } from '../fieldAlertEngine';
 import { isStormRiskHour } from '../stormRiskRule';
@@ -252,14 +252,21 @@ export function worstIcaNear(
   return best;
 }
 
-/** «Calidad del aire mala en Coia, a 12 km del centro de la zona». */
-export function icaSentence({ reading, km }: { reading: IcaReading; km: number }): string {
+/** In a zone wider than this, how far a station is from its centre places nothing. */
+const ICA_CENTER_MAX_RADIUS_KM = 100;
+
+/** «Calidad del aire mala en Coia, a 12 km del centro de la zona». Over the whole of Galicia, the province: the
+ *  network calls its stations «1-Este», «Sur» or «Campus», which say nothing without it. */
+export function icaSentence({ reading, km }: { reading: IcaReading; km: number }, radiusKm: number): string {
   const cat = icaCategory(reading.ica);
   const label = (reading.categoryEs || (cat === 'muy_mala' ? 'Muy mala' : cat === 'mala' ? 'Mala' : 'Deficiente')).toLowerCase();
-  return `Calidad del aire ${label} en ${reading.station}, a ${Math.round(km)} km del centro de la zona`;
+  const station = reading.station.trim();
+  const province = radiusKm > ICA_CENTER_MAX_RADIUS_KM ? fireRegion(reading.lat, reading.lon) : null;
+  if (province?.inGalicia) return `Calidad del aire ${label} en la provincia de ${province.label} (estación ${station})`;
+  return `Calidad del aire ${label} en ${station}, a ${Math.round(km)} km del centro de la zona`;
 }
 
-function icaLine(found: { reading: IcaReading; km: number }): ConditionLine {
+function icaLine(found: { reading: IcaReading; km: number }, radiusKm: number): ConditionLine {
   const cat = icaCategory(found.reading.ica);
   const pollutant = POLLUTANT_ES[found.reading.dominantPollutant] ?? found.reading.dominantPollutant;
   return {
@@ -268,7 +275,7 @@ function icaLine(found: { reading: IcaReading; km: number }): ConditionLine {
     // Deficient stays without colour: it does not light the dot on its own.
     tone: cat === 'muy_mala' ? 'alto' : cat === 'mala' ? 'moderado' : null,
     origin: 'medido',
-    text: icaSentence(found),
+    text: icaSentence(found, radiusKm),
     detail: pollutant ? `Contaminante principal: ${pollutant} · Red de la Xunta` : 'Red de la Xunta',
   };
 }
@@ -414,7 +421,7 @@ export function buildConditionsList(i: ConditionsInput): ConditionsList {
   now.push(...rest.map(alertLine));
 
   const ica = worstIcaNear(i.ica, i.center, i.radiusKm);
-  if (ica) now.push(icaLine(ica));
+  if (ica) now.push(icaLine(ica, i.radiusKm));
 
   const fire = i.fires && fireLine(i.fires);
   if (fire) now.push(fire);

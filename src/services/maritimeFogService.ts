@@ -678,6 +678,21 @@ export function activeRainVeto(
   return false;
 }
 
+const SMALL_WORDS = new Set(['de', 'del', 'do', 'da', 'dos', 'das', 'la', 'las', 'los']);
+
+/** An AEMET station as people name the place: «SANTIAGO DE COMPOSTELA AEROPUERTO» -> Santiago, its airport.
+ *  A METAR («Santiago/Labacolla (METAR)») is that same airport. */
+export function officialPlace({ id, name }: { id: string; name: string }): { place: string; airport: boolean } {
+  const words = name.replace(/\/.*$/, '').trim().toLowerCase().split(/\s+/);
+  const named = words.length > 1 && words[words.length - 1] === 'aeropuerto';
+  const airport = named || id.startsWith('metar_');
+  const place = (named ? words.slice(0, -1) : words)
+    .map((w, i) => (i > 0 && SMALL_WORDS.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ')
+    .replace(/^Santiago de Compostela$/, 'Santiago');
+  return { place, airport };
+}
+
 /**
  * Build UnifiedAlert[] from maritime fog assessment.
  * Only emits alerts if risk is riesgo or above.
@@ -739,6 +754,7 @@ export function buildMaritimeFogAlerts(
   if (enoughEvidence) {
     const camList = (webcamFogIds ?? []).slice(0, 3).join(', ');
     const parts: string[] = [];
+    const thickestFirst = [...visFogStations].sort((a, b) => a.vis - b.vis);
     if (cams > 0) parts.push(`${cams} ${cams > 1 ? 'sitios con cámara ven' : 'sitio con cámara ve'} niebla${camList ? ` (${camList})` : ''}`);
     if (signature) {
       const avgHr = Math.round(solarFogStations.reduce((a, b) => a + b.humidity, 0) / solarFogCount);
@@ -749,30 +765,35 @@ export function buildMaritimeFogAlerts(
       parts.push(`aire ${risk.airWaterDelta >= 0 ? 'más templado que' : 'casi como'} el agua (ΔT ${risk.airWaterDelta >= 0 ? '+' : ''}${risk.airWaterDelta.toFixed(1)} °C${risk.sourceBuoy ? `, ${risk.sourceBuoy}` : ''})`);
     }
     if (hasOfficial) {
-      const minVis = Math.min(...visFogStations.map(v => v.vis));
-      const nameList = visFogStations.slice(0, 2).map(v => v.name.replace(/\/.*$/, '')).join(', ');
-      parts.push(`AEMET visibilidad ${(minVis * 1000).toFixed(0)}m (${nameList})`);
+      const minVis = thickestFirst[0].vis;
+      const names = thickestFirst.map(officialPlace).map((p) => (p.airport ? `el aeropuerto de ${p.place}` : p.place));
+      const nameList = [...new Set(names)].slice(0, 2).join(' y ');
+      parts.push(`Visibilidad de ${(minVis * 1000).toFixed(0)} m en ${nameList}`);
     }
     // Cameras alone (two sites) are not a certified sensor: «moderado». Three kinds together: critical.
     const camerasOnly = !hasOfficial && !signature && !physicsAlto;
     const critical = kinds >= 3;
+    // Where, not only that there is some: seen from the whole of Galicia, «confirmada» sent people looking for it.
+    // The place goes first: on a phone the end of the title is cut.
+    const thickest = hasOfficial ? officialPlace(thickestFirst[0]) : null;
+    const fogTitle = thickest && `Niebla en ${thickest.place} (${thickest.airport ? 'aeropuerto' : 'AEMET'})`;
     return [{
       id: 'maritime-fog-webcam',
       category: 'fog' as const,
       severity: camerasOnly ? 'moderate' as const : (critical ? 'critical' as const : 'high' as const),
       score: camerasOnly ? 50 : (critical ? 80 : 65),
       icon: 'fog' as const,
-      title: hasOfficial && cams > 0
-        ? 'Niebla confirmada (AEMET + cámaras)'
-        : hasOfficial
-        ? 'Niebla confirmada (AEMET)'
-        // «Confirmada» only with a certified sensor (AEMET here, METAR elsewhere). Cameras are read
-        // by an AI model and radiation is indirect: they make fog likely, not confirmed.
+      title: fogTitle && cams > 0
+        ? `${fogTitle} y vista en ${cams === 1 ? '1 cámara' : `${cams} cámaras`}`
+        : fogTitle
+        ? fogTitle
+        // Only a certified sensor (AEMET here, METAR elsewhere) says «niebla» outright. Cameras are read
+        // by an AI model and radiation is indirect: they make fog likely, so those titles say «probable».
         : cams > 0 && signature
         ? `Niebla probable (vista en ${cams === 1 ? '1 cámara' : `${cams} cámaras`} + radiación)`
         : cams > 0 ? `Niebla probable (vista en ${cams === 1 ? '1 cámara' : `${cams} cámaras`})`
         : 'Niebla probable en la costa',
-      detail: parts.join(' · ') + (hasOfficial ? '. Visibilidad reducida medida por AEMET.' : '.'),
+      detail: parts.join(' · ') + (hasOfficial ? '. Medida por AEMET.' : '.'),
       urgent: critical,
       updatedAt: new Date(),
       confidence: hasOfficial ? 98 : (cams > 0 && signature ? 95 : 80),

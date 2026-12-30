@@ -255,7 +255,7 @@ export const ConditionsTicker = memo(function ConditionsTicker({ simple = false 
       const severe = cat === 'mala' || cat === 'muy_mala';
       result.push({
         key: 'air-quality',
-        text: icaSentence(ica),
+        text: icaSentence(ica, sector.radiusKm),
         tone: severe ? 'gc-t-alto' : 'gc-t-moderado',
         priority: severe ? 7 : 5,
         icon: 'wind',

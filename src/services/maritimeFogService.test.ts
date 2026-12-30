@@ -308,6 +308,22 @@ describe('buildMaritimeFogAlerts — firing gate (varias variables, no a la lige
     const fog = fogAlert(alerts);
     expect(fog).toBeDefined();
     expect(fog!.severity).toBe('high');
+    expect(fog!.title).toBe('Niebla en Fisterra (AEMET)');
+  });
+
+  it('says where the thickest fog is, and counts an airport and its METAR once (30-dec-2026)', () => {
+    const at = (stationId: string, name: string, visibility: number) =>
+      [stationId, { stationId, name, lat: 42.9, lon: -8.4, visibility, timestamp: new Date() }] as const;
+    const regionalVis = new Map([
+      at('metar_LEST', 'Santiago/Labacolla (METAR)', 0.6),
+      at('aemet_1428', 'SANTIAGO DE COMPOSTELA AEROPUERTO', 0.4),
+      at('aemet_1351', 'ESTACA DE BARES', 0.8),
+    ]);
+    const fog = fogAlert(buildMaritimeFogAlerts([], new Map(), noStations, false, 0, [], undefined, regionalVis, 0));
+    expect(fog!.title).toBe('Niebla en Santiago (aeropuerto)');
+    expect(fog!.detail).toBe('Visibilidad de 400 m en el aeropuerto de Santiago y Estaca de Bares. Medida por AEMET.');
+    const withCameras = fogAlert(buildMaritimeFogAlerts([], new Map(), noStations, true, 2, ['a', 'b'], undefined, regionalVis, 0));
+    expect(withCameras!.title).toBe('Niebla en Santiago (aeropuerto) y vista en 2 cámaras');
   });
 });
 

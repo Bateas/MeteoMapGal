@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fireLine, buildConditionsList, buildFrostStrip, buildHourStrip, forecastLines, officialLines, worstIcaNear, type ConditionsInput } from './conditionsList';
+import { fireLine, buildConditionsList, buildFrostStrip, buildHourStrip, forecastLines, icaSentence, officialLines, worstIcaNear, type ConditionsInput } from './conditionsList';
 import { dayWord, spanWords } from './whenText';
 import type { UnifiedAlert } from './types';
 import type { MGWarning } from '../../api/mgWarningsClient';
@@ -251,6 +251,14 @@ describe('air quality', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0].text).toMatch(/^Calidad del aire mala en Coia 2, a \d+ km del centro de la zona$/);
     expect(lines[0].origin).toBe('medido');
+  });
+
+  it('over the whole of Galicia it names the province, not a distance from a centre nobody sees', () => {
+    const vigo = reading({ station: '1-Este', ica: 2.8, categoryEs: 'Moderada', lat: 42.210265, lon: -8.736512 });
+    const list = buildConditionsList(input({ ica: [vigo], center: [-7.9, 42.8], radiusKm: 135 }));
+    expect(list.now.find((l) => l.id === 'air-quality')?.text).toBe('Calidad del aire moderada en la provincia de Pontevedra (estación 1-Este)');
+    const asPontes = reading({ station: 'Magdalena', lat: 43.454, lon: -7.848 });
+    expect(icaSentence({ reading: asPontes, km: 70 }, 135)).toBe('Calidad del aire deficiente en la provincia de A Coruña (estación Magdalena)');
   });
 
   it('a station far from the sector or with good air says nothing', () => {

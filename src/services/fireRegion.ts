@@ -36,7 +36,8 @@ interface RegionBox {
  */
 const REGIONS: RegionBox[] = [
   // ── Galicia, tested first ──
-  { label: 'A Coruña', inGalicia: true, minLat: 42.75, maxLat: 43.8, minLon: -9.35, maxLon: -7.85 },
+  // -7.845 and not -7.85: As Pontes (A Coruña) is at -7.848.
+  { label: 'A Coruña', inGalicia: true, minLat: 42.75, maxLat: 43.8, minLon: -9.35, maxLon: -7.845 },
   { label: 'Lugo', inGalicia: true, minLat: 42.35, maxLat: 43.8, minLon: -7.85, maxLon: -6.75 },
   { label: 'Pontevedra', inGalicia: true, minLat: 41.85, maxLat: 42.95, minLon: -9.05, maxLon: -8.05 },
   { label: 'Ourense', inGalicia: true, minLat: 41.8, maxLat: 42.6, minLon: -8.35, maxLon: -6.75 },
