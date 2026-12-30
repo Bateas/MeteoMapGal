@@ -131,6 +131,38 @@ export const QC_PRESSURE_IMPLAUSIBLE = 128;
 
 /** Gust above the ratio, but kept: neighbours measured as much at the same time (keepCorroboratedGusts). */
 export const QC_GUST_RATIO_CORROBORATED = 256;
+/** Temperature far from the station's own last good one, and no neighbour measured it (dropIsolatedTemperatureJumps). */
+export const QC_TEMP_JUMP = 512;
+/** Humidity no air has: zero, or above saturation. */
+export const QC_HUMIDITY_IMPLAUSIBLE = 1024;
+
+/** Under this, no humidity. The driest air measured here is 4-5 % (Cabeza de Manzaneda and Lardeira, above the
+ *  inversion of 25-26 Dec 2026), so a low value is not a fault by itself: only zero is. */
+export const MIN_PLAUSIBLE_HUMIDITY_PCT = 1;
+/** Up to this, a sensor reading a little over saturation (Coruña-Dique sent 105-106 % for days): stored as 100. */
+export const MAX_OVERSHOOT_HUMIDITY_PCT = 110;
+
+/**
+ * A temperature is a suspect jump from this far off the station's own last good reading. In March-December 2026
+ * no healthy ten-minute official station moved this much between readings; hourly ones did (a valley losing its
+ * fog), which is why the jump alone never decides and the neighbours do.
+ */
+export const TEMP_JUMP_C = 8;
+/** Neighbours this near, this close in time, with a temperature this similar, say the jump is real. */
+export const TEMP_JUMP_NEIGHBOUR_KM = 30;
+export const TEMP_JUMP_WINDOW_MS = 75 * 60_000;
+export const TEMP_JUMP_AGREE_C = 6;
+/** With fewer neighbours than this there is nobody to ask, and the reading stays. */
+export const TEMP_JUMP_MIN_NEIGHBOURS = 3;
+/** How many must agree: two, or this share where there are many (80 home stations around Vigo). */
+export const TEMP_JUMP_AGREE_SHARE = 0.1;
+/** Storm outflow: colder by up to this while the humidity climbs by this many points is weather
+ *  (14 Jun 2026: 28.6 to 19 C, 56 to 86 %). A failing probe cools with the humidity falling. */
+export const OUTFLOW_MAX_DROP_C = 15;
+export const OUTFLOW_HUMIDITY_RISE = 10;
+/** A last good reading is worth comparing with while the station keeps reporting, and never beyond this. */
+export const LAST_GOOD_MAX_AGE_MS = 12 * 3_600_000;
+export const LAST_GOOD_MAX_SILENCE_MS = 65 * 60_000;
 
 /** How near, how close in time, how strong and how many, for a neighbour's gust to vouch for one. */
 export const CORROBORATE_KM = 30;
@@ -250,14 +282,24 @@ export function applyQualityControl(
     cleanTemp = null;
   }
 
+  // Temperature and humidity come out of one probe. When it fails, the humidity it sends is a number too: 0-5 %
+  // next to 776 of the 790 temperatures nulled at MeteoGalicia's stations from Sep to Dec 2026, stored as
+  // measured. The dew point is computed from the two, so all three go together.
+  let cleanHumidity = r.humidity;
+  let cleanDew = r.dewPoint;
+  if (qcFlag & QC_TEMP_IMPLAUSIBLE) {
+    cleanHumidity = null;
+    cleanDew = null;
+  } else if (cleanHumidity != null && (cleanHumidity > 100 || cleanHumidity < MIN_PLAUSIBLE_HUMIDITY_PCT)) {
+    qcFlag |= QC_HUMIDITY_IMPLAUSIBLE;
+    cleanHumidity = cleanHumidity > 100 && cleanHumidity <= MAX_OVERSHOOT_HUMIDITY_PCT ? 100 : null;
+  }
+
   // The dew point is the one that gets dropped, not the temperature. Both are
   // suspect once they disagree and this cannot tell which, but temperature is
   // usually measured directly while dew point is often derived from it and the
   // humidity — so the derived value is the likelier fault and by far the more
-  // widely read. Note this compares against the CLEANED temperature: if the
-  // temperature was already rejected as impossible there is nothing left to
-  // compare against, and the dew point survives on its own merits.
-  let cleanDew = r.dewPoint;
+  // widely read. Note this compares against the CLEANED temperature.
   if (cleanDew !== null && cleanTemp !== null && cleanDew > cleanTemp + DEWPOINT_TOLERANCE_C) {
     qcFlag |= QC_DEWPOINT_ABOVE_TEMP;
     cleanDew = null;
@@ -274,6 +316,7 @@ export function applyQualityControl(
     || cleanSpeed !== r.windSpeed
     || cleanSolar !== r.solarRadiation
     || cleanTemp !== r.temperature
+    || cleanHumidity !== r.humidity
     || cleanDew !== r.dewPoint
     || cleanPressure !== r.pressure;
 
@@ -284,6 +327,7 @@ export function applyQualityControl(
         windSpeed: cleanSpeed,
         solarRadiation: cleanSolar,
         temperature: cleanTemp,
+        humidity: cleanHumidity,
         dewPoint: cleanDew,
         pressure: cleanPressure,
       }
@@ -319,7 +363,8 @@ export interface QualityControlSummary {
 }
 
 /** Reasons worth naming a station for: an instrument fault, not a rough gust. */
-const NAMED_REASONS = QC_SOLAR_IMPOSSIBLE | QC_DEWPOINT_ABOVE_TEMP | QC_TEMP_IMPLAUSIBLE | QC_PRESSURE_IMPLAUSIBLE;
+const NAMED_REASONS = QC_SOLAR_IMPOSSIBLE | QC_DEWPOINT_ABOVE_TEMP | QC_TEMP_IMPLAUSIBLE | QC_PRESSURE_IMPLAUSIBLE
+  | QC_TEMP_JUMP | QC_HUMIDITY_IMPLAUSIBLE;
 
 /** Cap on named stations so one badly broken source cannot flood a log line. */
 export const MAX_NAMED_STATIONS = 8;
@@ -387,6 +432,101 @@ export function keepCorroboratedGusts(
   });
 }
 
+/** The last temperature of a station that passed (null = none known yet), and when it last said anything
+ *  (a rejected reading counts). */
+export interface LastGoodTemperature {
+  t: number;
+  temp: number | null;
+  humidity: number | null;
+  seenAt: number;
+}
+
+/** A dropped temperature, for the log: the value is not kept anywhere else, and a threshold needs it to be re-tuned. */
+export interface DroppedJump {
+  stationId: string;
+  temp: number;
+  lastGood: number | null;
+}
+
+/**
+ * Drops a temperature that leaves the station's own last good one by TEMP_JUMP_C with no neighbour near it.
+ *
+ * The range check only catches the bottom of a probe failure. Ordes, O Fieitoso, Lourizán and Marroxo (Nov-Dec
+ * 2026) send below -25 C for hours, and the first and last ten-minute mean of each failure mix good and bad
+ * minutes: -14, -20, -24 C, inside the range, between 8 C before and 9 C after. 35 of those were stored as good.
+ *
+ * Checked on every jump of 8 C or more from March to December 2026 (276, two broken home stations aside): it
+ * drops 135, none of them from AEMET or IPMA, whose hourly jumps the neighbours confirm, and none that looked
+ * like its neighbours. The rest of the drops are home stations in direct sun and A Lanzada at 45 C in June.
+ *
+ * Pure: the caller keeps the state between cycles and passes it in. Empty (a cold start) nothing is judged.
+ */
+export function dropIsolatedTemperatureJumps(
+  batch: QualityControlled[],
+  lastGood: ReadonlyMap<string, LastGoodTemperature>,
+  coordsOf: (stationId: string) => { lat: number; lon: number } | undefined,
+): { batch: QualityControlled[]; lastGood: Map<string, LastGoodTemperature>; dropped: DroppedJump[] } {
+  const state = new Map(lastGood);
+  const dropped: DroppedJump[] = [];
+
+  // What each station says now, or said last: the witnesses. A suspect may vouch for another, so a real change
+  // that reaches several stations at once is kept; one broken probe is alone.
+  const witnesses = new Map<string, { t: number; temp: number }>();
+  for (const [id, g] of lastGood) if (g.temp != null) witnesses.set(id, { t: g.t, temp: g.temp });
+  for (const { reading: r } of batch) {
+    const t = r.timestamp.getTime();
+    if (r.temperature != null && t >= (witnesses.get(r.stationId)?.t ?? -Infinity)) witnesses.set(r.stationId, { t, temp: r.temperature });
+  }
+
+  const measuredNearby = (id: string, t: number, temp: number): boolean => {
+    const here = coordsOf(id);
+    if (!here) return true;
+    let near = 0;
+    let agree = 0;
+    for (const [other, w] of witnesses) {
+      if (other === id || Math.abs(w.t - t) > TEMP_JUMP_WINDOW_MS) continue;
+      const at = coordsOf(other);
+      if (!at || fastDistanceKm(here.lat, here.lon, at.lat, at.lon) > TEMP_JUMP_NEIGHBOUR_KM) continue;
+      near++;
+      if (Math.abs(w.temp - temp) <= TEMP_JUMP_AGREE_C) agree++;
+    }
+    return near < TEMP_JUMP_MIN_NEIGHBOURS || agree >= Math.max(2, Math.ceil(near * TEMP_JUMP_AGREE_SHARE));
+  };
+
+  const out = [...batch];
+  const inOrder = batch.map((_, i) => i).sort((a, b) => batch[a].reading.timestamp.getTime() - batch[b].reading.timestamp.getTime());
+  for (const i of inOrder) {
+    const q = batch[i];
+    const { stationId: id, temperature: temp, humidity, timestamp } = q.reading;
+    const t = timestamp.getTime();
+    const prev = state.get(id);
+    if (temp == null) {
+      if (q.qcFlag & QC_TEMP_IMPLAUSIBLE && t > (prev?.seenAt ?? -Infinity)) {
+        state.set(id, prev ? { ...prev, seenAt: t } : { t, temp: null, humidity: null, seenAt: t });
+      }
+      continue;
+    }
+    if (prev?.temp != null && t <= prev.t) continue; // the same reading again, or an older one that arrived late
+    if (prev && t - prev.seenAt <= LAST_GOOD_MAX_SILENCE_MS) {
+      // Heard from within the hour and no good reading to compare with: it is coming out of a failure that was
+      // there before this process started, or that has lasted over half a day. Then the neighbours alone decide.
+      const known = prev.temp != null && t - prev.t <= LAST_GOOD_MAX_AGE_MS ? prev.temp : null;
+      const outflow = known != null && temp < known && known - temp <= OUTFLOW_MAX_DROP_C
+        && humidity != null && prev.humidity != null && humidity - prev.humidity >= OUTFLOW_HUMIDITY_RISE;
+      const suspect = known == null || (Math.abs(temp - known) >= TEMP_JUMP_C && !outflow);
+      if (suspect && !measuredNearby(id, t, temp)) {
+        out[i] = { ...q, reading: { ...q.reading, temperature: null, humidity: null, dewPoint: null }, qcFlag: q.qcFlag | QC_TEMP_JUMP };
+        dropped.push({ stationId: id, temp, lastGood: known });
+        // With nothing known the clock is left alone: an hour after its last impossible value it is trusted again.
+        if (known != null) state.set(id, { ...prev, seenAt: Math.max(t, prev.seenAt) });
+        continue;
+      }
+    }
+    state.set(id, { t, temp, humidity, seenAt: t });
+  }
+  return { batch: dropped.length > 0 ? out : batch, lastGood: state, dropped };
+}
+
 /** One line for the cycle log, or null when there was nothing to say. */
 export function describeQualityControl(s: QualityControlSummary): string | null {
   if (s.corrected === 0) return null;
@@ -410,5 +550,7 @@ export function describeQcFlag(qcFlag: number): string[] {
   if (qcFlag & QC_DEWPOINT_ABOVE_TEMP) reasons.push('dew point above air temperature');
   if (qcFlag & QC_TEMP_IMPLAUSIBLE) reasons.push('temperature outside the regional range');
   if (qcFlag & QC_PRESSURE_IMPLAUSIBLE) reasons.push('pressure outside 900-1100 hPa');
+  if (qcFlag & QC_TEMP_JUMP) reasons.push('temperature jump no neighbour measured');
+  if (qcFlag & QC_HUMIDITY_IMPLAUSIBLE) reasons.push('humidity outside 1-100 %');
   return reasons;
 }

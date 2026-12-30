@@ -29,6 +29,10 @@ import {
   describeQualityControl,
   keepCorroboratedGusts,
   QC_GUST_RATIO_CORROBORATED,
+  dropIsolatedTemperatureJumps,
+  QC_TEMP_JUMP,
+  QC_HUMIDITY_IMPLAUSIBLE,
+  type LastGoodTemperature,
 } from './readingQuality';
 import type { NormalizedReading } from '../src/types/station';
 
@@ -321,14 +325,28 @@ describe('physical impossibilities — radiation, dew point and temperature', ()
     expect(applyQualityControl(reading({ temperature: 42 })).qcFlag).toBe(QC_OK);
   });
 
-  it('does not blame the dew point when the temperature was itself rejected', () => {
-    // With the temperature gone there is nothing left to compare against, so
-    // the dew point has to survive on its own merits rather than inherit the
-    // other sensor's fault.
-    const out = applyQualityControl(reading({ temperature: -40, dewPoint: 8 }));
+  it('drops the humidity and the dew point of a probe whose temperature was rejected', () => {
+    // Ordes, 21-dec-2026: the temperature went under -25 C for three hours and the humidity said 4 % the whole
+    // time, next to 100 % before and after. The dew point is computed from the two.
+    const out = applyQualityControl(reading({ temperature: -40, humidity: 4, dewPoint: -66 }));
     expect(out.reading.temperature).toBeNull();
-    expect(out.reading.dewPoint).toBe(8);
-    expect(out.qcFlag & QC_DEWPOINT_ABOVE_TEMP).toBeFalsy();
+    expect(out.reading.humidity).toBeNull();
+    expect(out.reading.dewPoint).toBeNull();
+    expect(out.qcFlag).toBe(QC_TEMP_IMPLAUSIBLE); // one fault, one reason
+  });
+
+  it('keeps the very dry air over an inversion (Cabeza de Manzaneda, 26-dec-2026: 5 % at 12 C)', () => {
+    const r = reading({ temperature: 12, humidity: 5, dewPoint: -28 });
+    expect(applyQualityControl(r).reading).toBe(r);
+  });
+
+  it('stores a sensor a little over saturation as 100 %, and drops zero and anything further off', () => {
+    const wet = applyQualityControl(reading({ humidity: 106 }));
+    expect(wet.reading.humidity).toBe(100);
+    expect(wet.qcFlag).toBe(QC_HUMIDITY_IMPLAUSIBLE);
+    expect(applyQualityControl(reading({ humidity: 0 })).reading.humidity).toBeNull();
+    expect(applyQualityControl(reading({ humidity: 255 })).reading.humidity).toBeNull();
+    expect(applyQualityControl(reading({ humidity: 0 })).reading.temperature).toBe(20);
   });
 
   it('leaves the wind columns untouched, which every consumer depends on', () => {
@@ -476,5 +494,122 @@ describe('keepCorroboratedGusts — a gale at a sheltered site is not a spike', 
   it('does not touch a clean reading', () => {
     const clean = qc('mg_island', 14, 20);
     expect(keepCorroboratedGusts([clean, sheltered()], coordsOf)[0]).toBe(clean);
+  });
+});
+
+describe('dropIsolatedTemperatureJumps — the two ends of a probe failure', () => {
+  const COORDS: Record<string, { lat: number; lon: number }> = {
+    mg_probe: { lat: 43.069, lon: -8.412 },
+    mg_a: { lat: 43.125, lon: -8.279 },
+    mg_b: { lat: 43.009, lon: -8.561 },
+    nt_c: { lat: 43.15, lon: -8.45 },
+    mg_far: { lat: 42.12, lon: -7.34 }, // over 100 km away
+  };
+  const coordsOf = (id: string) => COORDS[id];
+  const at = (hhmm: string) => new Date(`2026-12-21T${hhmm}:00Z`);
+  const one = (stationId: string, hhmm: string, temperature: number | null, humidity: number | null = 95) =>
+    applyQualityControl(reading({ stationId, timestamp: at(hhmm), temperature, humidity, dewPoint: null }));
+  /** One cycle after another, with the state carried over. Returns what each cycle stored for the probe. */
+  const run = (cycles: ReturnType<typeof one>[][], start: ReadonlyMap<string, LastGoodTemperature> = new Map()) => {
+    let state = start;
+    return cycles.map((c) => {
+      const r = dropIsolatedTemperatureJumps(c, state, coordsOf);
+      state = r.lastGood;
+      return r.batch.find((q) => q.reading.stationId === 'mg_probe');
+    });
+  };
+  const zone = (hhmm: string, temp: number) => [one('mg_a', hhmm, temp), one('mg_b', hhmm, temp + 0.8), one('nt_c', hhmm, temp - 0.5)];
+
+  it('Ordes, 21-dec-2026: drops the way in and the way out, and takes the first good one back', () => {
+    const out = run([
+      [one('mg_probe', '07:10', 7.81, 100), ...zone('07:10', 7.5)],
+      [one('mg_probe', '07:20', -14.28, 58), ...zone('07:20', 7.6)],
+      ...['07:30', '08:20', '09:10', '10:00', '10:30'].map((h) => [one('mg_probe', h, -39.5, 4), ...zone(h, 8.4)]),
+      [one('mg_probe', '10:40', -22.82, 39), ...zone('10:40', 9)],
+      [one('mg_probe', '10:50', 9.31, 100), ...zone('10:50', 9.1)],
+    ]);
+    expect(out.map((q) => q?.reading.temperature)).toEqual([7.81, null, null, null, null, null, null, null, 9.31]);
+    expect(out[1]?.qcFlag).toBe(QC_TEMP_JUMP);
+    expect(out[1]?.reading.humidity).toBeNull();
+    expect(out[2]?.qcFlag).toBe(QC_TEMP_IMPLAUSIBLE);
+    expect(out[7]?.qcFlag).toBe(QC_TEMP_JUMP);
+  });
+
+  it('says what it dropped, because the value is kept nowhere else', () => {
+    const first = dropIsolatedTemperatureJumps([one('mg_probe', '07:10', 7.81), ...zone('07:10', 7.5)], new Map(), coordsOf);
+    const second = dropIsolatedTemperatureJumps([one('mg_probe', '07:20', -14.28, 58), ...zone('07:20', 7.6)], first.lastGood, coordsOf);
+    expect(second.dropped).toEqual([{ stationId: 'mg_probe', temp: -14.28, lastGood: 7.81 }]);
+  });
+
+  it('keeps a jump the neighbours measured: a valley losing its fog in an hour (Lamas de Mouro)', () => {
+    const out = run([
+      [one('mg_probe', '09:00', 3.8), ...zone('09:00', 6)],
+      [one('mg_probe', '10:00', 12.4, 60), ...zone('10:00', 11)],
+    ]);
+    expect(out[1]?.reading.temperature).toBe(12.4);
+    expect(out[1]?.qcFlag).toBe(QC_OK);
+  });
+
+  it('keeps the outflow of a storm that hit this station first: colder and wetter (14-jun-2026)', () => {
+    const out = run([
+      [one('mg_probe', '15:18', 28.6, 56), ...zone('15:18', 31)],
+      [one('mg_probe', '15:33', 19, 86), ...zone('15:33', 31)],
+    ]);
+    expect(out[1]?.reading.temperature).toBe(19);
+  });
+
+  it('a change that reaches several stations in the same cycle vouches for itself', () => {
+    const out = run([
+      [one('mg_probe', '15:00', 30), ...zone('15:00', 30)],
+      [one('mg_probe', '15:10', 20, 80), ...zone('15:10', 20)],
+    ]);
+    expect(out[1]?.reading.temperature).toBe(20);
+  });
+
+  it('never judges without something to compare with: cold start, few neighbours, no place, a long silence', () => {
+    expect(run([[one('mg_probe', '07:20', -14.28), ...zone('07:20', 7.6)]])[0]?.reading.temperature).toBe(-14.28);
+    const alone = [one('mg_a', '07:20', 7.6), one('mg_far', '07:20', 5)];
+    expect(run([[one('mg_probe', '07:10', 7.8)], [one('mg_probe', '07:20', -14.28), ...alone]])[1]?.reading.temperature).toBe(-14.28);
+    expect(run([[one('mg_probe', '07:10', 2)], [one('mg_probe', '12:00', 14), ...zone('12:00', 4)]])[1]?.reading.temperature).toBe(14);
+    const lost = dropIsolatedTemperatureJumps([one('mg_nowhere', '07:20', -14)], new Map([['mg_nowhere', { t: at('07:10').getTime(), temp: 8, humidity: 90, seenAt: at('07:10').getTime() }]]), coordsOf);
+    expect(lost.dropped).toEqual([]);
+  });
+
+  it('after a wrong start it recovers with the first good reading, instead of dropping every good one', () => {
+    const out = run([
+      [one('mg_probe', '07:20', -14.28), ...zone('07:20', 7.6)],
+      [one('mg_probe', '07:30', 7.9, 100), ...zone('07:30', 7.7)],
+    ]);
+    expect(out[1]?.reading.temperature).toBe(7.9);
+  });
+
+  it('O Fieitoso, 17-dec-2026: a failure that was there at the start still gets its way out dropped', () => {
+    const out = run([
+      [one('mg_probe', '04:50', -39.5, 0), ...zone('04:50', 7)],
+      [one('mg_probe', '05:10', -23.8, 34), ...zone('05:10', 7)],
+      [one('mg_probe', '05:20', 7.69, 100), ...zone('05:20', 7)],
+    ]);
+    expect(out.map((q) => q?.reading.temperature)).toEqual([null, null, 7.69]);
+  });
+
+  it('with nothing known, an odd reading is trusted again an hour after the last impossible one', () => {
+    const out = run([
+      [one('mg_probe', '04:50', -39.5, 0), ...zone('04:50', 7)],
+      [one('mg_probe', '05:10', -3, 80), ...zone('05:10', 7)],
+      [one('mg_probe', '06:00', -3, 80), ...zone('06:00', 7)],
+    ]);
+    expect(out.map((q) => q?.reading.temperature)).toEqual([null, null, -3]);
+  });
+
+  it('the same reading sent again gets the same answer, and an older one that arrives late moves nothing', () => {
+    const good = [one('mg_probe', '07:10', 7.81), ...zone('07:10', 7.5)];
+    const bad = [one('mg_probe', '07:20', -14.28, 58), ...zone('07:20', 7.6)];
+    const out = run([good, good, bad, bad, [one('mg_probe', '06:00', 7), ...zone('07:20', 7.6)], bad]);
+    expect(out.map((q) => q?.reading.temperature)).toEqual([7.81, 7.81, null, null, 7, null]);
+  });
+
+  it('returns the batch as it came when there was nothing to drop', () => {
+    const batch = [one('mg_probe', '07:10', 7.81), ...zone('07:10', 7.5)];
+    expect(dropIsolatedTemperatureJumps(batch, new Map(), coordsOf).batch).toBe(batch);
   });
 });

@@ -4,7 +4,10 @@
 
 import pg from 'pg';
 import type { NormalizedReading } from '../src/types/station.js';
-import { applyQualityControl, keepCorroboratedGusts, summariseQualityControl, describeQualityControl, type QualityControlled } from './readingQuality.js';
+import {
+  applyQualityControl, keepCorroboratedGusts, dropIsolatedTemperatureJumps, summariseQualityControl, describeQualityControl,
+  type LastGoodTemperature, type QualityControlled,
+} from './readingQuality.js';
 import { log } from './logger.js';
 
 const { Pool } = pg;
@@ -152,6 +155,9 @@ let stuckAnemometers: ReadonlySet<string> = new Set();
 /** Where each station is, as of the last `batchUpsertStations`: what quality control needs to ask the neighbours. */
 const stationCoords = new Map<string, { lat: number; lon: number }>();
 
+/** Each station's last temperature that passed, between cycles. Empty after a restart: the first reading is trusted. */
+let lastGoodTemperatures: ReadonlyMap<string, LastGoodTemperature> = new Map();
+
 export function setStuckAnemometers(ids: ReadonlySet<string>): void {
   stuckAnemometers = ids;
 }
@@ -172,10 +178,17 @@ export async function batchUpsert(
   // filter throws away. See readingQuality.ts for why that distinction matters.
   // A gust over the ratio is given back when two neighbours measured as much (a gale at a sheltered
   // site); the coordinates are the ones the last station upsert saw.
-  const controlled = keepCorroboratedGusts(
-    readings.map((r) => applyQualityControl(r, stuckAnemometers)),
-    (id) => stationCoords.get(id),
+  const coordsOf = (id: string) => stationCoords.get(id);
+  const jumps = dropIsolatedTemperatureJumps(
+    keepCorroboratedGusts(readings.map((r) => applyQualityControl(r, stuckAnemometers)), coordsOf),
+    lastGoodTemperatures,
+    coordsOf,
   );
+  const controlled = jumps.batch;
+  lastGoodTemperatures = jumps.lastGood;
+  if (jumps.dropped.length > 0) {
+    log.info(`QC temperature jumps dropped: ${jumps.dropped.map((d) => `${d.stationId} ${d.temp} C after ${d.lastGood ?? 'a failure'}`).join(', ')}`);
+  }
 
   // Say what was rejected. A nulled column is indistinguishable from a sensor
   // the station never had, so without this line the checks are invisible and a

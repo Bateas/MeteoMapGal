@@ -40,7 +40,7 @@ import { solarElevationDeg } from '../src/services/solarUtils.js';
 import { madridHour } from '../src/services/localTime.js';
 import { rawRainInWindowMm, rainInWindowMm, MAX_RAIN_RATE_MM_H, type PrecipSample } from '../src/services/precipSemantics.js';
 import type { HealthStrike, HealthVariable } from '../src/services/stationHealth.js';
-import { QC_ANEMOMETER_STUCK, QC_SOLAR_IMPOSSIBLE, QC_TEMP_IMPLAUSIBLE, QC_PRESSURE_IMPLAUSIBLE } from './readingQuality.js';
+import { QC_ANEMOMETER_STUCK, QC_SOLAR_IMPOSSIBLE, QC_TEMP_IMPLAUSIBLE, QC_TEMP_JUMP, QC_PRESSURE_IMPLAUSIBLE } from './readingQuality.js';
 
 export interface DayRow {
   t: number;
@@ -275,7 +275,7 @@ function pressureOffset(st: HealthStation, near: { st: HealthStation; km: number
  *  the two sensors failed, so they stay out. */
 const QC_SENSOR_MARKS: readonly { bit: number; field: Field; variable: HealthVariable; what: string }[] = [
   { bit: QC_ANEMOMETER_STUCK, field: 'windSpeed', variable: 'wind', what: 'anemometro parado' },
-  { bit: QC_TEMP_IMPLAUSIBLE, field: 'temperature', variable: 'temperature', what: 'temperatura imposible' },
+  { bit: QC_TEMP_IMPLAUSIBLE | QC_TEMP_JUMP, field: 'temperature', variable: 'temperature', what: 'temperatura imposible' },
   { bit: QC_PRESSURE_IMPLAUSIBLE, field: 'pressure', variable: 'pressure', what: 'presion fuera de 900-1100 hPa' },
   { bit: QC_SOLAR_IMPOSSIBLE, field: 'solar', variable: 'solar', what: 'radiacion por encima del techo fisico' },
 ];
