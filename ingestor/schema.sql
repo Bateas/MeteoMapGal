@@ -1212,8 +1212,44 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grafana_ro') THEN
     GRANT SELECT ON station_health_strikes, station_health_days TO grafana_ro;
   END IF;
+END $$;
+-- How far each sensor can be trusted, day by day (sensorConfidence.ts). Only the days that are not
+-- good have a row: 1 = low, the day is inside a stretch of failures and does not count; 2 = medium,
+-- it failed that day alone or is under observation after a stretch. The readings are never touched.
+-- Rewritten every night for the last 120 days, because a stretch starts at its first failure.
+CREATE TABLE IF NOT EXISTS sensor_confidence (
+  day         DATE        NOT NULL,   -- local day (Galicia)
+  station_id  TEXT        NOT NULL,
+  variable    TEXT        NOT NULL,   -- temperature|humidity|precipitation
+  level       SMALLINT    NOT NULL CHECK (level IN (1, 2)),
+  reason      TEXT        NOT NULL,   -- what failed
+  PRIMARY KEY (day, station_id, variable)
+);
+GRANT SELECT, INSERT, DELETE ON sensor_confidence TO meteomap_app;
+-- The readings without the values of the days at low confidence, for studies and models. The dew
+-- point comes from the temperature and the humidity, so it goes with either.
+CREATE OR REPLACE VIEW readings_trusted AS
+SELECT r.time, r.station_id, r.source,
+       CASE WHEN c.temp THEN NULL ELSE r.temperature END AS temperature,
+       CASE WHEN c.hum THEN NULL ELSE r.humidity END AS humidity,
+       CASE WHEN c.temp OR c.hum THEN NULL ELSE r.dew_point END AS dew_point,
+       CASE WHEN c.rain THEN NULL ELSE r.precip END AS precip,
+       r.wind_speed, r.wind_gust, r.wind_dir, r.pressure, r.solar_rad, r.visibility, r.qc_flag
+  FROM readings r
+  LEFT JOIN (
+    SELECT day, station_id, bool_or(variable = 'temperature') AS temp, bool_or(variable = 'humidity') AS hum,
+           bool_or(variable = 'precipitation') AS rain
+      FROM sensor_confidence WHERE level = 1 GROUP BY day, station_id
+  ) c ON c.station_id = r.station_id AND c.day = (r.time AT TIME ZONE 'Europe/Madrid')::date;
+DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'meteomap_api') THEN
-    GRANT SELECT ON station_health_strikes TO meteomap_api;  -- which sensors do not count
+    GRANT SELECT ON sensor_confidence TO meteomap_api;  -- which sensors do not count
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grafana_ro') THEN
+    GRANT SELECT ON sensor_confidence, readings_trusted TO grafana_ro;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ml_job') THEN
+    GRANT SELECT ON sensor_confidence, readings_trusted TO ml_job;
   END IF;
 END $$;
 

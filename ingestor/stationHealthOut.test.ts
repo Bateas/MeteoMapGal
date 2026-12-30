@@ -4,31 +4,13 @@ const query = vi.fn();
 vi.mock('./db.js', () => ({ getPool: () => ({ query }) }));
 vi.mock('./logger.js', () => ({ log: { info: vi.fn(), warn: vi.fn(), ok: vi.fn(), error: vi.fn() } }));
 
-import { dropOutSensors, madridDay, outNow } from './stationHealthOut';
-import { healthKey, type HealthStrike } from '../src/services/stationHealth';
-
-const of = (stationId: string, variable: HealthStrike['variable'], rule: string, days: string[]): HealthStrike[] =>
-  days.map((day) => ({ day, stationId, variable, rule }));
+import { dropOutSensors, madridDay } from './stationHealthOut';
+import { healthKey } from '../src/services/stationHealth';
 
 describe('madridDay', () => {
   it('00:30 local on the 30th is the 30th, though it is still the 29th in UTC', () => {
     expect(madridDay(Date.parse('2026-09-29T22:30:00Z'))).toBe('2026-09-30');
     expect(madridDay(Date.parse('2026-09-29T21:30:00Z'))).toBe('2026-09-29');
-  });
-});
-
-describe('outNow — real cases of December 2026', () => {
-  const strikes = [
-    ...of('nt_96a80c', 'temperature', 'calor de noche', ['2026-12-14', '2026-12-26', '2026-12-29']),
-    ...of('nt_96a80c', 'humidity', 'calor de noche', ['2026-12-14', '2026-12-26', '2026-12-29']),
-    ...of('nt_bd0754', 'temperature', 'calor de noche', ['2026-12-13', '2026-12-14', '2026-12-15']),
-    ...of('aemet_1696O', 'temperature', 'cambio brusco', ['2026-12-11', '2026-12-12', '2026-12-20']),
-    ...of('mg_10133', 'humidity', 'congelado', ['2026-12-20', '2026-12-26', '2026-12-27']),
-    ...of('nt_3f51ba', 'pressure', 'presion desfasada', ['2026-12-27', '2026-12-28', '2026-12-29']),
-  ];
-
-  it('a module against the house is out; two clean weeks, a sudden change, cloud and pressure are not', () => {
-    expect([...outNow(strikes, '2026-12-30')].sort()).toEqual(['nt_96a80c|humidity', 'nt_96a80c|temperature']);
   });
 });
 
@@ -44,6 +26,11 @@ describe('dropOutSensors', () => {
   it('only the humidity', () => {
     const [r] = dropOutSensors([row], new Set([healthKey('nt_96a80c', 'humidity')]));
     expect(r).toEqual({ ...row, humidity: null, dew_point: null });
+  });
+
+  it('only the rain gauge', () => {
+    const [r] = dropOutSensors([{ ...row, precip: 0 }], new Set([healthKey('nt_96a80c', 'precipitation')]));
+    expect(r).toEqual({ ...row, precip: null });
   });
 
   it('adds no column the query did not ask for', () => {
@@ -62,18 +49,16 @@ describe('outSensors — never stops a reading', () => {
   beforeEach(() => { vi.resetModules(); query.mockReset(); });
 
   it('with no permission or no table everything counts', async () => {
-    query.mockRejectedValue(new Error('permission denied for table station_health_strikes'));
+    query.mockRejectedValue(new Error('permission denied for table sensor_confidence'));
     const { outSensors } = await import('./stationHealthOut');
     expect((await outSensors()).size).toBe(0);
   });
 
   it('one query serves every reader of the next ten minutes', async () => {
-    const today = Date.now();
-    const d = (k: number) => new Date(today - k * 86_400_000).toISOString().slice(0, 10);
-    query.mockResolvedValue({ rows: [2, 3, 4].map((k) => ({ d: d(k), station_id: 'nt_x', variable: 'temperature', rule: 'dentro de casa' })) });
+    query.mockResolvedValue({ rows: [{ station_id: 'nt_x', variable: 'temperature' }, { station_id: 'nt_y', variable: 'precipitation' }] });
     const { outSensors } = await import('./stationHealthOut');
     const [a, b] = await Promise.all([outSensors(), outSensors()]);
-    expect([...a]).toEqual(['nt_x|temperature']);
+    expect([...a]).toEqual(['nt_x|temperature', 'nt_y|precipitation']);
     expect(await outSensors()).toBe(b);
     expect(query).toHaveBeenCalledTimes(1);
   });

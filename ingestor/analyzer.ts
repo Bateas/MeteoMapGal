@@ -24,6 +24,7 @@ import {
   type WindEpisode,
 } from './windSafetyLogic.js';
 import { dispatchLightningPush, dispatchWindPush, logPushStartup } from './pushDispatcher.js';
+import { dropOutSensors, outSensors } from './stationHealthOut.js';
 import { getLatestReadings, getLatestBuoys, singleSourceHistory, BUOY_COORDS, BUOY_NAMES, SCORING_BUOY_IDS } from './latestRows.js';
 import {
   assessSpotLightningRisk,
@@ -246,7 +247,8 @@ async function getRecentPrecip(ids: string[], windowMin = 150): Promise<Map<stri
         ORDER BY station_id, time`,
       [windowMin, ids],
     );
-    for (const row of result.rows) {
+    for (const row of dropOutSensors(result.rows, await outSensors())) {
+      if (row.precip == null) continue; // a gauge that does not count
       const mm = Number(row.precip);
       const t = new Date(row.time).getTime();
       if (!Number.isFinite(mm) || !Number.isFinite(t)) continue;

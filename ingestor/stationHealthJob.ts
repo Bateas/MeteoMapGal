@@ -4,9 +4,11 @@
  * Every night, before the calibration, the detectors (healthDetectors.ts) read the previous day
  * and store what failed (station_health_strikes). The rule of stationHealth.ts then says which
  * variables of which stations would be out: failures on 3 distinct days within 30, back after 14
- * clean days. Temperature and humidity really go out since 30-dec (stationHealthOut.ts), and only
- * for the rules of RULES_THAT_ACT. Every other failure is still IN SHADOW: the log says what it would
- * take out, so a rule can be checked against its own output before anything depends on it.
+ * clean days. Since 30-dec that is written down as the confidence of each sensor, day by day
+ * (sensorConfidence.ts): temperature and humidity from the rules of RULES_THAT_ACT, and the rain
+ * gauges from the days it rained around them. What is at low confidence today does not count
+ * (stationHealthOut.ts). Every other failure is still IN SHADOW: the log says what it would take
+ * out, so a rule can be checked against its own output before anything depends on it.
  *
  * The first nights fill in the 30-day window, MAX_DAYS_PER_RUN days a night, oldest first; each
  * day is one query bounded to that day.
@@ -18,8 +20,9 @@
 import { getPool, stationAltitudeSql } from './db.js';
 import { log } from './logger.js';
 import { madridHour } from '../src/services/localTime.js';
-import { judgeHealth, outKeys, healthKey, strikeActs, HEALTH_WINDOW_DAYS, type HealthStrike, type HealthVerdict } from '../src/services/stationHealth.js';
-import { madridDay, readStrikes } from './stationHealthOut.js';
+import { judgeHealth, healthKey, strikeActs, HEALTH_WINDOW_DAYS, type HealthStrike, type HealthVariable, type HealthVerdict } from '../src/services/stationHealth.js';
+import { madridDay } from './stationHealthOut.js';
+import { marksFromFailures, marksFromRain, LOW, type ConfidenceMark, type GaugeDay } from './sensorConfidence.js';
 import { detectStrikes, type DetectedStrike, type HealthStation } from './healthDetectors.js';
 import { changePointStrikes, CP_BASE_NIGHTS, type NightMean } from './changePointLogic.js';
 
@@ -29,6 +32,12 @@ export const HEALTH_SLOT: readonly [number, number] = [1, 3];
 const MAX_DAYS_PER_RUN = 10;
 const PAUSE_MS = 2_000;
 const INSERT_CHUNK = 200;
+/** The marks are worked out again for this many days back every night (a stretch starts at its first
+ *  failure); older ones stay as they were written. */
+export const CONFIDENCE_DAYS = 120;
+/** Rain is judged on rainy days only, so it looks further back: a blocked gauge stays marked through
+ *  a dry season. */
+const RAIN_LOOKBACK_DAYS = 200;
 
 /** The days of the window still to judge, oldest first. Today is not complete, so never today. */
 export function daysToJudge(done: ReadonlySet<string>, today: string): string[] {
@@ -41,20 +50,18 @@ export function daysToJudge(done: ReadonlySet<string>, today: string): string[] 
   return out;
 }
 
-/** The verdicts of the failures that act, and those of the rest (in shadow). A variable already out
- *  is not repeated in the shadow. */
-export function judgeBoth(strikes: readonly HealthStrike[], today: string): { acting: HealthVerdict[]; shadow: HealthVerdict[] } {
-  const acting = judgeHealth(strikes.filter(strikeActs), today);
-  const gone = outKeys(acting);
-  const shadow = judgeHealth(strikes.filter((s) => !strikeActs(s)), today).filter((v) => !gone.has(healthKey(v.stationId, v.variable)));
-  return { acting, shadow };
+/** One line for the log: the sensors that do not count today. */
+export function outSummary(today: readonly ConfidenceMark[]): string {
+  const stations = new Set(today.map((m) => m.stationId)).size;
+  const head = `[Salud] no cuentan: ${today.length} sensores de ${stations} estaciones`;
+  return today.length === 0 ? head : `${head} — ${today.map((m) => `${m.stationId} ${m.variable} (${m.reason})`).join('; ')}`;
 }
 
-/** One line for the log: what is out, or what would be in shadow. */
-export function healthSummary(verdicts: readonly HealthVerdict[], inShadow: boolean): string {
-  const out = verdicts.filter((v) => v.out);
+/** One line for the log: what the rules that do not act yet would take out. */
+export function shadowSummary(strikes: readonly HealthStrike[], today: string): string {
+  const out = judgeHealth(strikes.filter((s) => !strikeActs(s)), today).filter((v: HealthVerdict) => v.out);
   const stations = new Set(out.map((v) => v.stationId)).size;
-  const head = `[Salud] ${inShadow ? 'en sombra (solo se apunta)' : 'no cuentan'}: ${out.length} variables de ${stations} estaciones`;
+  const head = `[Salud] en sombra (solo se apunta): ${out.length} variables de ${stations} estaciones`;
   if (out.length === 0) return head;
   const shown = out.slice(0, 12).map((v) => `${v.stationId} ${v.variable} (${v.strikeDays} d: ${v.rules.join(', ')})`);
   return `${head} — ${shown.join('; ')}${out.length > 12 ? `; y ${out.length - 12} mas` : ''}`;
@@ -170,11 +177,73 @@ async function saveDay(day: string, strikes: DetectedStrike[], stations: number)
   );
 }
 
-async function report(nowMs: number): Promise<void> {
-  const { acting, shadow } = judgeBoth(await readStrikes(), madridDay(nowMs));
-  log.info(healthSummary(acting, false));
-  log.info(healthSummary(shadow, true));
-  const now = outKeys(acting);
+/** The stored failures of the last `days` days, of every rule. */
+async function readStrikes(days: number): Promise<HealthStrike[]> {
+  const r = await getPool().query<{ d: string; station_id: string; variable: string; rule: string }>(
+    `SELECT to_char(day, 'YYYY-MM-DD') AS d, station_id, variable, rule
+       FROM station_health_strikes WHERE day >= CURRENT_DATE - $1::int`,
+    [days],
+  );
+  return r.rows.map((x) => ({ day: x.d, stationId: x.station_id, variable: x.variable as HealthVariable, rule: x.rule }));
+}
+
+/** Rain per station and complete local day, from the hourly aggregate, and where each station is. */
+async function loadRainDays(today: string): Promise<{ daily: GaugeDay[]; coords: Map<string, { lat: number; lon: number }> }> {
+  const db = getPool();
+  const [daily, st] = await Promise.all([
+    db.query<{ station_id: string; day: string; mm: number; n: number }>(
+      `SELECT station_id, to_char((bucket AT TIME ZONE 'Europe/Madrid')::date, 'YYYY-MM-DD') AS day, sum(total_precip)::float8 AS mm, count(*)::int AS n
+         FROM readings_hourly
+        WHERE bucket >= NOW() - make_interval(days => $1) AND total_precip >= 0
+        GROUP BY 1, 2`,
+      [RAIN_LOOKBACK_DAYS],
+    ),
+    db.query<{ station_id: string; latitude: number | null; longitude: number | null }>('SELECT station_id, latitude, longitude FROM stations'),
+  ]);
+  const coords = new Map<string, { lat: number; lon: number }>();
+  for (const s of st.rows) if (s.latitude != null && s.longitude != null) coords.set(s.station_id, { lat: Number(s.latitude), lon: Number(s.longitude) });
+  return {
+    daily: daily.rows.filter((r) => r.day < today).map((r) => ({ stationId: r.station_id, day: r.day, mm: Number(r.mm), hours: Number(r.n) })),
+    coords,
+  };
+}
+
+/** Rewrites the marks from `from` on, all or nothing: whoever reads sees the old list or the new one. */
+async function saveMarks(marks: readonly ConfidenceMark[], from: string): Promise<void> {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM sensor_confidence WHERE day >= $1::date', [from]);
+    for (let i = 0; i < marks.length; i += INSERT_CHUNK) {
+      const chunk = marks.slice(i, i + INSERT_CHUNK);
+      const params: unknown[] = [];
+      const rows = chunk.map((m, j) => {
+        params.push(m.day, m.stationId, m.variable, m.level, m.reason);
+        const o = j * 5;
+        return `($${o + 1}::date, $${o + 2}, $${o + 3}, $${o + 4}::smallint, $${o + 5})`;
+      });
+      await client.query(`INSERT INTO sensor_confidence (day, station_id, variable, level, reason) VALUES ${rows.join(', ')}`, params);
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Works out the confidence of every sensor, stores it and says what does not count. */
+async function updateConfidence(nowMs: number): Promise<void> {
+  const today = madridDay(nowMs);
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - CONFIDENCE_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const [strikes, rain] = await Promise.all([readStrikes(CONFIDENCE_DAYS + HEALTH_WINDOW_DAYS), loadRainDays(today)]);
+  const marks = [...marksFromFailures(strikes, today), ...marksFromRain(rain.daily, rain.coords, today)].filter((m) => m.day >= from);
+  await saveMarks(marks, from);
+  const out = marks.filter((m) => m.day === today && m.level === LOW);
+  log.info(outSummary(out));
+  log.info(shadowSummary(strikes, today));
+  const now = new Set(out.map((m) => healthKey(m.stationId, m.variable)));
   if (lastOut) {
     const entered = [...now].filter((k) => !lastOut!.has(k));
     const left = [...lastOut].filter((k) => !now.has(k));
@@ -186,18 +255,18 @@ async function report(nowMs: number): Promise<void> {
 
 function failed(err: unknown): void {
   const msg = (err as Error).message;
-  if (/station_health_(strikes|days)/.test(msg) && /does not exist/.test(msg)) {
+  if (/station_health_(strikes|days)|sensor_confidence/.test(msg) && /does not exist/.test(msg)) {
     disabled = true;
-    log.warn('[Salud] faltan las tablas station_health_*: aplicar ingestor/schema.sql en la base; el juicio queda parado hasta el proximo reinicio');
+    log.warn('[Salud] faltan las tablas station_health_* o sensor_confidence: aplicar ingestor/schema.sql en la base; el juicio queda parado hasta el proximo reinicio');
   } else {
     log.warn(`[Salud] fallo: ${msg}`);
   }
 }
 
-/** At start: say in the log what the stored failures take out. */
+/** At start: the confidence as of today, from what is stored. */
 export async function loadStationHealth(nowMs = Date.now()): Promise<void> {
   try {
-    await report(nowMs);
+    await updateConfidence(nowMs);
   } catch (err) {
     failed(err);
   }
@@ -217,7 +286,7 @@ export async function runStationHealthCycle(nowMs = Date.now()): Promise<void> {
       log.info(`[Salud] ${day}: ${strikes.length} fallos en ${new Set(strikes.map((s) => s.stationId)).size} de ${stations.length} estaciones`);
       await new Promise((r) => setTimeout(r, PAUSE_MS));
     }
-    if (pending.length > 0) await report(nowMs);
+    if (pending.length > 0) await updateConfidence(nowMs);
   } catch (err) {
     failed(err);
   } finally {

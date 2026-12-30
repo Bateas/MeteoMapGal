@@ -11,6 +11,7 @@
  */
 import { getPool } from './db.js';
 import { memoAsync } from './requestGuards.js';
+import { dropOutSensors, outSensors } from './stationHealthOut.js';
 
 /** The rain window is 30 min; a day counter needs a reading before it and Netatmo's rolling hour
  *  looks back 60 min, so 75 covers both with one ingest cycle to spare. */
@@ -46,5 +47,5 @@ export const queryRecentPrecip = memoAsync(MEMO_MS, async () => {
       ORDER BY station_id, time`,
     [RECENT_PRECIP_MIN],
   );
-  return { windowMin: RECENT_PRECIP_MIN, stations: groupPrecipRows(result.rows) };
+  return { windowMin: RECENT_PRECIP_MIN, stations: groupPrecipRows(dropOutSensors(result.rows, await outSensors())) };
 });

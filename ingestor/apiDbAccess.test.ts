@@ -32,7 +32,7 @@ const GRANTS: Record<string, Op[]> = {
   effis_fires: ['SELECT'], feed_status: ['SELECT'], field_observers: ['SELECT'], lightning_strikes: ['SELECT'], magic_windows: ['SELECT'],
   metar_reports: ['SELECT'], ml_models: ['SELECT'], ml_predictions: ['SELECT'],
   readings: ['SELECT'], spot_scores: ['SELECT'], station_calibration: ['SELECT'], stations: ['SELECT'],
-  station_health_strikes: ['SELECT'], // which sensors do not count
+  sensor_confidence: ['SELECT'], // which sensors do not count
   upper_air_hourly: ['SELECT'], webcam_readings: ['SELECT'],
   forecast_archive: ['SELECT'], mg_aux_readings: ['SELECT'], // snow in the mountains
   // TimescaleDB aggregates: they inherit nothing from their tables
