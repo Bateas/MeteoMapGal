@@ -2,6 +2,7 @@ import { memo, useCallback, useRef, useState } from 'react';
 import { useWeatherStore, type WeatherSource } from '../../store/weatherStore';
 import { isAemetRateLimited, aemetCooldownRemaining } from '../../api/aemetClient';
 import { useDismiss } from '../../hooks/useDismiss';
+import { sourceSilent } from '../../services/sourceNotice';
 import { WeatherIcon } from '../icons/WeatherIcons';
 
 const SOURCE_NAMES: Record<WeatherSource, string> = {
@@ -51,10 +52,13 @@ export const SourceStatusIndicator = memo(function SourceStatusIndicator() {
       state = 'old'; word = `en pausa ${aemetCooldownRemaining()} s`;
     } else if (hasError && !hasData) {
       state = 'bad'; word = 'no responde';
+    } else if (sourceSilent(source, status, Date.now())) {
+      // It answers, but with old readings or none (1-jan-2027: AEMET and MeteoGalicia down)
+      state = 'bad'; word = status.dataTime ? `dato ${formatAge(status.dataTime)}` : 'sin datos';
     } else if (isOld) {
       state = 'old'; word = `dato ${formatAge(status.lastSuccess)}`;
     } else if (hasData) {
-      state = 'ok'; word = formatAge(status.lastSuccess);
+      state = 'ok'; word = formatAge(status.dataTime ?? status.lastSuccess);
     } else {
       state = 'none'; word = 'sin estaciones';
     }

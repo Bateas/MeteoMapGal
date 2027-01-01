@@ -12,6 +12,12 @@ import type { NormalizedStation, StationSource } from '../types/station';
  *  three hours tolerates two missed runs before a station a network stopped listing drops. */
 export const LIST_SEEN_MAX_MIN = 180;
 
+/**
+ * MeteoGalicia's own list fails for hours while its readings keep coming (1-jan-2027), and its stations are
+ * fixed: three days. With the three hours of the others, every station would leave the map in a long outage.
+ */
+export const MG_LIST_SEEN_MAX_MIN = 3 * 24 * 60;
+
 const SOURCES: ReadonlySet<string> = new Set<StationSource>([
   'aemet', 'meteogalicia', 'meteoclimatic', 'wunderground', 'netatmo', 'skyx', 'ipma',
 ]);
@@ -24,6 +30,7 @@ interface ListedStation {
   lon: number;
   altitude: number | null;
   seen_min_ago: number;
+  province?: string | null;
   /** Absent from servers older than v2.163.6; null when the station sent nothing in 3 days. */
   has_wind?: boolean | null;
 }
@@ -46,7 +53,8 @@ export async function fetchListedStations(source?: StationSource): Promise<Norma
     for (const s of data.stations) {
       if (!SOURCES.has(s.source) || (source && s.source !== source)) continue;
       if (typeof s.station_id !== 'string' || s.station_id.length === 0) continue;
-      if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon) || !(s.seen_min_ago <= LIST_SEEN_MAX_MIN)) continue;
+      const seenMaxMin = s.source === 'meteogalicia' ? MG_LIST_SEEN_MAX_MIN : LIST_SEEN_MAX_MIN;
+      if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon) || !(s.seen_min_ago <= seenMaxMin)) continue;
       const station: NormalizedStation = {
         id: s.station_id,
         source: s.source as StationSource,
@@ -55,6 +63,7 @@ export async function fetchListedStations(source?: StationSource): Promise<Norma
         lon: s.lon,
         altitude: s.altitude ?? 0,
       };
+      if (s.source === 'meteogalicia' && s.province) station.province = s.province;
       // Many Netatmo stations have no anemometer. Their own discovery says so; here the
       // server says whether any recent reading carried wind, and a station that sent none
       // stays off the wind map. Left unset when the server does not say (older server).

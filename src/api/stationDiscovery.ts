@@ -37,6 +37,8 @@ import { APP_VERSION } from '../config/version';
 // In-memory cache for discovered stations per sector (60min TTL)
 const SECTOR_STATIONS_CACHE = new Map<string, { stations: NormalizedStation[]; ts: number }>();
 const DISCOVERY_CACHE_TTL_MS = 60 * 60 * 1000;
+/** A run that came without AEMET or MeteoGalicia, which every sector has: asked again soon, not in an hour. */
+const INCOMPLETE_CACHE_TTL_MS = 5 * 60 * 1000;
 export const DISCOVERY_STORAGE_KEY_PREFIX = `meteo_discovered_stations_v${APP_VERSION}_`;
 
 // Auto-purge discovery cache from older app versions
@@ -187,6 +189,17 @@ async function discoverAemet(): Promise<NormalizedStation[]> {
 }
 
 /**
+ * MeteoGalicia stations from the list our server keeps; MeteoGalicia's own only when ours cannot be read.
+ * Until 3.0.90 every visitor asked MeteoGalicia for it: on 1-jan-2027 that list answered with an error page
+ * and the map had none of its stations, with 152 of them reporting to our server.
+ */
+async function discoverMeteoGalicia(): Promise<NormalizedStation[]> {
+  const listed = await fetchListedStations('meteogalicia');
+  if (listed) return listed;
+  return (await fetchStationList()).map(normalizeMeteoGaliciaStation);
+}
+
+/**
  * IPMA (Portuguese border) stations from the list our server keeps: one request shared by both
  * sectors instead of every visitor downloading IPMA's GeoJSON of all of Portugal to find the
  * same four stations. IPMA's feed only when the list cannot be read.
@@ -223,7 +236,7 @@ async function runDiscovery(params: DiscoveryParams): Promise<NormalizedStation[
   const [aemetStations, mgStations, mcStations, wuStations, netatmoStations, ipmaResult] =
     await Promise.allSettled([
       shared('aemet-stations', discoverAemet),
-      shared('mg-station-list', fetchStationList),
+      shared('mg-station-list', discoverMeteoGalicia),
       fetchMeteoclimaticFeed(params.meteoclimaticRegions),
       discoverWU(params),
       discoverNetatmo(params),
@@ -254,8 +267,7 @@ async function runDiscovery(params: DiscoveryParams): Promise<NormalizedStation[
   // Process MeteoGalicia stations
   if (mgStations.status === 'fulfilled') {
     const mgCount = stations.length;
-    for (const raw of mgStations.value) {
-      const station = normalizeMeteoGaliciaStation(raw);
+    for (const station of mgStations.value) {
       if (isWithinRadius(centerLat, centerLon, station.lat, station.lon, radiusKm) ||
           isInExtraCoverage(station.lat, station.lon, extraPoints)) {
         const isDuplicate = stations.some(
@@ -392,7 +404,8 @@ async function runDiscovery(params: DiscoveryParams): Promise<NormalizedStation[
   }
 
   if (params.sectorId && result.length > 0) {
-    const ts = Date.now();
+    const complete = (['aemet', 'meteogalicia'] as const).every((source) => result.some((s) => s.source === source));
+    const ts = Date.now() - (complete ? 0 : DISCOVERY_CACHE_TTL_MS - INCOMPLETE_CACHE_TTL_MS);
     SECTOR_STATIONS_CACHE.set(params.sectorId, { stations: result, ts });
     try {
       sessionStorage.setItem(`${DISCOVERY_STORAGE_KEY_PREFIX}${params.sectorId}`, JSON.stringify({ stations: result, ts }));

@@ -43,3 +43,19 @@ describe('fetchListedStations — wind flag', () => {
     expect(got?.[0].tempOnly).toBeUndefined();
   });
 });
+
+describe('fetchListedStations — how long a station stays on the list', () => {
+  it('three hours for the networks whose stations come and go, three days for MeteoGalicia', async () => {
+    serve([
+      row('aemet_old', 'aemet', { seen_min_ago: 181 }), row('aemet_ok', 'aemet', { seen_min_ago: 180 }),
+      row('mg_outage', 'meteogalicia', { seen_min_ago: 1500 }), row('mg_ok', 'meteogalicia', { seen_min_ago: 4320 }),
+      row('mg_gone', 'meteogalicia', { seen_min_ago: 4321 }),
+    ]);
+    expect((await fetchListedStations())?.map((s) => s.id)).toEqual(['aemet_ok', 'mg_outage', 'mg_ok']);
+  });
+
+  it('keeps the province of a MeteoGalicia station, as its own list did', async () => {
+    serve([row('mg_10045', 'meteogalicia', { province: 'A Coruña' }), row('mg_2', 'meteogalicia', { province: null })]);
+    expect((await fetchListedStations('meteogalicia'))?.map((s) => s.province)).toEqual(['A Coruña', undefined]);
+  });
+});

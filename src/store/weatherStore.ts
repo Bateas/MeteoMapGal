@@ -14,6 +14,8 @@ export interface SourceStatus {
   lastError: Date | null;
   errorMessage: string | null;
   readingCount: number;
+  /** How recent its data is (`dataTimeOf`): null = it answered with no reading, absent = nobody said. */
+  dataTime?: Date | null;
 }
 
 // ── Shallow-compare a reading to detect real changes ────────
@@ -78,7 +80,7 @@ interface WeatherState {
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
   pruneHistory: () => void;
-  updateSourceStatus: (source: WeatherSource, ok: boolean, count?: number, errorMsg?: string) => void;
+  updateSourceStatus: (source: WeatherSource, ok: boolean, count?: number, errorMsg?: string, dataTime?: Date | null) => void;
   /** Persist current readings snapshot to localStorage for offline access */
   cacheSnapshot: () => void;
   /** Load cached readings from localStorage (returns true if cache was loaded) */
@@ -361,12 +363,12 @@ export const useWeatherStore = create<WeatherState>()(devtools((set, get) => ({
     }
   },
 
-  updateSourceStatus: (source, ok, count = 0, errorMsg) => {
+  updateSourceStatus: (source, ok, count = 0, errorMsg, dataTime) => {
     const { sourceFreshness } = get();
     const newMap = new Map(sourceFreshness);
     const prev = newMap.get(source) ?? { lastSuccess: null, lastError: null, errorMessage: null, readingCount: 0 };
     if (ok) {
-      newMap.set(source, { ...prev, lastSuccess: new Date(), readingCount: count, lastError: prev.lastError, errorMessage: null });
+      newMap.set(source, { ...prev, lastSuccess: new Date(), readingCount: count, lastError: prev.lastError, errorMessage: null, dataTime });
     } else {
       newMap.set(source, { ...prev, lastError: new Date(), errorMessage: errorMsg ?? 'Error' });
     }

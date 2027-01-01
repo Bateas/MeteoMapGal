@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useWeatherStore, type WeatherSource } from '../store/weatherStore';
-import { sourceAnswers, sourceWentQuiet } from '../services/sourceNotice';
+import { dataTimeOf, sourceAnswers, sourceWentQuiet } from '../services/sourceNotice';
 import { useSectorStore } from '../store/sectorStore';
 import { useStations } from './useStations';
 import { useAutoRefresh } from './useAutoRefresh';
@@ -66,6 +66,10 @@ export function useWeatherData() {
       }
     };
 
+    // A source answered: with how many readings, and how recent they are
+    const answered = (source: WeatherSource, sourceReadings: NormalizedReading[]) =>
+      updateSourceStatus(source, true, sourceReadings.length, undefined, dataTimeOf(sourceReadings));
+
     // Build fetch tasks for each source — run all in parallel
     const tasks: Promise<NormalizedReading[]>[] = [];
 
@@ -108,7 +112,7 @@ export function useWeatherData() {
           // Prefix-scoped merge: refreshes the aemet_ entries only, so the
           // METAR poll (metar_ prefix, its own cadence) is never wiped out.
           mergeVisibilityReadings(visReadings, 'aemet_');
-          updateSourceStatus('aemet', true, readings.length);
+          answered('aemet', readings);
           onSourceReadings(readings);
           return readings;
         }).catch((err) => {
@@ -130,7 +134,7 @@ export function useWeatherData() {
         fetchAemetFromApi(aemetStationIds).then(({ readings, visibility }) => {
           // null = the stations' positions are not known yet: keep the visibility already on the map
           if (visibility) mergeVisibilityReadings(visibility, 'aemet_');
-          updateSourceStatus('aemet', true, readings.length);
+          answered('aemet', readings);
           onSourceReadings(readings);
           return readings;
         }).catch(() => {
@@ -142,6 +146,10 @@ export function useWeatherData() {
           return directAemet();
         })
       );
+    } else {
+      // Every sector has AEMET stations. None on the list means AEMET has given nothing for hours and the
+      // list let them go: say it, instead of leaving the source as if nobody had asked.
+      updateSourceStatus('aemet', false, 0, 'Ninguna estación con lectura reciente');
     }
 
     // MeteoGalicia — ingestor API first (TimescaleDB ~10ms), fallback to direct MeteoGalicia API
@@ -152,7 +160,7 @@ export function useWeatherData() {
         fetchLatestReadings(undefined, 'meteogalicia').then((rows) => {
           const readings = historyToNormalized(rows).filter((r) => mgSet.has(r.stationId));
           if (readings.length === 0) throw new Error('No MeteoGalicia data from ingestor');
-          updateSourceStatus('meteogalicia', true, readings.length);
+          answered('meteogalicia', readings);
           onSourceReadings(readings);
           return readings;
         }).catch((ingestorErr) => {
@@ -163,7 +171,7 @@ export function useWeatherData() {
               const reading = normalizeMeteoGaliciaObservation(stationId, values);
               if (reading) readings.push(reading);
             }
-            updateSourceStatus('meteogalicia', true, readings.length);
+            answered('meteogalicia', readings);
             onSourceReadings(readings);
             return readings;
           });
@@ -173,6 +181,8 @@ export function useWeatherData() {
           return [];
         })
       );
+    } else {
+      updateSourceStatus('meteogalicia', false, 0, 'Ninguna estación con lectura reciente');
     }
 
     // Meteoclimatic — ingestor API first, fallback to direct XML feed
@@ -184,7 +194,7 @@ export function useWeatherData() {
         fetchLatestReadings(undefined, 'meteoclimatic').then((rows) => {
           const readings = historyToNormalized(rows).filter((r) => mcStationIds.has(r.stationId));
           if (readings.length === 0) throw new Error('No Meteoclimatic data from ingestor');
-          updateSourceStatus('meteoclimatic', true, readings.length);
+          answered('meteoclimatic', readings);
           onSourceReadings(readings);
           return readings;
         }).catch((ingestorErr) => {
@@ -196,7 +206,7 @@ export function useWeatherData() {
                 readings.push(normalizeMeteoclimaticObservation(raw));
               }
             }
-            updateSourceStatus('meteoclimatic', true, readings.length);
+            answered('meteoclimatic', readings);
             onSourceReadings(readings);
             return readings;
           });
@@ -216,7 +226,7 @@ export function useWeatherData() {
         fetchLatestReadings(undefined, 'wunderground').then((rows) => {
           const readings = historyToNormalized(rows).filter((r) => wuSet.has(r.stationId));
           if (readings.length === 0) throw new Error('No WU data from ingestor');
-          updateSourceStatus('wunderground', true, readings.length);
+          answered('wunderground', readings);
           onSourceReadings(readings);
           return readings;
         }).catch((ingestorErr) => {
@@ -225,7 +235,7 @@ export function useWeatherData() {
           if (!WU_DIRECT) throw ingestorErr;
           console.warn('[WeatherData] WU ingestor failed, trying direct:', (ingestorErr as Error).message);
           return fetchWUObservations(wuStationIds).then((readings) => {
-            updateSourceStatus('wunderground', true, readings.length);
+            answered('wunderground', readings);
             onSourceReadings(readings);
             return readings;
           });
@@ -250,7 +260,7 @@ export function useWeatherData() {
         fetchLatestReadings(undefined, 'netatmo').then((rows) => {
           const readings = historyToNormalized(rows).filter((r) => netatmoStationIds.has(r.stationId));
           if (readings.length === 0) throw new Error('No Netatmo data from ingestor');
-          updateSourceStatus('netatmo', true, readings.length);
+          answered('netatmo', readings);
           onSourceReadings(readings);
           return readings;
         }).catch((ingestorErr) => {
@@ -260,7 +270,7 @@ export function useWeatherData() {
           console.warn('[WeatherData] Netatmo ingestor failed, trying direct:', (ingestorErr as Error).message);
           return fetchNetatmoObservations({ center: activeSector.center, radiusKm: activeSector.radiusKm }).then(({ readings }) => {
             const filtered = readings.filter((r) => netatmoStationIds.has(r.stationId));
-            updateSourceStatus('netatmo', true, filtered.length);
+            answered('netatmo', filtered);
             onSourceReadings(filtered);
             return filtered;
           });
@@ -285,7 +295,7 @@ export function useWeatherData() {
             return fetchSkyXReading().then((reading) => (reading ? [reading] : []));
           },
         ).then((readings) => {
-          updateSourceStatus('skyx', true, readings.length);
+          answered('skyx', readings);
           onSourceReadings(readings);
           return readings;
         }).catch((err) => {
@@ -310,7 +320,7 @@ export function useWeatherData() {
             return fetchIpmaData().then(({ readings }) => readings.filter((r) => ipmaSet.has(r.stationId)));
           },
         ).then((readings) => {
-          updateSourceStatus('ipma', true, readings.length);
+          answered('ipma', readings);
           onSourceReadings(readings);
           return readings;
         }).catch((err) => {
