@@ -32,6 +32,28 @@ function reloadStaleClient(clientId, pathname) {
     .catch(() => undefined);
 }
 
+// The page itself. Asked to the server every time (a 304 when it has not changed): left to the browser, it
+// reused its own copy for hours after a deploy, and the visitor stayed on the old version (1-jan-2027). When the
+// network does not answer in time, or there is none, the last page that arrived: opening the app on the water
+// with one bar of signal must not wait for a check.
+const PAGE_WAIT_MS = 4000;
+async function openPage(event) {
+  const network = fetch(event.request, { cache: 'no-cache' });
+  // Kept for the next time even when it comes too late for this one
+  event.waitUntil(network.then((response) => {
+    if (!response.ok) return undefined;
+    const copy = response.clone();
+    return caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+  }).catch(() => undefined));
+  const answer = await Promise.race([
+    network.catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, PAGE_WAIT_MS)),
+  ]);
+  if (answer) return answer;
+  const saved = (await caches.match(event.request)) || (await caches.match('/'));
+  return saved || network;
+}
+
 // API proxy paths — always network, never cache
 const API_PATHS = [
   '/meteogalicia-api', '/meteoclimatic-api',
@@ -136,17 +158,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML (SPA navigation) — cache successful response for offline
+  // The page: network first, and the last one that arrived when there is no network
   if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request).then((response) => {
-        if (response.ok) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      }).catch(() => caches.match('/index.html'))
-    );
+    event.respondWith(openPage(event));
     return;
   }
 });
